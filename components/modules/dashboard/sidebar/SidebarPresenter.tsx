@@ -1,0 +1,226 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+"use client";
+
+import React, { useState } from "react";
+import Image from "next/image";
+import { cn } from "@/lib/utils";
+import { MenuItem } from "@/components/shared/MenuItem";
+import ToggleColSpan from "@/public/assets/saleque-icons/ToggleColSpan";
+import ArrowDown from "@/public/assets/saleque-icons/ArrowDown";
+import Search from "@/public/assets/saleque-icons/Search";
+import Inbox from "@/public/assets/saleque-icons/Inbox";
+import CalendarNew from "@/public/assets/saleque-icons/CalendarNew";
+import Analytics from "@/public/assets/saleque-icons/Analytics";
+import LeadChart from "@/public/assets/saleque-icons/LeadChart";
+import User from "@/public/assets/saleque-icons/User";
+import Deals from "@/public/assets/saleque-icons/Deals";
+import ListChecks from "@/public/assets/saleque-icons/ListChecks";
+import HomeIcon from "@/public/assets/saleque-icons/HomeIcon";
+import Plus from "@/public/assets/saleque-icons/Plus";
+import AddUser from "@/public/assets/saleque-icons/AddUser";
+import Settings from "@/public/assets/saleque-icons/Settings";
+import PropertyFile from "@/public/assets/saleque-icons/PropertyFile";
+import QueryCircle from "@/public/assets/saleque-icons/QueryCircle";
+import Delete from "@/public/assets/saleque-icons/Delete";
+import { usePathname } from "next/navigation";
+import { WorkspaceDropdown } from "./WorkspaceDropdown";
+import { SettingsDropup } from "./SettingsDropup";
+import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
+import { PromptTemplatesModal } from "./PromptTemplatesModal";
+import InviteMemberModal from "../SettingsComponent/Members/InviteMemberModal";
+
+interface SidebarPresenterProps {
+  isOpen: boolean;
+  onToggle: () => void;
+}
+
+export const SidebarPresenter: React.FC<SidebarPresenterProps> = ({ isOpen, onToggle }) => {
+  const pathname = usePathname();
+  const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isKeyboardShortcutsOpen, setIsKeyboardShortcutsOpen] = useState(false);
+  const [isPromptTemplatesOpen, setIsPromptTemplatesOpen] = useState(false);
+  const [isInviteMemberOpen, setIsInviteMemberOpen] = useState(false);
+
+  const handleInviteSubmit = (data: any) => {
+    console.log("Inviting member:", data);
+    setIsInviteMemberOpen(false);
+  };
+
+  return (
+    <aside
+      className={cn(
+        "h-screen flex flex-col bg-(--sidebar-bg) border-r transition-all duration-300 ease-in-out sticky top-0 z-40",
+        // Force 80px on lg (up to 1279px) regardless of isOpen
+        "w-[80px] xl:w-[260px]",
+        !isOpen && "xl:w-[80px]"
+      )}
+    >
+      <WorkspaceDropdown isOpen={isWorkspaceOpen} onClose={() => setIsWorkspaceOpen(false)} />
+      
+      <SettingsDropup 
+        isOpen={isSettingsOpen} 
+        isSidebarOpen={isOpen}
+        onClose={() => setIsSettingsOpen(false)} 
+        onOpenShortcuts={() => setIsKeyboardShortcutsOpen(true)}
+        onOpenPromptTemplates={() => setIsPromptTemplatesOpen(true)}
+      />
+
+      <KeyboardShortcutsModal 
+        isOpen={isKeyboardShortcutsOpen} 
+        onClose={() => setIsKeyboardShortcutsOpen(false)} 
+      />
+
+      <PromptTemplatesModal 
+        isOpen={isPromptTemplatesOpen} 
+        onClose={() => setIsPromptTemplatesOpen(false)} 
+      />
+
+      <InviteMemberModal 
+        isOpen={isInviteMemberOpen}
+        onOpenChange={setIsInviteMemberOpen}
+        onSubmit={handleInviteSubmit}
+      />
+
+      {/* Header / Workspace Section */}
+      <div className={cn("py-6 flex items-center gap-3 relative justify-center px-0 xl:justify-start xl:px-4", !isOpen && "xl:justify-center xl:px-0")}>
+        {/* Profile Image and Text - Clickable Area */}
+        <div 
+          onClick={() => setIsWorkspaceOpen(true)}
+          className={cn(
+            "flex items-center gap-3 cursor-pointer hover:bg-muted/50 dark:hover:bg-muted/10 p-1 rounded-xl transition-colors min-w-0",
+            // Center on lg if technically open
+            "justify-center xl:justify-start",
+            !isOpen && "justify-center p-0"
+          )}
+        >
+          {/* Profile Image */}
+          <div className="shrink-0 relative w-10 h-10 rounded-xl overflow-hidden border bg-muted flex items-center justify-center">
+               <Image src="/assets/SquareProfile.png" alt="Workspace" fill className="object-cover" />
+          </div>
+
+          {/* Text and Arrow - Only visible when open and on xl+ screens */}
+          {isOpen && (
+            <div className="hidden xl:flex items-center gap-2 overflow-hidden animate-in fade-in slide-in-from-left-2 duration-300">
+              <span className="text-sm font-bold whitespace-nowrap overflow-hidden text-ellipsis">
+                A Workspace
+              </span>
+              <ArrowDown className="w-4 h-4 text-muted-foreground shrink-0" />
+            </div>
+          )}
+        </div>
+
+        {/* Sidebar Toggle Button - Hide on lg screen */}
+        {isOpen && (
+          <button 
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }} 
+            className="hidden xl:flex p-1.5 hover:bg-muted rounded-md transition-colors shrink-0 ml-auto"
+          >
+            <ToggleColSpan className="w-5 h-5 text-muted-foreground" />
+          </button>
+        )}
+
+        {/* Toggle Button for Collapsed Mode - Sitting on the border per user request */}
+        {!isOpen && (
+           <button 
+           onClick={onToggle} 
+           className="hidden xl:block absolute -right-3 top-8 p-1.5 bg-background border rounded-full shadow-sm hover:bg-muted transition-colors z-50"
+         >
+           <ToggleColSpan className="w-4 h-4 text-muted-foreground rotate-180" />
+         </button>
+        )}
+      </div>
+
+      <div className="flex-1 overflow-y-auto overflow-x-hidden py-2 scrollbar-none">
+        {/* Main Section */}
+        <div className="space-y-1">
+          <MenuItem icon={<Search />} label="Search" href="/search" isOpen={isOpen} isActive={pathname.startsWith("/search")} />
+          <MenuItem icon={<HomeIcon />} label="Home" href="/" isOpen={isOpen} isActive={pathname === "/"} />
+          <MenuItem icon={<Inbox />} label="Inbox" href="/inbox" isOpen={isOpen} isActive={pathname.startsWith("/inbox")} />
+          <MenuItem icon={<CalendarNew />} label="Calendar" href="/calendar" isOpen={isOpen} isActive={pathname.startsWith("/calendar")} />
+          <MenuItem icon={<Analytics />} label="Analytics" href="/analytics" isOpen={isOpen} isActive={pathname.startsWith("/analytics")} />
+        </div>
+
+        {/* Core Section */}
+        <div className="mt-6">
+          {isOpen ? (
+            <h3 className="hidden xl:block px-6 text-[10px] font-bold text-foreground uppercase tracking-widest mb-3">
+              Core
+            </h3>
+          ) : (
+            <div className="mx-4 h-px bg-border/50 mb-4 xl:block" /> // Figma style Divider when closed
+          )}
+          <div className="space-y-1">
+            <MenuItem icon={<LeadChart />} label="Leads" href="/leads/list" isOpen={isOpen} isActive={pathname.startsWith("/leads")} />
+            <MenuItem icon={<User />} label="Accounts" href="/accounts/list" isOpen={isOpen} isActive={pathname.startsWith("/accounts")} />
+            <MenuItem icon={<Deals />} label="Deals" href="/deals/grid" isOpen={isOpen} isActive={pathname.startsWith("/deals")} />
+            <MenuItem icon={<ListChecks />} label="Tasks" href="/tasks/grid" isOpen={isOpen} isActive={pathname.startsWith("/tasks")} />
+          </div>
+        </div>
+
+        {/* Haven Section */}
+        <div className="mt-6">
+          {isOpen ? (
+            <h3 className="hidden xl:block px-6 text-[10px] font-bold text-foreground uppercase tracking-widest mb-3">
+              Haven
+            </h3>
+          ) : (
+            <div className="mx-4 h-px bg-border/50 mb-4 xl:block" /> // Figma style Divider when closed
+          )}
+          <div className="space-y-1">
+            <MenuItem icon={<Plus />} label="Add New" href="/add-new" isOpen={isOpen} isActive={pathname.startsWith("/add-new")} />
+          </div>
+        </div>
+      </div>
+
+      {/* Footer Section */}
+      <div className="mt-auto px-4 py-4 space-y-4 border-t border-border/50">
+        <div 
+          onClick={() => setIsInviteMemberOpen(true)}
+          className={cn(
+            "flex items-center gap-3 px-2 py-2 rounded-lg cursor-pointer hover:bg-muted/50 transition-colors group justify-center xl:justify-start xl:px-2",
+            !isOpen && "xl:justify-center xl:px-0"
+          )}
+        >
+          <AddUser className="w-5 h-5 text-muted-foreground group-hover:text-foreground transition-all shrink-0 group-hover:scale-105" />
+          {isOpen && (
+             <span className="hidden xl:inline text-sm font-medium text-muted-foreground group-hover:text-foreground transition-all whitespace-nowrap overflow-hidden">
+               Invite Members
+             </span>
+          )}
+        </div>
+
+        <div className={cn("flex flex-col gap-6 items-center px-2 transition-all duration-300", !isOpen ? "px-0" : "xl:flex-row xl:gap-4 xl:px-2")}>
+          <div className={cn("flex flex-col gap-6 items-center transition-all duration-300", !isOpen ? "" : "xl:flex-row xl:gap-4")}>
+           
+            <button className="p-1 hover:bg-muted/50 rounded-md transition-colors group">
+              <PropertyFile className="w-5 h-5 text-muted-foreground group-hover:text-foreground" />
+            </button>
+              <button 
+              onClick={() => setIsSettingsOpen(true)}
+              className={cn(
+                "p-1.5 rounded-md transition-colors group relative",
+                pathname.startsWith("/settings") 
+                  ? "bg-[#f4f4f5] dark:bg-[#1c1c1b] text-foreground font-semibold shadow-sm" 
+                  : "hover:bg-muted/50 text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Settings className={cn("w-5 h-5", pathname.startsWith("/settings") ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")} />
+            </button>
+            <button className="p-1 hover:bg-muted/50 rounded-md transition-colors group">
+              <Delete className="w-5 h-5 text-muted-foreground group-hover:text-foreground" />
+            </button>
+          </div>
+          <div className={cn("ml-auto xl:ml-auto", !isOpen ? "ml-0" : "lg:ml-0 xl:ml-auto")}>
+            <button className="p-1 hover:bg-muted/50 rounded-md transition-colors group">
+              <QueryCircle className="w-5 h-5 text-muted-foreground group-hover:text-foreground" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+};

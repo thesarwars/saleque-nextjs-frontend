@@ -1,0 +1,67 @@
+"use client";
+
+import React, { useCallback } from "react";
+
+import { List, Pencil, Trash2 } from "lucide-react";
+import { TCustomField } from "./CustomFieldsDemoData";
+
+interface CustomFieldCardProps {
+  field: TCustomField;
+  onEdit: (field: TCustomField) => void;
+  onDelete: (fieldId: string) => void;
+}
+
+const CustomFieldCard = React.memo(({ field, onEdit, onDelete }: CustomFieldCardProps) => {
+  const handleEdit = useCallback(() => {
+    onEdit(field);
+  }, [field, onEdit]);
+
+  const handleDelete = useCallback(() => {
+    onDelete(field.id);
+  }, [field.id, onDelete]);
+
+  return (
+    <div className="group flex items-center gap-4 p-4 rounded-2xl bg-muted/20 dark:bg-white/5 border border-border dark:border-white/10 transition-all hover:bg-muted/30 dark:hover:bg-white/10 min-h-[80px]">
+      <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-background dark:bg-[#282827] border border-border dark:border-white/10 shrink-0 shadow-sm transition-transform group-hover:scale-105">
+        <List size={20} className="text-muted-foreground" />
+      </div>
+      
+      <div className="flex-1 min-w-0 flex items-center gap-3 overflow-hidden">
+        <h4 className="text-sm font-semibold text-foreground dark:text-white truncate">
+          {field.name}
+        </h4>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-muted dark:bg-white/10 text-muted-foreground whitespace-nowrap">
+            {field.type}
+          </span>
+          {field.isRequired && (
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-red-500/10 text-red-500 whitespace-nowrap">
+              Required
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button
+          onClick={handleEdit}
+          className="p-2 text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors"
+          title="Edit"
+        >
+          <Pencil size={18} />
+        </button>
+        <button
+          onClick={handleDelete}
+          className="p-2 text-muted-foreground hover:text-red-500 transition-colors"
+          title="Delete"
+        >
+          <Trash2 size={18} />
+        </button>
+      </div>
+    </div>
+  );
+});
+
+CustomFieldCard.displayName = "CustomFieldCard";
+
+export default CustomFieldCard;
