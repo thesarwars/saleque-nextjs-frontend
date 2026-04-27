@@ -60,7 +60,7 @@ const AddActivityModal = ({ isOpen, onClose, onSuccess }: AddActivityModalProps)
         <div className="p-5 flex flex-col gap-1 relative">
           <div className="flex items-center justify-between group">
             <div className="flex items-center gap-3">
-              <div className="shrink-0 text-slate-400 dark:text-white/40">
+              <div className="shrink-0 ">
                 <Plus width={22} height={22} color="currentColor" />
               </div>
               <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">

@@ -8,6 +8,7 @@ import Factory from "@/public/assets/saleque-icons/Factory";
 import Deals from "@/public/assets/saleque-icons/Deals";
 import AiIcon from "@/public/assets/saleque-icons/AiIcon";
 import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
+import Link from "next/link";
 
 interface LeadsGridCardProps {
   item: Lead;
@@ -29,7 +30,7 @@ const LeadsGridCardInner = ({ item }: LeadsGridCardProps) => {
     <GridCard>
       {/* Profile & Menu */}
       <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+        <Link href={`/lead/${item.id}`} className="flex items-center gap-3 min-w-0">
           <div className="relative w-12 h-12 rounded-full overflow-hidden border border-gray-200 dark:border-white/10 shrink-0">
             <Image
               src={item.image || "/assets/avatar.jpeg"}
@@ -46,7 +47,7 @@ const LeadsGridCardInner = ({ item }: LeadsGridCardProps) => {
               {item.title}
             </p>
           </div>
-        </div>
+        </Link>
         <button className="text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors p-1 shrink-0">
           <DotsThreeVertical width={20} height={20} />
         </button>

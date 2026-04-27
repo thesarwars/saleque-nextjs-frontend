@@ -10,7 +10,7 @@ const PlusSVGComponent = ({color, ...props}: React.SVGProps<SVGSVGElement> & { c
   >
     <path
       d="M4 12H20M12 20V4"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeMiterlimit={10}
       strokeLinecap="round"

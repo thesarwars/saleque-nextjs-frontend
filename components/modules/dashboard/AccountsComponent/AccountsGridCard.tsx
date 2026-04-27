@@ -8,6 +8,7 @@ import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import Dollar from "@/public/assets/saleque-icons/Dollar";
 import OpenDeal from "@/public/assets/saleque-icons/OpenDeal";
 import TwoUser from "@/public/assets/saleque-icons/TwoUser";
+import Link from "next/link";
 
 interface AccountsGridCardProps {
   item: Account;
@@ -28,7 +29,7 @@ const AccountsGridCardInner = ({ item }: AccountsGridCardProps) => {
     <GridCard>
       {/* Profile & Menu */}
       <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+        <Link href={`/account/${item.id}`} className="flex items-center gap-3 min-w-0">
           <div className="relative w-12 h-12 rounded-full overflow-hidden border border-gray-200 dark:border-white/10 shrink-0">
             <Image
               src={item.image || "/assets/marketing.jpg"}
@@ -45,7 +46,7 @@ const AccountsGridCardInner = ({ item }: AccountsGridCardProps) => {
               {item.industry}
             </p>
           </div>
-        </div>
+        </Link>
         <button className="text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors p-1 shrink-0">
           <DotsThreeVertical width={20} height={20} />
         </button>
