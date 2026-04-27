@@ -145,7 +145,7 @@ const AI_INSIGHTS: InsightCard[] = [
   },
 ];
 
-export const AIInsights: React.FC = () => {
+export const AIInsights = () => {
   return (
     <div className="w-full">
       <h2 className="text-foreground font-semibold text-base mb-3">AI Insights</h2>
@@ -171,7 +171,7 @@ export const AIInsights: React.FC = () => {
                     .dark { --card-bg-${card.id}: ${card.bgColor}; }
                   `}</style>
                   <div className="flex items-start gap-2">
-                    <span className="flex-shrink-0 mt-0.5">{card.icon}</span>
+                    <span className="shrink-0 mt-0.5">{card.icon}</span>
                     <div className="min-w-0">
                       <p className={`text-sm font-semibold leading-tight ${card.titleColor}`}>
                         {card.title}

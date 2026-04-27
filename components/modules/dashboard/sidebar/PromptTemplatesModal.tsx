@@ -59,10 +59,10 @@ const TEMPLATES = [
   }
 ];
 
-export const PromptTemplatesModal: React.FC<PromptTemplatesModalProps> = ({ 
+export const PromptTemplatesModal = ({ 
   isOpen, 
   onClose 
-}) => {
+}:PromptTemplatesModalProps) => {
   const [activeCategory, setActiveCategory] = useState("compose");
   const [searchQuery, setSearchQuery] = useState("");
 

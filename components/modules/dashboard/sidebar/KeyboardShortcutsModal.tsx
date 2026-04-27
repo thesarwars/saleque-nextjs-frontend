@@ -10,10 +10,10 @@ interface KeyboardShortcutsModalProps {
   onClose: () => void;
 }
 
-export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({ 
+export const KeyboardShortcutsModal = ({ 
   isOpen, 
   onClose 
-}) => {
+}:KeyboardShortcutsModalProps) => {
   if (!isOpen) return null;
 
   const shortcuts = [

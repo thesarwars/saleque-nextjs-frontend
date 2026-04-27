@@ -79,7 +79,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   },
 ];
 
-export const QuickActions: React.FC = () => {
+export const QuickActions = () => {
   return (
     <div className="w-full">
       <h2 className="text-foreground font-semibold text-base mb-3">Quick Actions</h2>

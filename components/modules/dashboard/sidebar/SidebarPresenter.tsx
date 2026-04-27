@@ -34,7 +34,7 @@ interface SidebarPresenterProps {
   onToggle: () => void;
 }
 
-export const SidebarPresenter: React.FC<SidebarPresenterProps> = ({ isOpen, onToggle }) => {
+export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) => {
   const pathname = usePathname();
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);

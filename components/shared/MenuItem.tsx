@@ -15,7 +15,7 @@ interface MenuItemProps {
   badge?: string | number;
 }
 
-export const MenuItem: React.FC<MenuItemProps> = ({
+export const MenuItem = ({
   icon,
   label,
   href,
@@ -23,7 +23,7 @@ export const MenuItem: React.FC<MenuItemProps> = ({
   isOpen = true,
   onClick,
   className,
-}) => {
+}:MenuItemProps) => {
   return (
     <Link
       href={href}

@@ -63,7 +63,7 @@ const priorityColors = {
   Low: "text-green-500 bg-green-500/10",
 };
 
-export const TodaysReminders: React.FC = () => {
+export const TodaysReminders = () => {
   return (
     <div className="w-full">
       <h2 className="text-foreground font-semibold text-base mb-3 text-left">Today&apos;s Reminders</h2>

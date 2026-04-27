@@ -10,13 +10,13 @@ interface AnalyticsCardProps {
   icon: React.ReactNode;
 }
 
-export const AnalyticsCard: React.FC<AnalyticsCardProps> = ({
+export const AnalyticsCard= ({
   title,
   value,
   trend,
   isPositive,
   icon,
-}) => {
+}:AnalyticsCardProps) => {
   return (
     <Card className="bg-[#f9fafb] dark:bg-[#1c1c1b] border border-border/50 dark:border-none">
       <CardContent>
