@@ -13,42 +13,42 @@ const ListSVGComponent = ({
   >
     <path
       d="M9.31641 6H20.5664"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M9.31641 12H20.5664"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M9.31641 18H20.5664"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M4.06641 6H5.56641"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M4.06641 12H5.56641"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M4.06641 18H5.56641"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"

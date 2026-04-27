@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+
 import Tutorial from "@/public/assets/saleque-icons/Tutorial";
 import HelpCenter from "@/public/assets/saleque-icons/HelpCenter";
 import Keyboard from "@/public/assets/saleque-icons/Keyboard";

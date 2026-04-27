@@ -13,7 +13,7 @@ const CheckSVGComponent = ({
   >
     <path
       d="M4.80713 12.6254L9.1854 17.0037L19.1929 6.99622"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"

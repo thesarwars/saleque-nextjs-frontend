@@ -13,7 +13,7 @@ const CaretLeftSVGComponent = ({
   >
     <path
       d="M15.75 4.5L8.25 12L15.75 19.5"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"

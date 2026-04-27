@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+
 import Send from "@/public/assets/saleque-icons/Send";
 import { cn } from "@/lib/utils";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+
 import CallSVGComponent from "@/public/assets/saleque-icons/Call";
 import ListChecksSVGComponent from "@/public/assets/saleque-icons/ListChecks";
 import MeetingSVGComponent from "@/public/assets/saleque-icons/Meeting";

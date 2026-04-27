@@ -11,14 +11,14 @@ const SearchSVGComponent = ({color, ...props}: React.SVGProps<SVGSVGElement> & {
     <g filter="url(#filter0_d_2057_62194)">
       <path
         d="M12.25 18C16.3921 18 19.75 14.6421 19.75 10.5C19.75 6.35786 16.3921 3 12.25 3C8.10786 3 4.75 6.35786 4.75 10.5C4.75 14.6421 8.10786 18 12.25 18Z"
-        stroke={color || "#636360"}
+        stroke={color || "currentColor"}
         strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
         d="M17.5535 15.8035L22.75 21"
-        stroke={color || "#636360"}
+        stroke={color || "currentColor"}
         strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"

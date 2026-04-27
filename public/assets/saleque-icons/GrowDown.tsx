@@ -13,14 +13,14 @@ const GrowDownSVGComponent = ({
   >
     <path
       d="M20.125 16.375L12.625 8.875L9.5 12L3.875 6.375"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M20.125 11.375V16.375H15.125"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"

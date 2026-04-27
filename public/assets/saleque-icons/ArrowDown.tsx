@@ -13,7 +13,7 @@ const ArrowDownSVGComponent = ({
   >
     <path
       d="M19.5 9L12 16.5L4.5 9"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
