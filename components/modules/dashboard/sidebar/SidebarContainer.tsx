@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import  { useState } from "react";
 import { SidebarPresenter } from "./SidebarPresenter";
 
 
-export const SidebarContainer: React.FC = () => {
+export const SidebarContainer= () => {
   const [isOpen, setIsOpen] = useState(true);
 
   const toggleSidebar = () => {

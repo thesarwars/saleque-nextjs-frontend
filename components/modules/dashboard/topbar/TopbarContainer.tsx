@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { useTheme } from "next-themes";
 import { TopbarPresenter } from "./TopbarPresenter";
 
-export const TopbarContainer: React.FC = () => {
+export const TopbarContainer = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const { setTheme, resolvedTheme } = useTheme();
 

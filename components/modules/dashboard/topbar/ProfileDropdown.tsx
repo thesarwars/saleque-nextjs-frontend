@@ -14,7 +14,7 @@ interface ProfileDropdownProps {
   onClose: () => void;
 }
 
-export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ isOpen, onClose }) => {
+export const ProfileDropdown = ({ isOpen, onClose }:ProfileDropdownProps) => {
   if (!isOpen) return null;
 
   return (

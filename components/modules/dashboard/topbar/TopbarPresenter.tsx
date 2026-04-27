@@ -19,12 +19,12 @@ interface TopbarPresenterProps {
   onToggleTheme: () => void;
 }
 
-export const TopbarPresenter: React.FC<TopbarPresenterProps> = ({
+export const TopbarPresenter = ({
   isProfileOpen,
   onToggleProfile,
   onCloseProfile,
   onToggleTheme,
-}) => {
+}:TopbarPresenterProps) => {
   return (
     <header className="h-20 bg-(--topbar-bg) border-b px-4 flex items-center justify-between sticky top-0 z-30 transition-colors">
       <div className="flex items-center gap-4">

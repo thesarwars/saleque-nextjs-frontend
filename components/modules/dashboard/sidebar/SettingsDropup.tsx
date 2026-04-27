@@ -17,13 +17,13 @@ interface SettingsDropupProps {
   onOpenPromptTemplates: () => void;
 }
 
-export const SettingsDropup: React.FC<SettingsDropupProps> = ({ 
+export const SettingsDropup = ({ 
   isOpen, 
   isSidebarOpen,
   onClose, 
   onOpenShortcuts,
   onOpenPromptTemplates
-}) => {
+}:SettingsDropupProps) => {
   if (!isOpen) return null;
 
   const menuItems = [
