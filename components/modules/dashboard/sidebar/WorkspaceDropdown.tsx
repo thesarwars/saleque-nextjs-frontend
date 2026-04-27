@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+
 import Image from "next/image";
+import Link from "next/link";
 import Settings from "@/public/assets/saleque-icons/Settings";
 import AddUser from "@/public/assets/saleque-icons/AddUser";
 import DotsThreeHorizontal from "@/public/assets/saleque-icons/DotsThreeHorizontal";
@@ -11,16 +12,17 @@ import { PlusIcon } from "lucide-react";
 interface WorkspaceDropdownProps {
   isOpen: boolean;
   onClose: () => void;
+  onInviteClick: () => void;
 }
 
-export const WorkspaceDropdown: React.FC<WorkspaceDropdownProps> = ({ isOpen, onClose }) => {
+export const WorkspaceDropdown = ({ isOpen, onClose, onInviteClick }:WorkspaceDropdownProps) => {
   if (!isOpen) return null;
 
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       
-      <div className="fixed left-4 top-[75px] w-[320px] bg-white dark:bg-[#040404] border rounded-xl shadow-2xl z-[100] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="fixed left-4 top-[75px] w-[320px] bg-white dark:bg-[#040404] border rounded-xl shadow-2xl z-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Current Workspace Header */}
         <div className="p-4 border-b">
           <div className="flex items-center gap-3 mb-4">
@@ -34,11 +36,18 @@ export const WorkspaceDropdown: React.FC<WorkspaceDropdownProps> = ({ isOpen, on
           </div>
           
           <div className="flex gap-2">
-            <button className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border hover:bg-muted dark:hover:bg-[#111111] transition-colors text-xs font-semibold">
+            <Link 
+              href="/settings/profile"
+              onClick={onClose}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border hover:bg-muted dark:hover:bg-[#111111] transition-colors text-xs font-semibold"
+            >
               <Settings className="w-4 h-4" />
               <span>Setting</span>
-            </button>
-            <button className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border hover:bg-muted dark:hover:bg-[#111111] transition-colors text-xs font-semibold">
+            </Link>
+            <button 
+              onClick={onInviteClick}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border hover:bg-muted dark:hover:bg-[#111111] transition-colors text-xs font-semibold"
+            >
               <AddUser className="w-4 h-4" />
               <span>Invite Members</span>
             </button>

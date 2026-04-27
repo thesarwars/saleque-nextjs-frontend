@@ -51,12 +51,18 @@ export const SidebarPresenter: React.FC<SidebarPresenterProps> = ({ isOpen, onTo
     <aside
       className={cn(
         "h-screen flex flex-col bg-(--sidebar-bg) border-r transition-all duration-300 ease-in-out sticky top-0 z-40",
-        // Force 80px on lg (up to 1279px) regardless of isOpen
         "w-[80px] xl:w-[260px]",
         !isOpen && "xl:w-[80px]"
       )}
     >
-      <WorkspaceDropdown isOpen={isWorkspaceOpen} onClose={() => setIsWorkspaceOpen(false)} />
+      <WorkspaceDropdown 
+        isOpen={isWorkspaceOpen} 
+        onClose={() => setIsWorkspaceOpen(false)} 
+        onInviteClick={() => {
+          setIsInviteMemberOpen(true);
+          setIsWorkspaceOpen(false);
+        }}
+      />
       
       <SettingsDropup 
         isOpen={isSettingsOpen} 
@@ -89,7 +95,6 @@ export const SidebarPresenter: React.FC<SidebarPresenterProps> = ({ isOpen, onTo
           onClick={() => setIsWorkspaceOpen(true)}
           className={cn(
             "flex items-center gap-3 cursor-pointer hover:bg-muted/50 dark:hover:bg-muted/10 p-1 rounded-xl transition-colors min-w-0",
-            // Center on lg if technically open
             "justify-center xl:justify-start",
             !isOpen && "justify-center p-0"
           )}
