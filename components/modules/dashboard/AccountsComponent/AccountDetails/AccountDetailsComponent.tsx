@@ -164,12 +164,12 @@ const AccountDetailsComponent = ({ account }: AccountDetailsComponentProps) => {
         onTabChange={setActiveTab} 
       />
 
-      <div className="flex flex-col xl:flex-row gap-12 px-8 mt-10 items-stretch">
-        <div className="flex-1 min-w-0 flex flex-col h-full">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 px-8 mt-10 items-start">
+        <div className="lg:col-span-7 min-w-0 flex flex-col h-full">
           <TabContentRenderer activeTab={activeTab} account={account} />
         </div>
 
-        <DetailsSidebar>
+        <DetailsSidebar className="lg:col-span-5 max-w-none">
           <CompanyInfoCard stats={companyStats} />
           
           <ContactInfoCard fields={contactFields} />

@@ -121,14 +121,14 @@ const TaskDetailsComponent = ({ task }: TaskDetailsComponentProps) => {
       />
 
       {/* Main Content Grid */}
-      <div className="flex flex-col xl:flex-row gap-12 px-8 mt-10 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 px-8 mt-10 items-start">
         {/* Render Tab Content */}
-        <div className="flex-1 min-w-0 flex flex-col h-full">
+        <div className="lg:col-span-7 min-w-0 flex flex-col h-full">
           <TabContentRenderer activeTab={activeTab} task={task} />
         </div>
 
         {/* Right Column - Sidebar */}
-        <DetailsSidebar>
+        <DetailsSidebar className="lg:col-span-5 max-w-none">
           <TaskOverviewCard data={overviewData} icons={overviewIcons} />
           
           <ProfileListCard title="Assigned" profiles={assignedProfiles} />
