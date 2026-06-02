@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import  { useState } from "react";
 import AiPrompt from "@/public/assets/saleque-icons/AiPrompt";
 import QueryCircle from "@/public/assets/saleque-icons/QueryCircle";
 import Search from "@/public/assets/saleque-icons/Search";

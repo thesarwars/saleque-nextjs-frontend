@@ -13,42 +13,42 @@ const ListChecksSVGComponent = ({
   >
     <path
       d="M12 12H20.25"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M12 6H20.25"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M12 18H20.25"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M3.75 6L5.25 7.5L8.25 4.5"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M3.75 12L5.25 13.5L8.25 10.5"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M3.75 18L5.25 19.5L8.25 16.5"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"

@@ -13,14 +13,14 @@ const DoubleArrowRightSVGComponent = ({
   >
     <path
       d="M5.25 4.5L12.75 12L5.25 19.5"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M12.75 4.5L20.25 12L12.75 19.5"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.2}
       strokeLinecap="round"
       strokeLinejoin="round"

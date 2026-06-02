@@ -13,7 +13,7 @@ const ListNumbersSVGComponent = ({
   >
     <path
       d="M9.75 12H20.25"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"

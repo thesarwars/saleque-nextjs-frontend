@@ -11,12 +11,12 @@ const ListBulletSVGComponent = ({
     xmlns="http://www.w3.org/2000/svg"
     {...props}
   >
-    <circle cx={5} cy={7.5} r={1} fill={color || "#636360"} />
-    <circle cx={5} cy={12.25} r={1} fill={color || "#636360"} />
-    <circle cx={5} cy={17} r={1} fill={color || "#636360"} />
+    <circle cx={5} cy={7.5} r={1} fill={color || "currentColor"} />
+    <circle cx={5} cy={12.25} r={1} fill={color || "currentColor"} />
+    <circle cx={5} cy={17} r={1} fill={color || "currentColor"} />
     <path
       d="M8 7.25H19M8 12.25H19M8 17.25H19"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"

@@ -10,14 +10,14 @@ const PriorityFlagSVGComponent = ({color, ...props}: React.SVGProps<SVGSVGElemen
   >
     <path
       d="M3.75 20.6251V4.87512"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M3.75 16.1251C9.75 10.9286 14.25 21.3217 20.25 16.1251V4.87512C14.25 10.0717 9.75 -0.321444 3.75 4.87512"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"

@@ -17,7 +17,7 @@ const CircleSVGComponent = ({
       width={20}
       height={20}
       rx={10}
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
     />
   </svg>

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+
 import Command from "@/public/assets/saleque-icons/Command";
 import KeyboardSVGComponent from "@/public/assets/saleque-icons/Keyboard";
 import Close from "@/public/assets/saleque-icons/Close";

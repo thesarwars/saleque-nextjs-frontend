@@ -13,14 +13,14 @@ const GrowUpSVGComponent = ({
   >
     <path
       d="M20.125 6.375L12.625 13.875L9.5 10.75L3.875 16.375"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
       d="M20.125 11.375V6.375H15.125"
-      stroke={color || "#636360"}
+      stroke={color || "currentColor"}
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
