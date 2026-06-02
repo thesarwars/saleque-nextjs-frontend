@@ -13,9 +13,10 @@ interface WorkspaceDropdownProps {
   isOpen: boolean;
   onClose: () => void;
   onInviteClick: () => void;
+  onAddWorkspaceClick: () => void;
 }
 
-export const WorkspaceDropdown = ({ isOpen, onClose, onInviteClick }:WorkspaceDropdownProps) => {
+export const WorkspaceDropdown = ({ isOpen, onClose, onInviteClick, onAddWorkspaceClick }:WorkspaceDropdownProps) => {
   if (!isOpen) return null;
 
   return (
@@ -84,7 +85,13 @@ export const WorkspaceDropdown = ({ isOpen, onClose, onInviteClick }:WorkspaceDr
             </button>
           </div>
 
-          <button className="w-full flex items-center gap-3 px-3 py-3 mt-2 rounded-lg hover:bg-muted dark:hover:bg-[#111111] transition-colors group">
+          <button 
+            onClick={() => {
+              onAddWorkspaceClick();
+              onClose();
+            }}
+            className="w-full flex items-center gap-3 px-3 py-3 mt-2 rounded-lg hover:bg-muted dark:hover:bg-[#111111] transition-colors group"
+          >
             <PlusIcon className="w-4 h-4 text-[#FF5E15]" />
             <span className="text-xs font-bold text-[#FF5E15]">Add New Workspace</span>
           </button>
