@@ -28,6 +28,7 @@ import { SettingsDropup } from "./SettingsDropup";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { PromptTemplatesModal } from "./PromptTemplatesModal";
 import InviteMemberModal from "../SettingsComponent/Members/InviteMemberModal";
+import { CreateNewWorkspaceModal } from "@/components/modules/onboarding/workspace/CreateNewWorkspaceModal";
 
 interface SidebarPresenterProps {
   isOpen: boolean;
@@ -41,6 +42,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
   const [isKeyboardShortcutsOpen, setIsKeyboardShortcutsOpen] = useState(false);
   const [isPromptTemplatesOpen, setIsPromptTemplatesOpen] = useState(false);
   const [isInviteMemberOpen, setIsInviteMemberOpen] = useState(false);
+  const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false);
 
   const handleInviteSubmit = (data: any) => {
     console.log("Inviting member:", data);
@@ -60,6 +62,10 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
         onClose={() => setIsWorkspaceOpen(false)} 
         onInviteClick={() => {
           setIsInviteMemberOpen(true);
+          setIsWorkspaceOpen(false);
+        }}
+        onAddWorkspaceClick={() => {
+          setIsCreateWorkspaceOpen(true);
           setIsWorkspaceOpen(false);
         }}
       />
@@ -86,6 +92,11 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
         isOpen={isInviteMemberOpen}
         onOpenChange={setIsInviteMemberOpen}
         onSubmit={handleInviteSubmit}
+      />
+
+      <CreateNewWorkspaceModal
+        controlledOpen={isCreateWorkspaceOpen}
+        onOpenChange={(open) => setIsCreateWorkspaceOpen(open)}
       />
 
       {/* Header / Workspace Section */}
