@@ -219,6 +219,7 @@ export const CreateNewWorkspaceModal = ({
                                 placeholder="e.g. Acme Sales HQ"
                                 type="text"
                                 parentClassName="w-full"
+                                inputClassName="border-neutral-300 bg-white/60 dark:border-white/15 dark:bg-white/5"
                             />
 
                             {/* Timezone — full width because the list is long */}
@@ -226,6 +227,7 @@ export const CreateNewWorkspaceModal = ({
                                 name="timezone"
                                 label="Timezone"
                                 placeholder="Select timezone"
+                                triggerClassName="border-neutral-300 bg-white/60 dark:border-white/15 dark:bg-white/5"
                             />
 
                             {/* Currency + Locale */}
