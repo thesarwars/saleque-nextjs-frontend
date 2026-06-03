@@ -1,20 +1,28 @@
 "use client";
 
-import React from "react";
+
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import PlusCircle from "@/public/assets/saleque-icons/PlusCircle";
 import Coin from "@/public/assets/saleque-icons/Coin";
 import AIChatAAssitance from "@/public/assets/saleque-icons/AIChatAAssitance";
-import ClockNew from "@/public/assets/saleque-icons/ClockNew";
+import NotificationBell from "@/public/assets/saleque-icons/NotificationBell";
 import Alarm from "@/public/assets/saleque-icons/Alarm";
 import { ProfileDropdown } from "./ProfileDropdown";
+import { NotificationDropdown } from "@/components/modules/dashboard/Notifications/NotificationDropdown";
+import { ReminderDropdown } from "@/components/modules/dashboard/Reminder/ReminderDropdown";
 import { Sun, Moon } from "lucide-react"; // Fallback if no specific icon provided
 
 interface TopbarPresenterProps {
   isProfileOpen: boolean;
   onToggleProfile: () => void;
   onCloseProfile: () => void;
+  isNotificationsOpen: boolean;
+  onToggleNotifications: () => void;
+  onCloseNotifications: () => void;
+  isRemindersOpen: boolean;
+  onToggleReminders: () => void;
+  onCloseReminders: () => void;
   theme?: string;
   onToggleTheme: () => void;
 }
@@ -23,6 +31,12 @@ export const TopbarPresenter = ({
   isProfileOpen,
   onToggleProfile,
   onCloseProfile,
+  isNotificationsOpen,
+  onToggleNotifications,
+  onCloseNotifications,
+  isRemindersOpen,
+  onToggleReminders,
+  onCloseReminders,
   onToggleTheme,
 }:TopbarPresenterProps) => {
   return (
@@ -60,13 +74,32 @@ export const TopbarPresenter = ({
           <AIChatAAssitance className="w-6 h-6 text-muted-foreground hover:text-foreground" />
         </button>
 
-        <button className="p-2.5 hover:bg-(--topbar-item-active) rounded-xl transition-colors">
-          <ClockNew className="w-6 h-6 text-muted-foreground hover:text-foreground" />
-        </button>
+        <div className="relative">
+          <button
+            onClick={onToggleNotifications}
+            className={cn(
+              "p-2.5 hover:bg-(--topbar-item-active) rounded-xl transition-colors relative",
+              isNotificationsOpen ? "bg-(--topbar-item-active)" : ""
+            )}
+          >
+            <NotificationBell className="w-6 h-6 text-muted-foreground hover:text-foreground" />
+            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#576BFF] ring-1 ring-white dark:ring-[#040404]" />
+          </button>
+          <NotificationDropdown isOpen={isNotificationsOpen} onClose={onCloseNotifications} />
+        </div>
 
-        <button className="p-2.5 hover:bg-(--topbar-item-active) rounded-xl transition-colors">
-          <Alarm className="w-6 h-6 text-muted-foreground hover:text-foreground" />
-        </button>
+        <div className="relative">
+          <button
+            onClick={onToggleReminders}
+            className={cn(
+              "p-2.5 hover:bg-(--topbar-item-active) rounded-xl transition-colors relative",
+              isRemindersOpen ? "bg-(--topbar-item-active)" : ""
+            )}
+          >
+            <Alarm className="w-6 h-6 text-muted-foreground hover:text-foreground" />
+          </button>
+          <ReminderDropdown isOpen={isRemindersOpen} onClose={onCloseReminders} />
+        </div>
 
         {/* Profile Dropdown Trigger */}
         <div className="relative">

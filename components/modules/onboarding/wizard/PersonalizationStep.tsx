@@ -1,0 +1,111 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { cn } from "@/lib/utils";
+import OnboardingStepHeader from "./OnboardingStepHeader";
+import OnboardingActions from "./OnboardingActions";
+
+interface IndustryOption {
+  id: string;
+  label: string;
+  emoji: string;
+}
+
+const INDUSTRY_OPTIONS: IndustryOption[] = [
+  { id: "real-estate", label: "Real Estate", emoji: "🏠" },
+  { id: "saas", label: "SaaS", emoji: "💻" },
+  { id: "consulting", label: "Consulting", emoji: "📊" },
+  { id: "e-commerce", label: "E-Commerce", emoji: "🛒" },
+  { id: "marketing", label: "Marketing & Ads", emoji: "📣" },
+  { id: "healthcare", label: "Healthcare", emoji: "🏥" },
+  { id: "finance", label: "Finance & Banking", emoji: "💰" },
+  { id: "education", label: "Education", emoji: "📚" },
+  { id: "manufacturing", label: "Manufacturing", emoji: "🏭" },
+  { id: "legal", label: "Legal Services", emoji: "⚖️" },
+  { id: "insurance", label: "Insurance", emoji: "🛡️" },
+  { id: "other", label: "Other", emoji: "🚀" },
+];
+
+const PersonalizationStep = () => {
+  const router = useRouter();
+  const [selectedIndustry, setSelectedIndustry] = useState<string | null>(null);
+
+  const handleFinish = () => {
+    if (selectedIndustry) {
+      localStorage.setItem("onboarding_industry", selectedIndustry);
+      console.log("Selected industry:", selectedIndustry);
+    }
+    router.push("/");
+  };
+
+  return (
+    <div className="space-y-8">
+      <OnboardingStepHeader
+        emoji="🎯"
+        title="What do you sell?"
+        description="This helps us personalize your workspace with AI prompt templates tailored to your industry."
+      />
+
+      {/* Industry cards grid — Jira-inspired */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        {INDUSTRY_OPTIONS.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => setSelectedIndustry(option.id)}
+            className={cn(
+              "flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all duration-200 group",
+              selectedIndustry === option.id
+                ? "bg-[#FF5E15]/10 border-[#FF5E15]/40 ring-1 ring-[#FF5E15]/20"
+                : "bg-white/[0.03] border-white/10 hover:bg-white/[0.06] hover:border-white/20"
+            )}
+          >
+            <span className="text-xl shrink-0 group-hover:scale-110 transition-transform duration-200">
+              {option.emoji}
+            </span>
+            <span
+              className={cn(
+                "text-sm font-medium transition-colors duration-200",
+                selectedIndustry === option.id
+                  ? "text-white"
+                  : "text-white/60 group-hover:text-white/80"
+              )}
+            >
+              {option.label}
+            </span>
+            {/* Selection indicator */}
+            {selectedIndustry === option.id && (
+              <div className="ml-auto shrink-0 w-5 h-5 rounded-full bg-gradient-to-r from-[#FF5E15] to-[#F42AA4] flex items-center justify-center animate-in zoom-in-50 duration-200">
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                >
+                  <path
+                    d="M2 6L5 9L10 3"
+                    stroke="white"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <OnboardingActions
+        onContinue={handleFinish}
+        continueLabel="Get Started"
+        showBack
+        backHref="/onboarding/team"
+        skipLabel="Skip & go to dashboard"
+      />
+    </div>
+  );
+};
+
+export default PersonalizationStep;

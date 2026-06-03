@@ -16,7 +16,6 @@ import User from "@/public/assets/saleque-icons/User";
 import Deals from "@/public/assets/saleque-icons/Deals";
 import ListChecks from "@/public/assets/saleque-icons/ListChecks";
 import HomeIcon from "@/public/assets/saleque-icons/HomeIcon";
-import Plus from "@/public/assets/saleque-icons/Plus";
 import AddUser from "@/public/assets/saleque-icons/AddUser";
 import Settings from "@/public/assets/saleque-icons/Settings";
 import PropertyFile from "@/public/assets/saleque-icons/PropertyFile";
@@ -178,7 +177,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
         </div>
 
         {/* Haven Section */}
-        <div className="mt-6">
+        {/* <div className="mt-6">
           {isOpen ? (
             <h3 className="hidden xl:block px-6 text-[10px] font-bold text-foreground uppercase tracking-widest mb-3">
               Haven
@@ -189,7 +188,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
           <div className="space-y-1">
             <MenuItem icon={<Plus />} label="Add New" href="/add-new" isOpen={isOpen} isActive={pathname.startsWith("/add-new")} />
           </div>
-        </div>
+        </div> */}
       </div>
 
       {/* Footer Section */}
