@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import ResetPasswordComponent from "@/components/modules/auth/ResetPasswordComponent";
 
 export const metadata = {
@@ -6,7 +8,11 @@ export const metadata = {
 };
 
 const ResetPasswordPage = () => {
-  return <ResetPasswordComponent />;
+  return (
+    <Suspense fallback={<p className="text-muted-foreground font-medium">Loading…</p>}>
+      <ResetPasswordComponent />
+    </Suspense>
+  );
 };
 
 export default ResetPasswordPage;

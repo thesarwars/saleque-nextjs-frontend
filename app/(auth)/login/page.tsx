@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 
 import LoginComponent from "@/components/modules/auth/LoginComponent";
 
@@ -7,7 +8,11 @@ export const metadata = {
 };
 
 const LoginPage = () => {
-  return <LoginComponent />;
+  return (
+    <Suspense fallback={<p className="text-muted-foreground font-medium">Loading…</p>}>
+      <LoginComponent />
+    </Suspense>
+  );
 };
 
 export default LoginPage;

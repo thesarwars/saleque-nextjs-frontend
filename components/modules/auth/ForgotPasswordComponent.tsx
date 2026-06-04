@@ -3,23 +3,34 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import ForgotPasswordForm from "./ForgotPasswordForm";
+import { toast } from "sonner";
 
+import { forgotPassword } from "@/lib/auth/api";
+import { authErrorMessage } from "@/lib/auth/messages";
+
+import ForgotPasswordForm from "./ForgotPasswordForm";
 
 const ForgotPasswordComponent = () => {
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (data: any) => {
-    // Simulate API call — replace with real auth service
-    setSubmittedEmail(data.email);
+  const handleSubmit = async (data: any) => {
+    setLoading(true);
+    try {
+      await forgotPassword(data.email);
+      setSubmittedEmail(data.email);
+      toast.success("If an account exists, we sent reset instructions.");
+    } catch (error) {
+      toast.error(authErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="space-y-8">
       <div className="space-y-2">
-        <h2 className="text-3xl font-bold tracking-tight text-white">
-          Forgot password?
-        </h2>
+        <h2 className="text-3xl font-bold tracking-tight text-white">Forgot password?</h2>
         <p className="text-muted-foreground font-medium">
           {submittedEmail
             ? `We sent a reset link to ${submittedEmail}. Check your inbox.`
@@ -28,7 +39,7 @@ const ForgotPasswordComponent = () => {
       </div>
 
       {!submittedEmail ? (
-        <ForgotPasswordForm onSubmit={handleSubmit} />
+        <ForgotPasswordForm onSubmit={handleSubmit} disabled={loading} />
       ) : (
         <button
           type="button"

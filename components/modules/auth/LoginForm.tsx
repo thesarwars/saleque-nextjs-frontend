@@ -2,15 +2,18 @@
 "use client";
 
 
+import Link from "next/link";
+
 import ReuseableForm from "@/components/shared/Form/ReuseableForm";
 import ReuseableShadcnInput from "@/components/shared/Form/ReuseableShadcnInput";
 import { Button } from "@/components/ui/button";
 
 interface LoginFormProps {
   onSubmit: (data: any) => void;
+  disabled?: boolean;
 }
 
-const LoginForm = ({ onSubmit }: LoginFormProps) => {
+const LoginForm = ({ onSubmit, disabled }: LoginFormProps) => {
   return (
     <ReuseableForm onSubmit={onSubmit}>
       <div className="space-y-6">
@@ -27,9 +30,12 @@ const LoginForm = ({ onSubmit }: LoginFormProps) => {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="text-sm font-bold text-white">Password</label>
-            <button type="button" className="text-xs font-bold text-[#f8a982] hover:underline">
+            <Link
+              href="/forgot-password"
+              className="text-xs font-bold text-[#f8a982] hover:underline"
+            >
               Forgot password?
-            </button>
+            </Link>
           </div>
           <ReuseableShadcnInput
             name="password"
@@ -45,10 +51,11 @@ const LoginForm = ({ onSubmit }: LoginFormProps) => {
 
         <Button
           type="submit"
-          className="w-full h-12 rounded-xl text-white font-bold transition-all shadow-lg active:scale-[0.98] border-none"
-          style={{ background: 'linear-gradient(90deg, #FF5E15 0%, #F42AA4 50%, #576BFF 100%)' }}
+          disabled={disabled}
+          className="w-full h-12 rounded-xl text-white font-bold transition-all shadow-lg active:scale-[0.98] border-none disabled:opacity-60"
+          style={{ background: "linear-gradient(90deg, #FF5E15 0%, #F42AA4 50%, #576BFF 100%)" }}
         >
-          Sign In
+          {disabled ? "Signing in…" : "Sign In"}
         </Button>
       </div>
     </ReuseableForm>
