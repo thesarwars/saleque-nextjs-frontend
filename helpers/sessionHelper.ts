@@ -1,8 +1,7 @@
-import { removeTokenFromCookies } from "@/services/authServices";
+import { logout } from "@/services/authServices";
 
 export const clearSession = async () => {
-  // Clear cookies via server action (includes accessToken, refreshToken, and onboarding_finished)
-  await removeTokenFromCookies();
+  await logout();
 
   // Clear local storage and session storage on client side
   if (typeof window !== "undefined") {

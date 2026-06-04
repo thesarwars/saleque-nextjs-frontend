@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 
 interface SignupFormProps {
   onSubmit: (data: any) => void;
+  disabled?: boolean;
 }
 
-const SignupForm = ({ onSubmit }: SignupFormProps) => {
+const SignupForm = ({ onSubmit, disabled }: SignupFormProps) => {
   return (
     <ReuseableForm onSubmit={onSubmit}>
       <div className="space-y-5">
@@ -75,10 +76,11 @@ const SignupForm = ({ onSubmit }: SignupFormProps) => {
 
         <Button
           type="submit"
-          className="w-full h-12 rounded-xl text-white font-bold transition-all shadow-lg active:scale-[0.98] border-none"
-          style={{ background: 'linear-gradient(90deg, #FF5E15 0%, #F42AA4 50%, #576BFF 100%)' }}
+          disabled={disabled}
+          className="w-full h-12 rounded-xl text-white font-bold transition-all shadow-lg active:scale-[0.98] border-none disabled:opacity-60"
+          style={{ background: "linear-gradient(90deg, #FF5E15 0%, #F42AA4 50%, #576BFF 100%)" }}
         >
-          Create Account
+          {disabled ? "Creating account…" : "Create Account"}
         </Button>
       </div>
     </ReuseableForm>

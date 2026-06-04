@@ -1,22 +1,73 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { AuthApiError, oauthGoogleStart, signup } from "@/lib/auth/api";
+import { authErrorMessage } from "@/lib/auth/messages";
+import { setTokenInCookies } from "@/services/authServices";
+
 import SignupForm from "./SignupForm";
 
 const SignupComponent = () => {
-  const handleSignup = (data: any) => {
-    console.log("Signup data:", data);
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
+
+  const handleSignup = async (data: any) => {
+    if (data.password !== data.confirmPassword) {
+      toast.error("Passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await signup({
+        email: data.email,
+        password: data.password,
+        full_name: data.name,
+        phone: data.phone || null,
+      });
+
+      await setTokenInCookies(res.access_token);
+
+      if (res.email_sent) {
+        toast.success("Account created. Check your email to verify your address.");
+      } else {
+        toast.success("Account created.");
+      }
+
+      router.push("/");
+    } catch (error) {
+      toast.error(authErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignup = async () => {
+    setOauthLoading(true);
+    try {
+      const { auth_url } = await oauthGoogleStart();
+      window.location.href = auth_url;
+    } catch (error) {
+      toast.error(
+        error instanceof AuthApiError
+          ? error.message
+          : "Google sign-up is not configured yet."
+      );
+      setOauthLoading(false);
+    }
   };
 
   return (
     <div className="space-y-8">
       <div className="space-y-2">
-        <h2 className="text-3xl font-bold tracking-tight text-white">
-          Create account
-        </h2>
+        <h2 className="text-3xl font-bold tracking-tight text-white">Create account</h2>
         <p className="text-muted-foreground font-medium">
           Fill in the details to get started
         </p>
@@ -24,17 +75,15 @@ const SignupComponent = () => {
 
       <div className="space-y-4">
         <button
-          className="w-full h-12 flex items-center justify-center gap-3 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-all font-bold text-white group outline-none focus:ring-2 focus:ring-white/20"
+          type="button"
+          disabled={oauthLoading || loading}
+          onClick={handleGoogleSignup}
+          className="w-full h-12 flex items-center justify-center gap-3 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-all font-bold text-white group outline-none focus:ring-2 focus:ring-white/20 disabled:opacity-60"
         >
           <div className="relative w-5 h-5 transition-transform group-active:scale-95">
-            <Image
-              src="/assets/google.png"
-              alt="Google"
-              fill
-              className="object-contain"
-            />
+            <Image src="/assets/google.png" alt="Google" fill className="object-contain" />
           </div>
-          Sign up with Google
+          {oauthLoading ? "Redirecting…" : "Sign up with Google"}
         </button>
 
         <div className="relative">
@@ -49,7 +98,7 @@ const SignupComponent = () => {
         </div>
       </div>
 
-      <SignupForm onSubmit={handleSignup} />
+      <SignupForm onSubmit={handleSignup} disabled={loading || oauthLoading} />
 
       <p className="text-center text-sm text-muted-foreground font-medium">
         Already have an account?{" "}

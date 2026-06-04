@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 
 interface ForgotPasswordFormProps {
   onSubmit: (data: any) => void;
+  disabled?: boolean;
 }
 
-const ForgotPasswordForm = ({ onSubmit }: ForgotPasswordFormProps) => {
+const ForgotPasswordForm = ({ onSubmit, disabled }: ForgotPasswordFormProps) => {
   return (
     <ReuseableForm onSubmit={onSubmit}>
       <div className="space-y-6">
@@ -25,10 +26,11 @@ const ForgotPasswordForm = ({ onSubmit }: ForgotPasswordFormProps) => {
 
         <Button
           type="submit"
-          className="w-full h-12 rounded-xl text-white font-bold transition-all shadow-lg active:scale-[0.98] border-none"
+          disabled={disabled}
+          className="w-full h-12 rounded-xl text-white font-bold transition-all shadow-lg active:scale-[0.98] border-none disabled:opacity-60"
           style={{ background: "linear-gradient(90deg, #FF5E15 0%, #F42AA4 50%, #576BFF 100%)" }}
         >
-          Send Reset Link
+          {disabled ? "Sending…" : "Send Reset Link"}
         </Button>
       </div>
     </ReuseableForm>

@@ -1,85 +1,135 @@
 "use client";
 
-import React from "react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { listSessions, signOutOtherSessions } from "@/lib/auth/api";
+import { authErrorMessage } from "@/lib/auth/messages";
+import type { SessionItem } from "@/lib/auth/types";
+
+function formatUserAgent(ua: string | null): string {
+  if (!ua) return "Unknown device";
+  if (ua.length > 48) return `${ua.slice(0, 48)}…`;
+  return ua;
+}
+
+function formatWhen(iso: string): string {
+  const date = new Date(iso);
+  const diff = Date.now() - date.getTime();
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours}h ago`;
+  return date.toLocaleDateString();
+}
 
 const SessionTabContent = () => {
-    const sessions = [
-        {
-            platform: "Browser",
-            device: "Windows Chrome",
-            lastUsed: "a few seconds ago",
-            access: "Current Session",
-        },
-    ];
+  const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
-    return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-            {/* Header Area */}
-            <div className="flex flex-col gap-1">
-                <h3 className="text-lg md:text-xl font-medium text-foreground dark:text-white">
-                    Sessions
-                </h3>
-                <p className="text-muted-foreground text-[13px] mt-1">
-                    Below are your recent sessions, revoke access to log out of that device.
-                </p>
-            </div>
+  const loadSessions = useCallback(async () => {
+    const match = document.cookie.match(/(?:^|; )accessToken=([^;]*)/);
+    const token = match ? decodeURIComponent(match[1]) : null;
+    if (!token) {
+      setLoading(false);
+      return;
+    }
 
-            {/* Main Table Container */}
-            <div className="rounded-xl border border-border/50 dark:border-white/5 bg-white dark:bg-[#10100f] overflow-hidden flex flex-col min-h-[450px]">
-                
-                {/* Table Header Row - Flexbox ব্যবহার করা হয়েছে গ্রিড এর বদলে */}
-                <div className="flex w-full border-b border-border/50 dark:border-white/5">
-                    <div className="flex-1 py-4 px-2 text-center text-[13px] font-medium text-muted-foreground/80">
-                        Platform
-                    </div>
-                    <div className="flex-1 py-4 px-2 text-center text-[13px] font-medium text-muted-foreground/80 border-l border-border/50 dark:border-white/5">
-                        Device
-                    </div>
-                    <div className="flex-1 py-4 px-2 text-center text-[13px] font-medium text-muted-foreground/80 border-l border-border/50 dark:border-white/5">
-                        Last Used
-                    </div>
-                    <div className="flex-1 py-4 px-2 text-center text-[13px] font-medium text-muted-foreground/80 border-l border-border/50 dark:border-white/5">
-                        Access
-                    </div>
-                </div>
+    try {
+      const res = await listSessions(token);
+      setSessions(res.sessions);
+    } catch (error) {
+      toast.error(authErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-                {/* Table Body & Vertical Dividers Container */}
-                <div className="flex-1 relative flex flex-col">
-                    
-                    {/* Background Vertical Lines (Design নিখুঁত করার জন্য) */}
-                    <div className="absolute inset-0 flex pointer-events-none">
-                        <div className="flex-1 border-r border-border/50 dark:border-white/5 h-full"></div>
-                        <div className="flex-1 border-r border-border/50 dark:border-white/5 h-full"></div>
-                        <div className="flex-1 border-r border-border/50 dark:border-white/5 h-full"></div>
-                        <div className="flex-1 h-full"></div>
-                    </div>
+  useEffect(() => {
+    loadSessions();
+  }, [loadSessions]);
 
-                    {/* Content Rows */}
-                    <div className="relative z-10 w-full flex flex-col">
-                        {sessions.map((session, index) => (
-                            <div
-                                key={index}
-                                className="flex w-full border-b border-border/50 dark:border-white/5 items-center"
-                            >
-                                <div className="flex-1 py-6 px-4 text-center text-sm font-medium text-foreground dark:text-white/90">
-                                    {session.platform}
-                                </div>
-                                <div className="flex-1 py-6 px-4 text-center text-sm text-foreground dark:text-white/90">
-                                    {session.device}
-                                </div>
-                                <div className="flex-1 py-6 px-4 text-center text-sm text-foreground dark:text-white/90">
-                                    {session.lastUsed}
-                                </div>
-                                <div className="flex-1 py-6 px-4 text-center text-sm text-foreground dark:text-white/90">
-                                    {session.access}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
+  const handleSignOutOthers = async () => {
+    const match = document.cookie.match(/(?:^|; )accessToken=([^;]*)/);
+    const token = match ? decodeURIComponent(match[1]) : null;
+    if (!token) return;
+
+    try {
+      const res = await signOutOtherSessions(token);
+      toast.success(`Signed out ${res.revoked_count} other session(s).`);
+      await loadSessions();
+    } catch (error) {
+      toast.error(authErrorMessage(error));
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="text-lg md:text-xl font-medium text-foreground dark:text-white">
+            Sessions
+          </h3>
+          <p className="text-muted-foreground text-[13px] mt-1">
+            Below are your recent sessions. Revoke access to sign out of other devices.
+          </p>
         </div>
-    );
+        {sessions.length > 1 && (
+          <button
+            type="button"
+            onClick={handleSignOutOthers}
+            className="text-sm font-semibold text-[#f8a982] hover:underline shrink-0"
+          >
+            Sign out other sessions
+          </button>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-border/50 dark:border-white/5 bg-white dark:bg-[#10100f] overflow-hidden flex flex-col min-h-[200px]">
+        <div className="flex w-full border-b border-border/50 dark:border-white/5">
+          <div className="flex-1 py-4 px-2 text-center text-[13px] font-medium text-muted-foreground/80">
+            Device
+          </div>
+          <div className="flex-1 py-4 px-2 text-center text-[13px] font-medium text-muted-foreground/80 border-l border-border/50 dark:border-white/5">
+            IP
+          </div>
+          <div className="flex-1 py-4 px-2 text-center text-[13px] font-medium text-muted-foreground/80 border-l border-border/50 dark:border-white/5">
+            Started
+          </div>
+          <div className="flex-1 py-4 px-2 text-center text-[13px] font-medium text-muted-foreground/80 border-l border-border/50 dark:border-white/5">
+            Status
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">Loading sessions…</p>
+        ) : sessions.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">No sessions found.</p>
+        ) : (
+          sessions.map((session) => (
+            <div
+              key={session.id}
+              className="flex w-full border-b border-border/50 dark:border-white/5 items-center last:border-b-0"
+            >
+              <div className="flex-1 py-6 px-4 text-center text-sm text-foreground dark:text-white/90">
+                {formatUserAgent(session.user_agent)}
+              </div>
+              <div className="flex-1 py-6 px-4 text-center text-sm text-foreground dark:text-white/90">
+                {session.ip_address ?? "—"}
+              </div>
+              <div className="flex-1 py-6 px-4 text-center text-sm text-foreground dark:text-white/90">
+                {formatWhen(session.created_at)}
+              </div>
+              <div className="flex-1 py-6 px-4 text-center text-sm text-foreground dark:text-white/90">
+                {session.is_current ? "Current session" : "Active"}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
 };
 
 export default SessionTabContent;
