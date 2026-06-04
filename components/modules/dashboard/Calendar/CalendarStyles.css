@@ -1,0 +1,529 @@
+/* ================================================================
+   SaleQue Calendar — react-big-calendar Theme Overrides
+   Supports both Light and Dark modes via .dark class
+   ================================================================ */
+
+/* ─── Base Calendar Reset ─── */
+.sq-calendar .rbc-calendar {
+  font-family: inherit;
+}
+
+/* ─── Month/Week/Day Header Cells ─── */
+.sq-calendar .rbc-header {
+  padding: 10px 6px;
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  border-bottom: 1px solid #e5e7eb;
+  background: #f9fafb;
+}
+
+.dark .sq-calendar .rbc-header {
+  color: #94a3b8;
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* ─── Cell borders ─── */
+.sq-calendar .rbc-month-view,
+.sq-calendar .rbc-time-view {
+  border: none;
+}
+
+.sq-calendar .rbc-month-row + .rbc-month-row {
+  border-top: 1px solid #e5e7eb;
+}
+
+.dark .sq-calendar .rbc-month-row + .rbc-month-row {
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+
+.sq-calendar .rbc-day-bg + .rbc-day-bg {
+  border-left: 1px solid #e5e7eb;
+}
+
+.dark .sq-calendar .rbc-day-bg + .rbc-day-bg {
+  border-left-color: rgba(255, 255, 255, 0.06);
+}
+
+.sq-calendar .rbc-header + .rbc-header {
+  border-left: 1px solid #e5e7eb;
+}
+
+.dark .sq-calendar .rbc-header + .rbc-header {
+  border-left-color: rgba(255, 255, 255, 0.06);
+}
+
+/* ─── Today Highlight ─── */
+.sq-calendar .rbc-today {
+  background-color: #eff6ff;
+}
+
+.dark .sq-calendar .rbc-today {
+  background-color: rgba(59, 130, 246, 0.06);
+}
+
+/* ─── Off-range dates ─── */
+.sq-calendar .rbc-off-range-bg {
+  background: #fafafa;
+}
+
+.dark .sq-calendar .rbc-off-range-bg {
+  background: rgba(255, 255, 255, 0.01);
+}
+
+.sq-calendar .rbc-off-range {
+  color: #cbd5e1;
+}
+
+.dark .sq-calendar .rbc-off-range {
+  color: #334155;
+}
+
+/* ─── Date Cell (number in month view) ─── */
+.sq-calendar .rbc-date-cell {
+  padding: 6px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+  text-align: right;
+}
+
+.dark .sq-calendar .rbc-date-cell {
+  color: #d1d5db;
+}
+
+.sq-calendar .rbc-date-cell.rbc-now {
+  font-weight: 700;
+}
+
+.sq-calendar .rbc-date-cell.rbc-now a {
+  background: #2563eb;
+  color: white;
+  border-radius: 9999px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+/* ─── Events ─── */
+.sq-calendar .rbc-event {
+  min-height: 38px !important;
+  z-index: 5;
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column;
+  border: none !important;
+  cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .sq-calendar .rbc-event {
+    min-height: 42px !important;
+  }
+}
+
+.sq-calendar .rbc-event-label {
+  display: none !important;
+}
+
+.sq-calendar .rbc-event-content {
+  font-size: 10px;
+  line-height: 1.2;
+  height: 100% !important;
+  width: 100% !important;
+  overflow: visible !important;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .sq-calendar .rbc-event-content {
+    font-size: 11px;
+  }
+}
+
+/* ─── Time View Specifics ─── */
+.sq-calendar .rbc-time-view .rbc-event {
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+}
+
+.sq-calendar .rbc-time-view {
+  border-top: 1px solid #e5e7eb;
+}
+
+.dark .sq-calendar .rbc-time-view {
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+
+.sq-calendar .rbc-timeslot-group {
+  min-height: 80px !important;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.dark .sq-calendar .rbc-timeslot-group {
+  border-bottom-color: rgba(255, 255, 255, 0.04);
+}
+
+@media (min-width: 640px) {
+  .sq-calendar .rbc-timeslot-group {
+    min-height: 100px !important;
+  }
+}
+
+.sq-calendar .rbc-events-container {
+  width: 100% !important;
+}
+
+/* ─── Time Gutter (left time labels) ─── */
+.sq-calendar .rbc-time-gutter .rbc-timeslot-group {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.dark .sq-calendar .rbc-time-gutter .rbc-timeslot-group {
+  color: #475569;
+}
+
+.sq-calendar .rbc-time-header-gutter {
+  background: #f9fafb;
+  border-right: 1px solid #e5e7eb;
+}
+
+.dark .sq-calendar .rbc-time-header-gutter {
+  background: rgba(255, 255, 255, 0.02);
+  border-right-color: rgba(255, 255, 255, 0.06);
+}
+
+.sq-calendar .rbc-time-content {
+  border-top: 1px solid #e5e7eb;
+}
+
+.dark .sq-calendar .rbc-time-content {
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+
+.sq-calendar .rbc-time-content > * + * > * {
+  border-left: 1px solid #e5e7eb;
+}
+
+.dark .sq-calendar .rbc-time-content > * + * > * {
+  border-left-color: rgba(255, 255, 255, 0.06);
+}
+
+.sq-calendar .rbc-day-slot .rbc-time-slot {
+  border-top: 1px solid #f1f5f9;
+}
+
+.dark .sq-calendar .rbc-day-slot .rbc-time-slot {
+  border-top-color: rgba(255, 255, 255, 0.03);
+}
+
+/* ─── Current Time Indicator ─── */
+.sq-calendar .rbc-current-time-indicator {
+  background-color: #ef4444;
+  height: 2px;
+}
+
+.sq-calendar .rbc-current-time-indicator::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #ef4444;
+  position: absolute;
+  left: -5px;
+  top: -4px;
+}
+
+/* ─── Agenda View ─── */
+.sq-calendar .rbc-agenda-view {
+  border: none !important;
+  background: transparent !important;
+}
+
+.sq-calendar .rbc-agenda-table {
+  display: flex !important;
+  flex-direction: column !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  background: white !important;
+  width: 100% !important;
+}
+
+.dark .sq-calendar .rbc-agenda-table {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  background: #111111 !important;
+}
+
+.sq-calendar .rbc-agenda-table thead,
+.sq-calendar .rbc-agenda-table tbody {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+}
+
+.sq-calendar .rbc-agenda-table thead tr,
+.sq-calendar .rbc-agenda-table tbody tr {
+  display: grid !important;
+  grid-template-columns: 160px 200px 1fr !important;
+  width: 100% !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  transition: background-color 0.15s;
+}
+
+.dark .sq-calendar .rbc-agenda-table thead tr,
+.dark .sq-calendar .rbc-agenda-table tbody tr {
+  border-bottom-color: rgba(255, 255, 255, 0.04) !important;
+}
+
+.sq-calendar .rbc-agenda-table thead tr {
+  background: #f8fafc !important;
+  border-bottom: 2px solid #e5e7eb !important;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.dark .sq-calendar .rbc-agenda-table thead tr {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.sq-calendar .rbc-agenda-table tbody tr {
+  background-color: white !important;
+}
+
+.dark .sq-calendar .rbc-agenda-table tbody tr {
+  background-color: #111111 !important;
+}
+
+.sq-calendar .rbc-agenda-table tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+.dark .sq-calendar .rbc-agenda-table tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+}
+
+.sq-calendar .rbc-agenda-table th,
+.sq-calendar .rbc-agenda-table td {
+  padding: 14px 20px !important;
+  text-align: left !important;
+  vertical-align: middle !important;
+  border: none !important;
+}
+
+.sq-calendar .rbc-agenda-table th {
+  font-weight: 700 !important;
+  color: #475569 !important;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+
+.dark .sq-calendar .rbc-agenda-table th {
+  color: #64748b !important;
+}
+
+.sq-calendar .rbc-agenda-date-cell {
+  grid-column: 1 / 2;
+  font-weight: 700 !important;
+  color: #334155 !important;
+  display: flex;
+  align-items: center;
+}
+
+.dark .sq-calendar .rbc-agenda-date-cell {
+  color: #d1d5db !important;
+}
+
+.sq-calendar .rbc-agenda-time-cell {
+  grid-column: 2 / 3;
+  font-weight: 600 !important;
+  color: #64748b !important;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+}
+
+.dark .sq-calendar .rbc-agenda-time-cell {
+  color: #94a3b8 !important;
+}
+
+.sq-calendar .rbc-agenda-table tbody tr td:first-child.rbc-agenda-time-cell {
+  grid-column: 2 / 3;
+}
+
+.sq-calendar .rbc-agenda-event-cell {
+  grid-column: 3 / 4;
+  padding-left: 10px !important;
+}
+
+/* Agenda event card styling */
+.sq-calendar .rbc-agenda-event-cell > div {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  padding: 12px 18px !important;
+  border-radius: 10px !important;
+  border-left: 4px solid #3b82f6 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition: all 0.15s ease;
+  display: block !important;
+  width: 100%;
+}
+
+.dark .sq-calendar .rbc-agenda-event-cell > div {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: #e2e8f0 !important;
+  border-left-color: #3b82f6 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.sq-calendar .rbc-agenda-table tbody tr:hover .rbc-agenda-event-cell > div {
+  background: #e2e8f0 !important;
+  transform: translateX(4px);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
+}
+
+.dark .sq-calendar .rbc-agenda-table tbody tr:hover .rbc-agenda-event-cell > div {
+  background: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+}
+
+.sq-calendar .rbc-agenda-event-cell div,
+.sq-calendar .rbc-agenda-event-cell span {
+  color: #0f172a !important;
+  font-weight: 600 !important;
+}
+
+.dark .sq-calendar .rbc-agenda-event-cell div,
+.dark .sq-calendar .rbc-agenda-event-cell span {
+  color: #e2e8f0 !important;
+}
+
+/* Hide redundant time inside event card in Agenda view */
+.sq-calendar .rbc-agenda-event-cell .text-\[10px\] {
+  display: none !important;
+}
+
+/* ─── Show More Link ─── */
+.sq-calendar .rbc-show-more {
+  font-size: 11px;
+  font-weight: 600;
+  color: #3b82f6;
+  padding: 2px 6px;
+  margin-top: 2px;
+  background: transparent;
+}
+
+.sq-calendar .rbc-show-more:hover {
+  color: #2563eb;
+}
+
+.dark .sq-calendar .rbc-show-more {
+  color: #60a5fa;
+}
+
+.dark .sq-calendar .rbc-show-more:hover {
+  color: #93bbfd;
+}
+
+/* ─── Popup Overlay (+more) ─── */
+.sq-calendar .rbc-overlay {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+  padding: 8px;
+  min-width: 200px;
+  z-index: 20;
+}
+
+.dark .sq-calendar .rbc-overlay {
+  background: #1a1a1a;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+}
+
+.sq-calendar .rbc-overlay-header {
+  font-weight: 700;
+  font-size: 13px;
+  color: #374151;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e5e7eb;
+  margin-bottom: 4px;
+}
+
+.dark .sq-calendar .rbc-overlay-header {
+  color: #d1d5db;
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+/* ─── Selected event ─── */
+.sq-calendar .rbc-event.rbc-selected {
+  outline: 2px solid #3b82f6;
+  outline-offset: 1px;
+}
+
+/* ─── Month cell row height ─── */
+.sq-calendar .rbc-month-row {
+  min-height: 120px;
+}
+
+/* ─── Agenda view empty message ─── */
+.sq-calendar .rbc-agenda-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.dark .sq-calendar .rbc-agenda-empty {
+  color: #475569;
+}
+
+/* ─── Progress bar animation for loading state ─── */
+@keyframes sq-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  50% {
+    transform: scaleX(0.7);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-sq-progress {
+  animation: sq-progress 1.5s ease-in-out infinite;
+}
+
+/* ─── Responsive agenda grid ─── */
+@media (max-width: 768px) {
+  .sq-calendar .rbc-agenda-table thead tr,
+  .sq-calendar .rbc-agenda-table tbody tr {
+    grid-template-columns: 1fr !important;
+  }
+
+  .sq-calendar .rbc-agenda-date-cell,
+  .sq-calendar .rbc-agenda-time-cell,
+  .sq-calendar .rbc-agenda-event-cell {
+    grid-column: 1 / -1 !important;
+  }
+
+  .sq-calendar .rbc-agenda-table th,
+  .sq-calendar .rbc-agenda-table td {
+    padding: 8px 12px !important;
+  }
+}
