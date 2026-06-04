@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { AuthApiError, oauthGoogleStart, signup } from "@/lib/auth/api";
 import { authErrorMessage } from "@/lib/auth/messages";
+import { saveUserProfile } from "@/lib/auth/userProfile";
 import { setTokenInCookies } from "@/services/authServices";
 
 import SignupForm from "./SignupForm";
@@ -34,6 +35,12 @@ const SignupComponent = () => {
       });
 
       await setTokenInCookies(res.access_token);
+      saveUserProfile({
+        id: res.user_id,
+        email: data.email,
+        full_name: data.name,
+        status: "pending_verification",
+      });
 
       if (res.email_sent) {
         toast.success("Account created. Check your email to verify your address.");

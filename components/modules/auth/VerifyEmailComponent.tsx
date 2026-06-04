@@ -7,6 +7,8 @@ import { toast } from "sonner";
 
 import { resendVerification, verifyEmail } from "@/lib/auth/api";
 import { authErrorMessage } from "@/lib/auth/messages";
+import { saveUserProfile } from "@/lib/auth/userProfile";
+import { setTokenInCookies } from "@/services/authServices";
 
 export default function VerifyEmailComponent() {
   const router = useRouter();
@@ -28,13 +30,15 @@ export default function VerifyEmailComponent() {
       try {
         const res = await verifyEmail(token);
         if (cancelled) return;
+        await setTokenInCookies(res.access_token);
+        saveUserProfile(res.user);
         setStatus("done");
         if (res.already_verified) {
           toast.info("Your email is already verified.");
         } else {
           toast.success("Email verified successfully.");
         }
-        router.replace("/login");
+        router.replace("/");
       } catch (error) {
         if (cancelled) return;
         setStatus("error");
@@ -69,7 +73,7 @@ export default function VerifyEmailComponent() {
         <h2 className="text-3xl font-bold tracking-tight text-white">Verify email</h2>
         <p className="text-muted-foreground font-medium">
           {status === "verifying" && "Confirming your email…"}
-          {status === "done" && "Redirecting to login…"}
+          {status === "done" && "Redirecting to your workspace…"}
           {status === "error" && "This verification link is invalid or expired."}
         </p>
         {status === "error" && (

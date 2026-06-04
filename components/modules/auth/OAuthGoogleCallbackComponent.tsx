@@ -4,6 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { getMe } from "@/lib/auth/api";
+import { saveUserProfile } from "@/lib/auth/userProfile";
 import { setTokenInCookies } from "@/services/authServices";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -37,6 +39,12 @@ export default function OAuthGoogleCallbackComponent() {
     (async () => {
       try {
         await setTokenInCookies(accessToken);
+        try {
+          const me = await getMe(accessToken);
+          saveUserProfile(me);
+        } catch {
+          // Profile can be loaded from the dropdown later.
+        }
         toast.success("Signed in with Google.");
         router.replace("/");
       } catch {

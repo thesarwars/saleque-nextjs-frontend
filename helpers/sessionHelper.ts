@@ -1,7 +1,9 @@
+import { clearUserProfile } from "@/lib/auth/userProfile";
 import { logout } from "@/services/authServices";
 
 export const clearSession = async () => {
   await logout();
+  clearUserProfile();
 
   // Clear local storage and session storage on client side
   if (typeof window !== "undefined") {

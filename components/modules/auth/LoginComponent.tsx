@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { AuthApiError, login, oauthGoogleStart } from "@/lib/auth/api";
 import { authErrorMessage } from "@/lib/auth/messages";
+import { saveUserProfile } from "@/lib/auth/userProfile";
 import { setTokenInCookies } from "@/services/authServices";
 
 import LoginForm from "./LoginForm";
@@ -24,6 +25,7 @@ const LoginComponent = () => {
     try {
       const res = await login(data.email, data.password);
       await setTokenInCookies(res.access_token);
+      saveUserProfile(res.user);
 
       if (res.verification_required) {
         toast.info("Please verify your email to unlock all features.");

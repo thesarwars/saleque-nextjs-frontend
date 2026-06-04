@@ -6,6 +6,8 @@ import type {
   RefreshResponse,
   SessionsResponse,
   SignupResponse,
+  UserProfile,
+  VerifyEmailResponse,
 } from "@/lib/auth/types";
 
 export class AuthApiError extends Error {
@@ -110,10 +112,14 @@ export function resetPassword(token: string, new_password: string) {
 }
 
 export function verifyEmail(token: string) {
-  return authFetch<{ verified: boolean; already_verified: boolean }>("/verify-email", {
+  return authFetch<VerifyEmailResponse>("/verify-email", {
     method: "POST",
     body: JSON.stringify({ token }),
   });
+}
+
+export function getMe(accessToken: string) {
+  return authFetchWithBearer<UserProfile>("/me", accessToken, { method: "GET" });
 }
 
 export function resendVerification(email: string) {

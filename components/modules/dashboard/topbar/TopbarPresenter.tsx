@@ -1,8 +1,9 @@
 "use client";
 
 
-import Image from "next/image";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 import { cn } from "@/lib/utils";
+import Image from "next/image";
 import PlusCircle from "@/public/assets/saleque-icons/PlusCircle";
 import Coin from "@/public/assets/saleque-icons/Coin";
 import AIChatAAssitance from "@/public/assets/saleque-icons/AIChatAAssitance";
@@ -106,16 +107,11 @@ export const TopbarPresenter = ({
           <button
             onClick={onToggleProfile}
             className={cn(
-              "relative w-10 h-10 rounded-full overflow-hidden border-2 transition-all p-0.5",
+              "relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 p-0 transition-all",
               isProfileOpen ? "border-primary" : "border-transparent hover:border-muted"
             )}
           >
-            <Image
-              src="/assets/RoundProfile.png"
-              alt="Profile"
-              fill
-              className="object-cover rounded-full"
-            />
+            <UserAvatar useCachedProfile size="md" fillContainer />
           </button>
           
           <ProfileDropdown isOpen={isProfileOpen} onClose={onCloseProfile} />

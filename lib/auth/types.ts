@@ -2,6 +2,13 @@ export type ApiErrorBody = {
   error: { code: string; message: string };
 };
 
+export type UserProfile = {
+  id: string;
+  email: string;
+  full_name: string;
+  status: string;
+};
+
 export type LoginResponse = {
   access_token: string;
   user: { id: string; email: string; full_name: string; status: string };
@@ -32,3 +39,10 @@ export type SessionItem = {
 export type SessionsResponse = { sessions: SessionItem[] };
 
 export type OAuthStartResponse = { auth_url: string; state: string };
+
+export type VerifyEmailResponse = {
+  verified: boolean;
+  already_verified: boolean;
+  access_token: string;
+  user: UserProfile;
+};
