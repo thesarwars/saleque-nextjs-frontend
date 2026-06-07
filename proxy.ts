@@ -16,7 +16,7 @@ const PUBLIC_PREFIXES = [
   "/accept-invite",
 ];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (
