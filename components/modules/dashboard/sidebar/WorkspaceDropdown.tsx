@@ -129,8 +129,8 @@ export const WorkspaceDropdown = ({
           {orgs.map((org) => (
             <div key={org.id}>
               <div className="flex items-center justify-between px-2 py-1 mb-1">
-                <span className="text-[11px] text-muted-foreground">
-                  {org.name}
+                <span className="text-[11px] text-muted-foreground uppercase tracking-widest font-bold">
+                  Workspace
                 </span>
                 <button className="p-1 hover:bg-muted dark:hover:bg-[#111111] rounded-md transition-colors">
                   <DotsThreeHorizontal className="w-4 h-4" />
