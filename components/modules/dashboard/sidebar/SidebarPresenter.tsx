@@ -154,7 +154,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
         <div className="space-y-1">
           <MenuItem icon={<Search />} label="Search" href="/search" isOpen={isOpen} isActive={pathname.startsWith("/search")} />
           <MenuItem icon={<HomeIcon />} label="Home" href="/" isOpen={isOpen} isActive={pathname === "/"} />
-          <MenuItem icon={<Inbox />} label="Inbox" href="/inbox" isOpen={isOpen} isActive={pathname.startsWith("/inbox")} />
+          <MenuItem icon={<Inbox />} label="Mailbox" href="/mail/inbox" isOpen={isOpen} isActive={pathname.startsWith("/mail")} />
           <MenuItem icon={<CalendarNew />} label="Calendar" href="/calendar" isOpen={isOpen} isActive={pathname.startsWith("/calendar")} />
           <MenuItem icon={<Analytics />} label="Analytics" href="/analytics" isOpen={isOpen} isActive={pathname.startsWith("/analytics")} />
         </div>
