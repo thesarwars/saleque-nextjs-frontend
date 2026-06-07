@@ -6,7 +6,7 @@ import ConversationDetail from "@/components/modules/dashboard/MailBox/Conversat
 import { useMail } from "./MailContext";
 
 interface MailConversationDetailContainerProps {
-  folder: "inbox" | "sent" | "scheduled" | "important" | "bin";
+  folder: "inbox" | "sent" | "drafts" | "scheduled" | "important" | "bin";
   conversationId: string;
 }
 

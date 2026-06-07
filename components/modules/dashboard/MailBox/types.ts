@@ -35,7 +35,7 @@ export interface Message {
 export interface Conversation {
   id: string;
   topic: string;
-  folder: "inbox" | "sent" | "scheduled" | "important" | "bin";
+  folder: "inbox" | "sent" | "drafts" | "scheduled" | "important" | "bin";
   messages: Message[];
   totalCount: number;
 }

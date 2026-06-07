@@ -10,12 +10,12 @@ import { MOCK_CONVERSATIONS } from "./mockData";
 import { Conversation, Message } from "./types";
 
 interface MailBoxViewProps {
-  initialFolder?: "inbox" | "sent" | "scheduled" | "important" | "bin";
+  initialFolder?: "inbox" | "sent" | "drafts" | "scheduled" | "important" | "bin";
 }
 
 export const MailBoxView = ({ initialFolder = "inbox" }: MailBoxViewProps) => {
   const [conversations, setConversations] = useState<Conversation[]>(MOCK_CONVERSATIONS);
-  const [currentFolder, setCurrentFolder] = useState<"inbox" | "sent" | "scheduled" | "important" | "bin">(initialFolder);
+  const [currentFolder, setCurrentFolder] = useState<"inbox" | "sent" | "drafts" | "scheduled" | "important" | "bin">(initialFolder);
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "read" | "unread">("all");
@@ -28,6 +28,7 @@ export const MailBoxView = ({ initialFolder = "inbox" }: MailBoxViewProps) => {
     const counts: Record<string, number> = {
       inbox: 0,
       sent: 0,
+      drafts: 0,
       scheduled: 0,
       important: 0,
       bin: 0,
