@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { listOrganizations } from "@/lib/workspace/api";
 import { MenuItem } from "@/components/shared/MenuItem";
 import ToggleColSpan from "@/public/assets/saleque-icons/ToggleColSpan";
 import ArrowDown from "@/public/assets/saleque-icons/ArrowDown";
@@ -42,6 +43,28 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
   const [isPromptTemplatesOpen, setIsPromptTemplatesOpen] = useState(false);
   const [isInviteMemberOpen, setIsInviteMemberOpen] = useState(false);
   const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false);
+  const [activeWorkspaceName, setActiveWorkspaceName] = useState<string>("");
+
+  const loadActiveWorkspaceName = () => {
+    const activeId = typeof window !== "undefined"
+      ? localStorage.getItem("saleque_active_workspace_id")
+      : null;
+    listOrganizations()
+      .then((orgs) => {
+        const all = orgs.flatMap((o) => o.workspaces);
+        const ws = (activeId ? all.find((w) => w.id === activeId) : null) ?? all[0];
+        if (ws) setActiveWorkspaceName(ws.name);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadActiveWorkspaceName();
+    const handler = () => loadActiveWorkspaceName();
+    window.addEventListener("workspace-switched", handler);
+    return () => window.removeEventListener("workspace-switched", handler);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleInviteSubmit = (data: any) => {
     console.log("Inviting member:", data);
@@ -118,7 +141,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
           {isOpen && (
             <div className="hidden xl:flex items-center gap-2 overflow-hidden animate-in fade-in slide-in-from-left-2 duration-300">
               <span className="text-sm font-bold whitespace-nowrap overflow-hidden text-ellipsis">
-                A Workspace
+                {activeWorkspaceName || "Loading…"}
               </span>
               <ArrowDown className="w-4 h-4 text-muted-foreground shrink-0" />
             </div>
