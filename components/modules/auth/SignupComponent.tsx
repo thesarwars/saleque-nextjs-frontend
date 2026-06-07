@@ -31,7 +31,7 @@ const SignupComponent = () => {
         email: data.email,
         password: data.password,
         full_name: data.name,
-        phone: data.phone || null,
+        phone: (data.phone?.replace(/\D/g, "").length ?? 0) >= 7 ? data.phone : null,
       });
 
       await setTokenInCookies(res.access_token);
