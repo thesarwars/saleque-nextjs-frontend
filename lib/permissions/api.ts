@@ -1,7 +1,7 @@
 import type { PermissionSet } from "./types";
 
 export async function fetchMyPermissions(): Promise<PermissionSet> {
-  const res = await fetch("/api/backend/me/permissions", {
+  const res = await fetch("/api/backend/auth/me/permissions", {
     headers: { "Content-Type": "application/json" },
   });
   if (!res.ok) {
