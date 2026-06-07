@@ -29,16 +29,20 @@ export function middleware(request: NextRequest) {
   }
 
   const accessToken = request.cookies.get("accessToken")?.value;
+  const isGuestOnly = GUEST_ONLY_PREFIXES.some((p) => pathname.startsWith(p));
+  const isPublic = PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
 
-  // Authenticated user hitting a guest-only page → send to dashboard
-  if (accessToken && GUEST_ONLY_PREFIXES.some((p) => pathname.startsWith(p))) {
+  // Authenticated user on a guest-only page → dashboard
+  if (accessToken && isGuestOnly) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) {
+  // Guest-only or fully public pages → always allow through
+  if (isGuestOnly || isPublic) {
     return NextResponse.next();
   }
 
+  // Protected page, no token → login
   if (!accessToken) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
