@@ -1,31 +1,52 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-
+import { useState } from "react";
 import ReuseableForm from "@/components/shared/Form/ReuseableForm";
 import ReuseableShadcnInput from "@/components/shared/Form/ReuseableShadcnInput";
 import ReuseableShadcnSelect from "@/components/shared/Form/ReuseableShadcnSelect";
 import { Button } from "@/components/ui/button";
 import ReuseableModal from "@/components/shared/CommonPageComponent/ReuseableModal";
+import { inviteMember } from "@/lib/workspace/api";
+import { toast } from "sonner";
 
 interface InviteMemberModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (data: any) => void;
+  workspaceId: string;
+  onSuccess?: () => void;
 }
 
 const roleOptions = [
   { label: "Admin", value: "admin" },
-  { label: "Editor", value: "editor" },
-  { label: "User", value: "user" },
+  { label: "Member", value: "member" },
   { label: "Viewer", value: "viewer" },
 ];
 
 const InviteMemberModal = ({
   isOpen,
   onOpenChange,
-  onSubmit,
+  workspaceId,
+  onSuccess,
 }: InviteMemberModalProps) => {
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (data: { email: string; role: string }) => {
+    setSubmitting(true);
+    try {
+      await inviteMember(workspaceId, {
+        email: data.email,
+        role_id: data.role,
+      });
+      toast.success(`Invitation sent to ${data.email}`);
+      onOpenChange(false);
+      onSuccess?.();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send invite");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <ReuseableModal
       isOpen={isOpen}
@@ -34,16 +55,13 @@ const InviteMemberModal = ({
       maxWidth="500px"
     >
       <div className="p-6">
-        <ReuseableForm
-          onSubmit={onSubmit}
-          defaultValues={{ role: "user" }}
-        >
+        <ReuseableForm onSubmit={handleSubmit} defaultValues={{ role: "member" }}>
           <div className="flex flex-col gap-6">
             <ReuseableShadcnInput
               name="email"
               label="Email"
               type="email"
-              placeholder="Enter your email"
+              placeholder="Enter email address"
               labelClassName="text-foreground dark:text-white font-semibold mb-2"
               inputClassName="bg-muted/30 dark:bg-white/5 border-border dark:border-white/10 text-foreground dark:text-white h-12 rounded-xl focus:ring-[#f8a982]/50 focus:border-[#f8a982]"
               parentClassName="space-y-0"
@@ -63,9 +81,10 @@ const InviteMemberModal = ({
             <div className="flex justify-end mt-4">
               <Button
                 type="submit"
+                disabled={submitting}
                 className="bg-[#1c1c1b] dark:bg-white/10 hover:bg-[#1c1c1b]/90 dark:hover:bg-white/15 text-white px-10 py-6 rounded-xl text-md font-semibold transition-all shadow-lg active:scale-95"
               >
-                Send Invite
+                {submitting ? "Sending…" : "Send Invite"}
               </Button>
             </div>
           </div>

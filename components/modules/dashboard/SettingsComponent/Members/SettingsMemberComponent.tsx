@@ -1,9 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { TableComponent, TableHeader } from "@/components/shared/CommonPageComponent/TableComponent";
-import { membersDemoData } from "./MembersDemoData";
 import { MembersRow } from "./MembersRow";
 import SearchIcon from "@/public/assets/saleque-icons/Search";
 import DownloadIcon from "@/public/assets/saleque-icons/Download";
@@ -19,55 +17,115 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { listMembers, removeMember, changeMemberRole, resendInvite, revokeInvite } from "@/lib/workspace/api";
+import type { MemberItem, PendingInviteItem } from "@/lib/workspace/types";
+import { toast } from "sonner";
+
+type DisplayRow = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  joined: string;
+  lastSeen: string;
+  image?: string;
+  status?: string;
+  isInvited?: boolean;
+  membershipId?: string;
+  inviteId?: string;
+};
+
+function memberToRow(m: MemberItem): DisplayRow {
+  return {
+    id: m.membership_id,
+    name: m.full_name,
+    email: m.email,
+    role: m.role_name,
+    joined: new Date(m.joined_at).toLocaleDateString(),
+    lastSeen: m.status === "active" ? "Active" : m.status,
+    status: m.status === "active" ? "Online" : undefined,
+    membershipId: m.membership_id,
+  };
+}
+
+function inviteToRow(inv: PendingInviteItem): DisplayRow {
+  return {
+    id: inv.invite_id,
+    name: inv.email,
+    email: inv.email,
+    role: inv.role_name,
+    joined: "Pending",
+    lastSeen: `Expires ${new Date(inv.expires_at).toLocaleDateString()}`,
+    isInvited: true,
+    inviteId: inv.invite_id,
+  };
+}
+
+const ACTIVE_WORKSPACE_KEY = "saleque_active_workspace_id";
 
 const SettingsMemberComponent = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [rows, setRows] = useState<DisplayRow[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filteredMembers = useMemo(() => {
-    return membersDemoData.filter((member) => {
+  const workspaceId =
+    typeof window !== "undefined"
+      ? (localStorage.getItem(ACTIVE_WORKSPACE_KEY) ?? "")
+      : "";
+
+  const loadMembers = useCallback(async () => {
+    if (!workspaceId) return;
+    setLoading(true);
+    try {
+      const data = await listMembers(workspaceId);
+      setRows([
+        ...data.members.map(memberToRow),
+        ...data.invites.map(inviteToRow),
+      ]);
+    } catch {
+      toast.error("Failed to load members");
+    } finally {
+      setLoading(false);
+    }
+  }, [workspaceId]);
+
+  useEffect(() => {
+    loadMembers();
+  }, [loadMembers]);
+
+  const filteredRows = useMemo(() => {
+    return rows.filter((r) => {
       const matchesSearch =
-        member.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        member.email.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesRole = roleFilter === "all" || member.role.toLowerCase() === roleFilter.toLowerCase();
+        r.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        r.email.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesRole =
+        roleFilter === "all" ||
+        r.role.toLowerCase() === roleFilter.toLowerCase();
       return matchesSearch && matchesRole;
     });
-  }, [searchTerm, roleFilter]);
+  }, [rows, searchTerm, roleFilter]);
 
   const handleExportCSV = useCallback(() => {
-    const csvConfig = mkConfig({ 
-      useKeysAsHeaders: true,
-      filename: "members-list"
-    });
-    
-    const exportData = filteredMembers.map(({ id, name, email, role, joined, lastSeen }) => ({
-      id,
-      name,
-      email,
-      role,
-      joined,
-      lastSeen
+    const csvConfig = mkConfig({ useKeysAsHeaders: true, filename: "members-list" });
+    const exportData = filteredRows.map(({ id, name, email, role, joined, lastSeen }) => ({
+      id, name, email, role, joined, lastSeen,
     }));
+    download(csvConfig)(generateCsv(csvConfig)(exportData));
+  }, [filteredRows]);
 
-    const csv = generateCsv(csvConfig)(exportData);
-    download(csvConfig)(csv);
-  }, [filteredMembers]);
-
-  const handleInviteSubmit = (data: any) => {
-    console.log("Inviting member:", data);
-    setIsInviteModalOpen(false);
-    // In a real app, you'd call an API here
-  };
-
-  const headers: TableHeader[] = useMemo(() => [
-    { label: "Name" },
-    { label: "Email" },
-    { label: "Role" },
-    { label: "Joined" },
-    { label: "Last seen" },
-    { label: "Action", align: "center" },
-  ], []);
+  const headers: TableHeader[] = useMemo(
+    () => [
+      { label: "Name" },
+      { label: "Email" },
+      { label: "Role" },
+      { label: "Joined" },
+      { label: "Last seen" },
+      { label: "Action", align: "center" },
+    ],
+    []
+  );
 
   return (
     <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -95,10 +153,10 @@ const SettingsMemberComponent = () => {
             </SelectTrigger>
             <SelectContent className="bg-white dark:bg-[#1a1a1a] border-border/50 dark:border-white/10">
               <SelectItem value="all">All</SelectItem>
+              <SelectItem value="owner">Owner</SelectItem>
               <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="editor">Editor</SelectItem>
+              <SelectItem value="member">Member</SelectItem>
               <SelectItem value="viewer">Viewer</SelectItem>
-              <SelectItem value="user">User</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -124,17 +182,22 @@ const SettingsMemberComponent = () => {
       </div>
 
       <div className="mt-2">
-        <TableComponent
-          headers={headers}
-          items={filteredMembers}
-          RowComponent={MembersRow}
-        />
+        {loading ? (
+          <div className="text-sm text-muted-foreground py-8 text-center">Loading members…</div>
+        ) : (
+          <TableComponent
+            headers={headers}
+            items={filteredRows}
+            RowComponent={MembersRow}
+          />
+        )}
       </div>
 
       <InviteMemberModal
         isOpen={isInviteModalOpen}
         onOpenChange={setIsInviteModalOpen}
-        onSubmit={handleInviteSubmit}
+        workspaceId={workspaceId}
+        onSuccess={loadMembers}
       />
     </div>
   );
