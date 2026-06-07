@@ -38,12 +38,11 @@ export const WorkspaceDropdown = ({
   onAddWorkspaceClick,
 }: WorkspaceDropdownProps) => {
   const [orgs, setOrgs] = useState<OrgWithWorkspaces[]>([]);
-  const [activeWorkspaceId, setActiveId] = useState<string | null>(null);
+  const [activeWorkspaceId, setActiveId] = useState<string | null>(getActiveWorkspaceId);
   const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
-    setActiveId(getActiveWorkspaceId());
     listOrganizations()
       .then(setOrgs)
       .catch(() => {});
