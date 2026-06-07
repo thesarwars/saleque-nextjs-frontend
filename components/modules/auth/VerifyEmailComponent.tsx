@@ -22,6 +22,24 @@ export default function VerifyEmailComponent() {
   );
   const [resendLoading, setResendLoading] = useState(false);
 
+  // Cross-tab sync: if another tab verifies, the storage event fires here
+  useEffect(() => {
+    if (token || !pending) return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== "saleque_user_profile") return;
+      try {
+        const profile = e.newValue ? JSON.parse(e.newValue) : null;
+        if (profile && profile.status !== "pending_verification") {
+          router.replace("/");
+        }
+      } catch {
+        // ignore parse errors
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [token, pending, router]);
+
   useEffect(() => {
     if (!token) return;
 
