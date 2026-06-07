@@ -4,6 +4,7 @@ import React from "react";
 import {
   Inbox,
   Send,
+  PenLine,
   Clock,
   AlertCircle,
   Trash2,
@@ -13,18 +14,19 @@ import { cn } from "@/lib/utils";
 
 interface MailSidebarProps {
   currentFolder: string;
-  onFolderChange: (folder: "inbox" | "sent" | "scheduled" | "important" | "bin") => void;
+  onFolderChange: (folder: "inbox" | "sent" | "drafts" | "scheduled" | "important" | "bin") => void;
   onComposeClick: () => void;
   unreadCounts: Record<string, number>;
 }
 
 const SIDEBAR_ITEMS: {
-  id: "inbox" | "sent" | "scheduled" | "important" | "bin";
+  id: "inbox" | "sent" | "drafts" | "scheduled" | "important" | "bin";
   label: string;
   icon: React.ElementType;
 }[] = [
   { id: "inbox", label: "Inbox", icon: Inbox },
   { id: "sent", label: "Sent", icon: Send },
+  { id: "drafts", label: "Drafts", icon: PenLine },
   { id: "scheduled", label: "Scheduled", icon: Clock },
   { id: "important", label: "Important", icon: AlertCircle },
   { id: "bin", label: "Bin", icon: Trash2 },

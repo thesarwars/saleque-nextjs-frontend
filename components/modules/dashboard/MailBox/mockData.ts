@@ -186,6 +186,133 @@ export const MOCK_CONVERSATIONS: Conversation[] = [
     ],
   },
   {
+    id: "conv-draft-1",
+    topic: "Draft: Q3 Performance Review Template",
+    folder: "drafts",
+    totalCount: 1,
+    messages: [
+      {
+        id: "msg-draft-1-1",
+        conversationId: "conv-draft-1",
+        subject: "Draft: Q3 Performance Review Template",
+        from: { name: "Arfaz Ahamed", email: "arfazahamed31@gmail.com" },
+        toRecipients: [{ name: "Team Leads", email: "leads@eleganttechbd.com" }],
+        ccRecipients: [{ name: "HR Of Elegant IT Limited", email: "hr@eleganttechbd.com" }],
+        bodyPreview: "Hi Team, Please find the attached Q3 performance review template. Kindly fill in all sections before the deadline...",
+        body: {
+          contentType: "HTML",
+          content: `<p>Hi Team,</p>
+                    <p>Please find the attached Q3 performance review template. Kindly fill in all sections before the deadline of <strong>July 15, 2026</strong>.</p>
+                    <p>Sections to complete:</p>
+                    <ul>
+                      <li>Goal achievement summary</li>
+                      <li>Self-assessment rating (1–5)</li>
+                      <li>Key accomplishments</li>
+                      <li>Areas for improvement</li>
+                      <li>Training needs for Q4</li>
+                    </ul>
+                    <p>Please return the completed form to HR no later than the stated deadline.</p>
+                    <br/>
+                    <p>Regards,<br/>Arfaz Ahamed</p>`,
+        },
+        isRead: true,
+        isDraft: true,
+        hasAttachments: true,
+        attachments: [
+          { id: "att-draft-1", name: "Q3_Performance_Review_Template.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size: 98304 }
+        ],
+        importance: "normal",
+        receivedDateTime: "2026-06-06T11:00:00Z",
+        sentDateTime: "2026-06-06T11:00:00Z",
+      }
+    ],
+  },
+  {
+    id: "conv-draft-2",
+    topic: "Draft: Partnership Proposal — TechBridge Solutions",
+    folder: "drafts",
+    totalCount: 1,
+    messages: [
+      {
+        id: "msg-draft-2-1",
+        conversationId: "conv-draft-2",
+        subject: "Draft: Partnership Proposal — TechBridge Solutions",
+        from: { name: "Arfaz Ahamed", email: "arfazahamed31@gmail.com" },
+        toRecipients: [{ name: "TechBridge Solutions", email: "contact@techbridge.io" }],
+        bodyPreview: "Dear TechBridge Team, We are exploring a potential partnership opportunity to co-develop a unified API middleware layer...",
+        body: {
+          contentType: "HTML",
+          content: `<p>Dear TechBridge Team,</p>
+                    <p>We are exploring a potential partnership opportunity to co-develop a unified API middleware layer that can serve both our CRM ecosystems seamlessly.</p>
+                    <p>Our preliminary proposal covers the following areas:</p>
+                    <ul>
+                      <li>Joint API gateway development</li>
+                      <li>Shared authentication standards (OAuth 2.0 / SAML)</li>
+                      <li>Revenue split and SLA terms</li>
+                      <li>Timeline: Q4 2026 pilot launch</li>
+                    </ul>
+                    <p><em>[Note to self: Add revised revenue split table before sending. Confirm legal review of clause 4.2.]</em></p>
+                    <br/>
+                    <p>Looking forward to your thoughts.</p>
+                    <p>Best regards,<br/>Arfaz Ahamed<br/>Elegant IT Limited</p>`,
+        },
+        isRead: true,
+        isDraft: true,
+        hasAttachments: false,
+        attachments: [],
+        importance: "high",
+        receivedDateTime: "2026-06-05T16:45:00Z",
+        sentDateTime: "2026-06-05T16:45:00Z",
+      }
+    ],
+  },
+  {
+    id: "conv-draft-3",
+    topic: "Draft: Sprint Retrospective Notes — June",
+    folder: "drafts",
+    totalCount: 1,
+    messages: [
+      {
+        id: "msg-draft-3-1",
+        conversationId: "conv-draft-3",
+        subject: "Draft: Sprint Retrospective Notes — June",
+        from: { name: "Arfaz Ahamed", email: "arfazahamed31@gmail.com" },
+        toRecipients: [{ name: "Dev Team", email: "devteam@eleganttechbd.com" }],
+        bodyPreview: "Team, Here are the consolidated notes from our June sprint retrospective. Please review and add any missing points...",
+        body: {
+          contentType: "HTML",
+          content: `<p>Team,</p>
+                    <p>Here are the consolidated notes from our June sprint retrospective. Please review and add any missing points before I send this to management.</p>
+                    <p><strong>What went well:</strong></p>
+                    <ul>
+                      <li>Delivered mailbox and calendar modules ahead of schedule</li>
+                      <li>Improved PR review turnaround from 48h to 24h</li>
+                      <li>Zero production incidents this sprint</li>
+                    </ul>
+                    <p><strong>What needs improvement:</strong></p>
+                    <ul>
+                      <li>Estimation accuracy for UI-heavy tickets</li>
+                      <li>Test coverage for edge cases in form validation</li>
+                    </ul>
+                    <p><strong>Action items for next sprint:</strong></p>
+                    <ul>
+                      <li>Add unit tests for compose window — Assigned: Arfaz</li>
+                      <li>Refine story point calibration — Assigned: All</li>
+                    </ul>
+                    <br/>
+                    <p><em>[Draft — pending final review from lead before sending]</em></p>`,
+        },
+        isRead: false,
+        isDraft: true,
+        hasAttachments: false,
+        attachments: [],
+        importance: "normal",
+        receivedDateTime: "2026-06-07T08:20:00Z",
+        sentDateTime: "2026-06-07T08:20:00Z",
+      }
+    ],
+  },
+  {
     id: "conv-6",
     topic: "Sent Draft: API Integration Contract",
     folder: "sent",

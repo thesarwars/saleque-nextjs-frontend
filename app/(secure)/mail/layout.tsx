@@ -6,7 +6,7 @@ import MailSidebar from "@/components/modules/dashboard/MailBox/MailSidebar";
 import ComposeWindow from "@/components/modules/dashboard/MailBox/ComposeWindow";
 import { MailProvider, useMail } from "@/components/modules/dashboard/MailBox/MailContext";
 
-type FolderType = "inbox" | "sent" | "scheduled" | "important" | "bin";
+type FolderType = "inbox" | "sent" | "drafts" | "scheduled" | "important" | "bin";
 
 function MailLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -19,7 +19,7 @@ function MailLayoutContent({ children }: { children: React.ReactNode }) {
     const mailPartIndex = parts.indexOf("mail");
     if (mailPartIndex !== -1 && parts[mailPartIndex + 1]) {
       const folder = parts[mailPartIndex + 1] as FolderType;
-      if (["inbox", "sent", "scheduled", "important", "bin"].includes(folder)) {
+      if (["inbox", "sent", "drafts", "scheduled", "important", "bin"].includes(folder)) {
         return folder;
       }
     }

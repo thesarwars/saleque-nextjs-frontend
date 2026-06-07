@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { MenuItem } from "@/components/shared/MenuItem";
 import ToggleColSpan from "@/public/assets/saleque-icons/ToggleColSpan";
@@ -28,6 +29,7 @@ import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { PromptTemplatesModal } from "./PromptTemplatesModal";
 import InviteMemberModal from "../SettingsComponent/Members/InviteMemberModal";
 import { CreateNewWorkspaceModal } from "@/components/modules/onboarding/workspace/CreateNewWorkspaceModal";
+import SearchModal from "@/components/modules/dashboard/Search/SearchModal";
 
 interface SidebarPresenterProps {
   isOpen: boolean;
@@ -42,6 +44,19 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
   const [isPromptTemplatesOpen, setIsPromptTemplatesOpen] = useState(false);
   const [isInviteMemberOpen, setIsInviteMemberOpen] = useState(false);
   const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // Ctrl+K / Cmd+K opens search modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const handleInviteSubmit = (data: any) => {
     console.log("Inviting member:", data);
@@ -98,6 +113,8 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
         onOpenChange={(open) => setIsCreateWorkspaceOpen(open)}
       />
 
+      <SearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+
       {/* Header / Workspace Section */}
       <div className={cn("py-6 flex items-center gap-3 relative justify-center px-0 xl:justify-start xl:px-4", !isOpen && "xl:justify-center xl:px-0")}>
         {/* Profile Image and Text - Clickable Area */}
@@ -152,7 +169,32 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-2 scrollbar-none">
         {/* Main Section */}
         <div className="space-y-1">
-          <MenuItem icon={<Search />} label="Search" href="/search" isOpen={isOpen} isActive={pathname.startsWith("/search")} />
+          <button
+            onClick={() => setIsSearchOpen(true)}
+            className={cn(
+              "flex items-center transition-all duration-200 group relative mx-3 rounded-lg py-2.5 w-[calc(100%-24px)]",
+              "justify-center xl:justify-start xl:pl-5 xl:gap-3",
+              !isOpen && "xl:justify-center xl:pl-0",
+              "text-muted-foreground hover:bg-[#f4f4f5]/60 dark:hover:bg-[#1c1c1b]/60 hover:text-foreground cursor-pointer"
+            )}
+          >
+            <div className="shrink-0 w-5 h-5 flex items-center justify-center text-muted-foreground group-hover:text-foreground">
+              <Search color="currentColor" />
+            </div>
+            {isOpen && (
+              <span className="hidden xl:flex flex-1 items-center justify-between text-sm whitespace-nowrap animate-in fade-in duration-500">
+                Search
+                {/* <kbd className="text-[10px] text-muted-foreground bg-muted dark:bg-white/5 border border-border/60 px-1.5 py-0.5 rounded font-mono mr-1">
+                  ⌘K
+                </kbd> */}
+              </span>
+            )}
+            {(!isOpen || true) && (
+              <div className={cn("absolute left-full ml-4 px-2 py-1 bg-popover text-popover-foreground text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 whitespace-nowrap border shadow-md", isOpen && "xl:hidden")}>
+                Search <span className="ml-1 text-muted-foreground">⌘K</span>
+              </div>
+            )}
+          </button>
           <MenuItem icon={<HomeIcon />} label="Home" href="/" isOpen={isOpen} isActive={pathname === "/"} />
           <MenuItem icon={<Inbox />} label="Mailbox" href="/mail/inbox" isOpen={isOpen} isActive={pathname.startsWith("/mail")} />
           <MenuItem icon={<CalendarNew />} label="Calendar" href="/calendar" isOpen={isOpen} isActive={pathname.startsWith("/calendar")} />
@@ -225,9 +267,17 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
             >
               <Settings className={cn("w-5 h-5", pathname.startsWith("/settings") ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")} />
             </button>
-            <button className="p-1 hover:bg-muted/50 rounded-md transition-colors group">
-              <Delete className="w-5 h-5 text-muted-foreground group-hover:text-foreground" />
-            </button>
+            <Link
+              href="/trash"
+              className={cn(
+                "p-1.5 rounded-md transition-colors group flex items-center justify-center",
+                pathname.startsWith("/trash")
+                  ? "bg-[#f4f4f5] dark:bg-[#1c1c1b] text-foreground"
+                  : "hover:bg-muted/50 text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Delete className={cn("w-5 h-5", pathname.startsWith("/trash") ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")} />
+            </Link>
           </div>
           <div className={cn("ml-auto xl:ml-auto", !isOpen ? "ml-0" : "lg:ml-0 xl:ml-auto")}>
             <button className="p-1 hover:bg-muted/50 rounded-md transition-colors group">
