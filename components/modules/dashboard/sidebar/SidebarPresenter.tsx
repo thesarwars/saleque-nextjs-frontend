@@ -141,7 +141,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
           {isOpen && (
             <div className="hidden xl:flex items-center gap-2 overflow-hidden animate-in fade-in slide-in-from-left-2 duration-300">
               <span className="text-sm font-bold whitespace-nowrap overflow-hidden text-ellipsis">
-                {activeWorkspaceName || "Loading…"}
+                {activeWorkspaceName ? `${activeWorkspaceName}'s Workspace` : "Loading…"}
               </span>
               <ArrowDown className="w-4 h-4 text-muted-foreground shrink-0" />
             </div>
