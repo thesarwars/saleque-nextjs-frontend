@@ -1,3 +1,4 @@
+import { PermissionsLoader } from "@/components/shared/PermissionsLoader";
 import { SidebarContainer } from "@/components/modules/dashboard/sidebar/SidebarContainer";
 import { TopbarContainer } from "@/components/modules/dashboard/topbar/TopbarContainer";
 
@@ -8,6 +9,7 @@ export default function HomeLayout({
 }) {
     return (
         <div className="flex h-screen overflow-hidden">
+            <PermissionsLoader />
             {/* Sidebar */}
             <SidebarContainer />
 

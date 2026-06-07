@@ -7,6 +7,7 @@ import { tdBase } from "@/components/shared/CommonPageComponent/TableComponent";
 import EmailIcon from "@/public/assets/saleque-icons/Email";
 import PhoneIcon from "@/public/assets/saleque-icons/Call";
 import DotsThreeVerticalIcon from "@/public/assets/saleque-icons/DotsThreeVertical";
+import { Can } from "@/components/shared/Can";
 import { cn } from "@/lib/utils";
 
 interface MembersRowProps {
@@ -63,9 +64,11 @@ export const MembersRow = React.memo(({ item }: MembersRowProps) => {
           <button className="p-2 hover:bg-white/5 rounded-lg transition-colors text-muted-foreground hover:text-foreground dark:text-gray-400 dark:hover:text-white">
             <PhoneIcon width={18} height={18} color="currentColor" />
           </button>
-          <button className="p-2 hover:bg-white/5 rounded-lg transition-colors text-muted-foreground hover:text-foreground dark:text-gray-400 dark:hover:text-white">
-            <DotsThreeVerticalIcon width={18} height={18} color="currentColor" />
-          </button>
+          <Can perm="manage:members:org">
+            <button className="p-2 hover:bg-white/5 rounded-lg transition-colors text-muted-foreground hover:text-foreground dark:text-gray-400 dark:hover:text-white">
+              <DotsThreeVerticalIcon width={18} height={18} color="currentColor" />
+            </button>
+          </Can>
         </div>
       </td>
     </tr>

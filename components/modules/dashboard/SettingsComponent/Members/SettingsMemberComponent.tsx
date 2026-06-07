@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { listMembers, removeMember, changeMemberRole, resendInvite, revokeInvite } from "@/lib/workspace/api";
 import type { MemberItem, PendingInviteItem } from "@/lib/workspace/types";
+import { Can } from "@/components/shared/Can";
 import { toast } from "sonner";
 
 type DisplayRow = {
@@ -171,13 +172,15 @@ const SettingsMemberComponent = () => {
             <span>Export CSV</span>
           </Button>
 
-          <Button
-            onClick={() => setIsInviteModalOpen(true)}
-            className="bg-[#f8a982] hover:bg-[#f8a982]/90 text-black rounded-xl h-10 px-6 gap-2 transition-all font-semibold shadow-lg shadow-[#f8a982]/20"
-          >
-            <InviteIcon width={18} height={18} color="currentColor" />
-            <span>Invite</span>
-          </Button>
+          <Can perm="manage:invite:org">
+            <Button
+              onClick={() => setIsInviteModalOpen(true)}
+              className="bg-[#f8a982] hover:bg-[#f8a982]/90 text-black rounded-xl h-10 px-6 gap-2 transition-all font-semibold shadow-lg shadow-[#f8a982]/20"
+            >
+              <InviteIcon width={18} height={18} color="currentColor" />
+              <span>Invite</span>
+            </Button>
+          </Can>
         </div>
       </div>
 
