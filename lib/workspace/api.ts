@@ -51,10 +51,16 @@ export async function listWorkspaces(): Promise<WorkspaceItem[]> {
   return apiFetch("/workspaces");
 }
 
-export async function createWorkspace(name: string): Promise<WorkspaceItem> {
+export async function createWorkspace(payload: {
+  name: string;
+  timezone?: string;
+  currency?: string;
+  locale?: string;
+  date_format?: string;
+}): Promise<WorkspaceItem> {
   return apiFetch("/workspaces", {
     method: "POST",
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(payload),
   });
 }
 

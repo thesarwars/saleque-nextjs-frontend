@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react"
 import { FieldValues } from "react-hook-form"
+import { toast } from "sonner"
+import { createWorkspace } from "@/lib/workspace/api"
 import {
     Dialog,
     DialogContent,
@@ -111,14 +113,18 @@ export const CreateNewWorkspaceModal = ({
     const handleSubmit = async (data: FieldValues) => {
         setSubmitting(true)
         try {
-            // Place your API call here.
-            // await createWorkspace(data)
-            console.log("New workspace payload:", data)
-
+            const workspace = await createWorkspace({
+                name: data.name,
+                timezone: data.timezone || undefined,
+                currency: data.currency || undefined,
+                locale: data.locale || undefined,
+                date_format: data.date_format || undefined,
+            })
+            toast.success(`Workspace "${workspace.name}" created.`)
             if (onCreated) onCreated(data)
-            setInternalOpen(false)
+            handleClose()
         } catch (err) {
-            console.error("Failed to create workspace", err)
+            toast.error(err instanceof Error ? err.message : "Failed to create workspace.")
         } finally {
             setSubmitting(false)
         }
