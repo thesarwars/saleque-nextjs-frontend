@@ -8,7 +8,7 @@ import EmailList from "@/components/modules/dashboard/MailBox/EmailList";
 import { useMail } from "./MailContext";
 
 interface MailFolderListProps {
-  folder: "inbox" | "sent" | "scheduled" | "important" | "bin";
+  folder: "inbox" | "sent" | "drafts" | "scheduled" | "important" | "bin";
 }
 
 export const MailFolderList = ({ folder }: MailFolderListProps) => {
