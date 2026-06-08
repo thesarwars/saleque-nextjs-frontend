@@ -1,30 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { X, Plus, ChevronDown } from "lucide-react";
+import { toast } from "sonner";
 import OnboardingStepHeader from "./OnboardingStepHeader";
 import OnboardingActions from "./OnboardingActions";
+import { getActiveWorkspaceId } from "@/lib/auth/userProfile";
+import { listRoles, inviteMember } from "@/lib/workspace/api";
+import type { RoleItem } from "@/lib/workspace/types";
 
-type Role = "admin" | "manager" | "member" | "viewer";
+type RoleName = "admin" | "manager" | "member" | "viewer";
 
 interface TeamMember {
   id: string;
   email: string;
-  role: Role;
+  role: RoleName;
 }
 
-const ROLE_OPTIONS: { label: string; value: Role }[] = [
+const ROLE_OPTIONS: { label: string; value: RoleName }[] = [
   { label: "Admin", value: "admin" },
   { label: "Manager", value: "manager" },
   { label: "Member", value: "member" },
   { label: "Viewer", value: "viewer" },
 ];
 
-const ROLE_COLORS: Record<Role, string> = {
+const ROLE_COLORS: Record<RoleName, string> = {
   admin: "text-[#FF5E15]",
   manager: "text-[#F42AA4]",
   member: "text-[#576BFF]",
@@ -37,6 +41,19 @@ const TeamStep = () => {
     { id: crypto.randomUUID(), email: "", role: "member" },
   ]);
   const [openRoleId, setOpenRoleId] = useState<string | null>(null);
+  const [roles, setRoles] = useState<RoleItem[]>([]);
+  const [sending, setSending] = useState(false);
+
+  const workspaceId = getActiveWorkspaceId();
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    listRoles(workspaceId).then(setRoles).catch(() => {});
+  }, [workspaceId]);
+
+  // Map role name → UUID
+  const roleIdFor = (roleName: RoleName): string | null =>
+    roles.find((r) => r.name === roleName)?.id ?? null;
 
   const addMember = () => {
     setMembers((prev) => [
@@ -55,21 +72,46 @@ const TeamStep = () => {
     );
   };
 
-  const updateRole = (id: string, role: Role) => {
+  const updateRole = (id: string, role: RoleName) => {
     setMembers((prev) =>
       prev.map((m) => (m.id === id ? { ...m, role } : m))
     );
     setOpenRoleId(null);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const validMembers = members.filter((m) => m.email.trim());
 
-    if (validMembers.length > 0) {
-      // API call will be implemented later
-      console.log("Team invitations payload:", validMembers);
+    if (validMembers.length === 0 || !workspaceId) {
+      router.push("/onboarding/personalization");
+      return;
     }
 
+    setSending(true);
+    const results = await Promise.allSettled(
+      validMembers.map((m) => {
+        const role_id = roleIdFor(m.role);
+        if (!role_id) return Promise.reject(new Error(`Unknown role: ${m.role}`));
+        return inviteMember(workspaceId, { email: m.email.trim(), role_id });
+      })
+    );
+
+    const succeeded = results.filter((r) => r.status === "fulfilled").length;
+    const failed = results.filter((r) => r.status === "rejected").length;
+
+    if (failed === 0) {
+      toast.success(
+        succeeded === 1
+          ? "Invite sent!"
+          : `${succeeded} invites sent!`
+      );
+    } else if (succeeded > 0) {
+      toast.warning(`${succeeded} invite(s) sent, ${failed} failed.`);
+    } else {
+      toast.error("Failed to send invites. You can invite team members from Settings later.");
+    }
+
+    setSending(false);
     router.push("/onboarding/personalization");
   };
 
@@ -82,9 +124,7 @@ const TeamStep = () => {
       />
 
       <div className="space-y-3">
-        <Label className="text-white font-bold">
-          Team members
-        </Label>
+        <Label className="text-white font-bold">Team members</Label>
 
         <div className="space-y-2.5">
           {members.map((member) => (
@@ -110,11 +150,9 @@ const TeamStep = () => {
                   onClick={() =>
                     setOpenRoleId(openRoleId === member.id ? null : member.id)
                   }
-                  className="h-12 px-3 rounded-xl bg-white/5 border border-white/10 flex items-center gap-1.5 hover:bg-white/10 transition-all min-w-[110px] justify-between text-white"
+                  className="h-12 px-3 rounded-xl bg-white/5 border border-white/10 flex items-center gap-1.5 hover:bg-white/10 transition-all min-w-27.5 justify-between text-white"
                 >
-                  <span
-                    className={`text-sm font-medium capitalize ${ROLE_COLORS[member.role]}`}
-                  >
+                  <span className={`text-sm font-medium capitalize ${ROLE_COLORS[member.role]}`}>
                     {member.role}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-white/30" />
@@ -152,7 +190,6 @@ const TeamStep = () => {
           ))}
         </div>
 
-        {/* Add another member */}
         <Button
           type="button"
           variant="ghost"
@@ -166,7 +203,8 @@ const TeamStep = () => {
 
       <OnboardingActions
         onContinue={handleSubmit}
-        continueLabel="Send Invites & Continue"
+        continueLabel={sending ? "Sending…" : "Send Invites & Continue"}
+        disabled={sending}
         showBack
         backHref="/onboarding/workspace"
       />

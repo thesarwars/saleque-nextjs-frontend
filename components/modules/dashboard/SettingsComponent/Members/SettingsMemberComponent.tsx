@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { TableComponent, TableHeader } from "@/components/shared/CommonPageComponent/TableComponent";
 import { MembersRow } from "./MembersRow";
+import type { MemberRowData } from "./MembersRow";
 import SearchIcon from "@/public/assets/saleque-icons/Search";
 import DownloadIcon from "@/public/assets/saleque-icons/Download";
 import InviteIcon from "@/public/assets/saleque-icons/InviteMember";
@@ -17,31 +18,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { listMembers, removeMember, changeMemberRole, resendInvite, revokeInvite } from "@/lib/workspace/api";
-import type { MemberItem, PendingInviteItem } from "@/lib/workspace/types";
+import { listMembers, listRoles } from "@/lib/workspace/api";
+import type { MemberItem, PendingInviteItem, RoleItem } from "@/lib/workspace/types";
 import { Can } from "@/components/shared/Can";
 import { toast } from "sonner";
 
-type DisplayRow = {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  joined: string;
-  lastSeen: string;
-  image?: string;
-  status?: string;
-  isInvited?: boolean;
-  membershipId?: string;
-  inviteId?: string;
-};
-
-function memberToRow(m: MemberItem): DisplayRow {
+function memberToRow(m: MemberItem): MemberRowData {
   return {
     id: m.membership_id,
     name: m.full_name,
     email: m.email,
     role: m.role_name,
+    role_id: m.role_id,
     joined: new Date(m.joined_at).toLocaleDateString(),
     lastSeen: m.status === "active" ? "Active" : m.status,
     status: m.status === "active" ? "Online" : undefined,
@@ -49,12 +37,13 @@ function memberToRow(m: MemberItem): DisplayRow {
   };
 }
 
-function inviteToRow(inv: PendingInviteItem): DisplayRow {
+function inviteToRow(inv: PendingInviteItem): MemberRowData {
   return {
     id: inv.invite_id,
     name: inv.email,
     email: inv.email,
     role: inv.role_name,
+    role_id: inv.role_id,
     joined: "Pending",
     lastSeen: `Expires ${new Date(inv.expires_at).toLocaleDateString()}`,
     isInvited: true,
@@ -68,7 +57,8 @@ const SettingsMemberComponent = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
-  const [rows, setRows] = useState<DisplayRow[]>([]);
+  const [rows, setRows] = useState<MemberRowData[]>([]);
+  const [availableRoles, setAvailableRoles] = useState<RoleItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const workspaceId =
@@ -95,6 +85,13 @@ const SettingsMemberComponent = () => {
   useEffect(() => {
     loadMembers();
   }, [loadMembers]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    listRoles(workspaceId)
+      .then(setAvailableRoles)
+      .catch(() => {});
+  }, [workspaceId]);
 
   const filteredRows = useMemo(() => {
     return rows.filter((r) => {
@@ -128,6 +125,11 @@ const SettingsMemberComponent = () => {
     []
   );
 
+  const rowProps = useMemo(
+    () => ({ workspaceId, availableRoles, onRefresh: loadMembers }),
+    [workspaceId, availableRoles, loadMembers]
+  );
+
   return (
     <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="flex flex-col gap-2">
@@ -138,7 +140,7 @@ const SettingsMemberComponent = () => {
         <div className="flex items-center gap-3 flex-1 max-w-md">
           <div className="relative flex-1">
             <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-muted-foreground dark:text-gray-500">
-              <SearchIcon width={18} height={18} color="currentColor" className="translate-y-[4px]" />
+              <SearchIcon width={18} height={18} color="currentColor" className="translate-y-1" />
             </div>
             <Input
               placeholder="Search by name or email"
@@ -149,15 +151,14 @@ const SettingsMemberComponent = () => {
           </div>
 
           <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="w-[120px] bg-white dark:bg-[#111111] border-border/50 dark:border-white/10 rounded-xl h-11">
+            <SelectTrigger className="w-30 bg-white dark:bg-[#111111] border-border/50 dark:border-white/10 rounded-xl h-11">
               <SelectValue placeholder="All" />
             </SelectTrigger>
             <SelectContent className="bg-white dark:bg-[#1a1a1a] border-border/50 dark:border-white/10">
               <SelectItem value="all">All</SelectItem>
-              <SelectItem value="owner">Owner</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="member">Member</SelectItem>
-              <SelectItem value="viewer">Viewer</SelectItem>
+              {availableRoles.map((r) => (
+                <SelectItem key={r.id} value={r.name}>{r.display_name}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -192,6 +193,7 @@ const SettingsMemberComponent = () => {
             headers={headers}
             items={filteredRows}
             RowComponent={MembersRow}
+            rowProps={rowProps}
           />
         )}
       </div>

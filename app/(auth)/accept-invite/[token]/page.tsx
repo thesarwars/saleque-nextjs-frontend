@@ -142,6 +142,10 @@ export default function AcceptInvitePage() {
             <p className="text-muted-foreground text-xs mb-1">Role</p>
             <p className="text-white font-medium capitalize">{data.role_name}</p>
           </div>
+          <div className="col-span-2 rounded-lg bg-white/5 p-3">
+            <p className="text-muted-foreground text-xs mb-1">Invited email</p>
+            <p className="text-white font-medium">{data.email}</p>
+          </div>
         </div>
 
         <p className="text-xs text-muted-foreground text-center">
@@ -163,12 +167,15 @@ export default function AcceptInvitePage() {
           <p className="text-center text-sm text-muted-foreground">
             Sign in or create an account to accept this invitation
           </p>
-          <Link href={`/login?redirect=/accept-invite/${token}`} className="w-full">
+          <Link href={`/login?next=/accept-invite/${token}`} className="w-full">
             <Button className="w-full bg-[#f8a982] hover:bg-[#f8a982]/90 text-black font-semibold rounded-xl h-12">
               Sign In to Accept
             </Button>
           </Link>
-          <Link href={`/signup?redirect=/accept-invite/${token}`} className="w-full">
+          <Link
+            href={`/signup?next=/accept-invite/${token}&email=${encodeURIComponent(data.email)}`}
+            className="w-full"
+          >
             <Button variant="outline" className="w-full rounded-xl h-12 border-white/10 text-white hover:bg-white/5">
               Create New Account
             </Button>

@@ -4,30 +4,46 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
 import OnboardingStepHeader from "./OnboardingStepHeader";
 import OnboardingActions from "./OnboardingActions";
-
-// Demo data — will be replaced with localStorage/API data later
-const DEMO_USER_NAME = "John";
-
-const SUGGESTED_NAMES = [
-  `${DEMO_USER_NAME}'s Workspace`,
-  "Sales HQ",
-  "My CRM",
-  "Growth Team",
-];
+import { getUserProfile, getActiveWorkspaceId } from "@/lib/auth/userProfile";
+import { updateWorkspace } from "@/lib/workspace/api";
 
 const WorkspaceStep = () => {
   const router = useRouter();
-  const [workspaceName, setWorkspaceName] = useState(
-    `${DEMO_USER_NAME}'s Workspace`
-  );
+  const [saving, setSaving] = useState(false);
 
-  const handleContinue = () => {
-    if (workspaceName.trim()) {
-      localStorage.setItem("onboarding_workspace_name", workspaceName.trim());
+  const userName = getUserProfile()?.full_name?.split(" ")[0] ?? "My";
+  const SUGGESTED_NAMES = [
+    `${userName}'s Workspace`,
+    "Sales HQ",
+    "My CRM",
+    "Growth Team",
+  ];
+
+  const [workspaceName, setWorkspaceName] = useState(SUGGESTED_NAMES[0]);
+
+  const handleContinue = async () => {
+    const name = workspaceName.trim();
+    if (!name) return;
+
+    const workspaceId = getActiveWorkspaceId();
+    if (!workspaceId) {
+      router.push("/onboarding/team");
+      return;
     }
-    router.push("/onboarding/team");
+
+    setSaving(true);
+    try {
+      await updateWorkspace(workspaceId, { name });
+      router.push("/onboarding/team");
+    } catch {
+      toast.error("Failed to save workspace name. You can rename it later in Settings.");
+      router.push("/onboarding/team");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -39,10 +55,7 @@ const WorkspaceStep = () => {
       />
 
       <div className="space-y-3">
-        <Label
-          htmlFor="workspace-name"
-          className="text-white font-bold"
-        >
+        <Label htmlFor="workspace-name" className="text-white font-bold">
           Workspace name
         </Label>
         <Input
@@ -57,9 +70,7 @@ const WorkspaceStep = () => {
 
       {/* Suggested workspace names */}
       <div className="space-y-2.5">
-        <p className="text-xs font-medium text-white/40">
-          Example workspace names:
-        </p>
+        <p className="text-xs font-medium text-white/40">Example workspace names:</p>
         <div className="flex flex-wrap gap-2">
           {SUGGESTED_NAMES.map((name) => (
             <button
@@ -80,7 +91,8 @@ const WorkspaceStep = () => {
 
       <OnboardingActions
         onContinue={handleContinue}
-        disabled={!workspaceName.trim()}
+        disabled={!workspaceName.trim() || saving}
+        continueLabel={saving ? "Saving…" : "Continue"}
       />
     </div>
   );

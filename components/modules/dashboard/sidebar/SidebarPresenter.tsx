@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { listOrganizations } from "@/lib/workspace/api";
+import { getActiveWorkspaceId } from "@/lib/auth/userProfile";
 import { MenuItem } from "@/components/shared/MenuItem";
 import ToggleColSpan from "@/public/assets/saleque-icons/ToggleColSpan";
 import ArrowDown from "@/public/assets/saleque-icons/ArrowDown";
@@ -81,11 +82,6 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const handleInviteSubmit = (data: any) => {
-    console.log("Inviting member:", data);
-    setIsInviteMemberOpen(false);
-  };
-
   return (
     <aside
       className={cn(
@@ -125,10 +121,11 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
         onClose={() => setIsPromptTemplatesOpen(false)} 
       />
 
-      <InviteMemberModal 
+      <InviteMemberModal
         isOpen={isInviteMemberOpen}
         onOpenChange={setIsInviteMemberOpen}
-        onSubmit={handleInviteSubmit}
+        workspaceId={getActiveWorkspaceId()}
+        onSuccess={() => setIsInviteMemberOpen(false)}
       />
 
       <CreateNewWorkspaceModal

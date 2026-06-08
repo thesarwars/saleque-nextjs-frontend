@@ -5,21 +5,20 @@ import type {
   InvitePreview,
   MemberListResponse,
   OrgWithWorkspaces,
+  RoleItem,
   SwitchWorkspaceResponse,
   WorkspaceItem,
 } from "@/lib/workspace/types";
 import { getClientAccessToken } from "@/lib/auth/userProfile";
+import { getNewAccessToken } from "@/services/authServices";
 
 function authHeaders(): HeadersInit {
   const token = getClientAccessToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-async function apiFetch<T>(
-  path: string,
-  options?: RequestInit
-): Promise<T> {
-  const res = await fetch(`${API_PROXY_PREFIX}${path}`, {
+async function doFetch(path: string, options?: RequestInit): Promise<Response> {
+  return fetch(`${API_PROXY_PREFIX}${path}`, {
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
@@ -28,6 +27,26 @@ async function apiFetch<T>(
     },
     ...options,
   });
+}
+
+async function apiFetch<T>(
+  path: string,
+  options?: RequestInit
+): Promise<T> {
+  let res = await doFetch(path, options);
+
+  // On 401 try refreshing the token once, then retry
+  if (res.status === 401) {
+    try {
+      const newToken = await getNewAccessToken();
+      if (newToken) {
+        document.cookie = `accessToken=${encodeURIComponent(newToken)}; path=/; SameSite=Lax`;
+        res = await doFetch(path, options);
+      }
+    } catch {
+      // Refresh failed — fall through to the original 401 error below
+    }
+  }
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -87,6 +106,12 @@ export async function switchWorkspace(
     method: "POST",
     body: JSON.stringify({ workspace_id: workspaceId }),
   });
+}
+
+// ── Roles ─────────────────────────────────────────────────────────────────────
+
+export async function listRoles(workspaceId: string): Promise<RoleItem[]> {
+  return apiFetch(`/workspaces/${workspaceId}/roles`);
 }
 
 // ── Members ───────────────────────────────────────────────────────────────────

@@ -1,10 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { getAvatarInitials } from "@/lib/auth/avatar";
-import { getUserProfile, PROFILE_UPDATED_EVENT } from "@/lib/auth/userProfile";
+import { useCachedProfileSnapshot } from "@/lib/auth/useCachedProfile";
 import { cn } from "@/lib/utils";
 
 const sizeStyles = {
@@ -38,34 +38,18 @@ export function UserAvatar({
   className,
   alt = "Profile",
 }: UserAvatarProps) {
-  const [imageFailed, setImageFailed] = useState(false);
-  const [cachedName, setCachedName] = useState<string | null>(null);
-  const [cachedEmail, setCachedEmail] = useState<string | null>(null);
+  const cached = useCachedProfileSnapshot(useCachedProfile);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  const syncCachedProfile = useCallback(() => {
-    if (!useCachedProfile) return;
-    const profile = getUserProfile();
-    setCachedName(profile?.full_name ?? null);
-    setCachedEmail(profile?.email ?? null);
-  }, [useCachedProfile]);
-
-  useEffect(() => {
-    syncCachedProfile();
-    if (!useCachedProfile) return;
-
-    const onUpdate = () => syncCachedProfile();
-    window.addEventListener(PROFILE_UPDATED_EVENT, onUpdate);
-    return () => window.removeEventListener(PROFILE_UPDATED_EVENT, onUpdate);
-  }, [useCachedProfile, syncCachedProfile]);
-
-  useEffect(() => {
-    setImageFailed(false);
+  const handleImageError = useCallback(() => {
+    if (src) setFailedSrc(src);
   }, [src]);
 
-  const displayName = name ?? cachedName;
-  const displayEmail = email ?? cachedEmail;
+  const displayName = name ?? cached.name;
+  const displayEmail = email ?? cached.email;
   const initials = getAvatarInitials(displayName, displayEmail);
-  const showImage = Boolean(src?.trim()) && !imageFailed;
+  const imageSrc = src?.trim() ?? "";
+  const showImage = Boolean(imageSrc) && failedSrc !== imageSrc;
 
   const { box, text } = sizeStyles[size];
   const shapeClass = shape === "circle" ? "rounded-full" : "rounded-xl";
@@ -80,15 +64,15 @@ export function UserAvatar({
     className
   );
 
-  if (showImage && src) {
+  if (showImage && imageSrc) {
     return (
       <div className={rootClass}>
         <Image
-          src={src}
+          src={imageSrc}
           alt={alt}
           fill
           className="object-cover"
-          onError={() => setImageFailed(true)}
+          onError={handleImageError}
         />
       </div>
     );

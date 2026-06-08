@@ -1,9 +1,7 @@
-const SettingsGeneralPage =()=>{
-    return(
-        <div>
-            <h1>Settings General Page</h1>
-        </div>
-    )
-}
+import SettingsGeneralComponent from "@/components/modules/dashboard/SettingsComponent/General/SettingsGeneralComponent";
 
-export default SettingsGeneralPage
+const SettingsGeneralPage = () => {
+  return <SettingsGeneralComponent />;
+};
+
+export default SettingsGeneralPage;

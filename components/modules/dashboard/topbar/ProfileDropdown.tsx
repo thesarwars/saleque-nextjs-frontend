@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { UserAvatar } from "@/components/shared/UserAvatar";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { UserAvatar } from "@/components/shared/UserAvatar";
 import { getMe } from "@/lib/auth/api";
-import type { UserProfile } from "@/lib/auth/types";
+import { useCachedProfileSnapshot } from "@/lib/auth/useCachedProfile";
 import {
   clearUserProfile,
   getClientAccessToken,
-  getUserProfile,
   saveUserProfile,
 } from "@/lib/auth/userProfile";
 import { clearSession } from "@/helpers/sessionHelper";
@@ -25,29 +24,34 @@ interface ProfileDropdownProps {
 }
 
 export const ProfileDropdown = ({ isOpen, onClose }: ProfileDropdownProps) => {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const cached = useCachedProfileSnapshot();
+  const [freshName, setFreshName] = useState<string | null>(null);
+  const [freshEmail, setFreshEmail] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const refreshProfile = useCallback(async () => {
-    const cached = getUserProfile();
-    if (cached) setProfile(cached);
+  useEffect(() => {
+    if (!isOpen) return;
 
     const token = getClientAccessToken();
     if (!token) return;
 
-    try {
-      const me = await getMe(token);
-      saveUserProfile(me);
-      setProfile(me);
-    } catch {
-      if (cached) setProfile(cached);
-    }
-  }, []);
+    let cancelled = false;
 
-  useEffect(() => {
-    if (!isOpen) return;
-    void refreshProfile();
-  }, [isOpen, refreshProfile]);
+    getMe(token)
+      .then((me) => {
+        if (cancelled) return;
+        saveUserProfile(me);
+        setFreshName(me.full_name);
+        setFreshEmail(me.email);
+      })
+      .catch(() => {
+        /* Keep cached values from useSyncExternalStore */
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -56,14 +60,16 @@ export const ProfileDropdown = ({ isOpen, onClose }: ProfileDropdownProps) => {
       await clearSession();
     } finally {
       clearUserProfile();
+      setFreshName(null);
+      setFreshEmail(null);
       setLoggingOut(false);
     }
   };
 
   if (!isOpen) return null;
 
-  const displayName = profile?.full_name ?? "Account";
-  const displayEmail = profile?.email ?? "";
+  const displayName = freshName ?? cached.name ?? "Account";
+  const displayEmail = freshEmail ?? cached.email ?? "";
 
   return (
     <>
@@ -72,8 +78,8 @@ export const ProfileDropdown = ({ isOpen, onClose }: ProfileDropdownProps) => {
       <div className="absolute right-0 top-full mt-2 w-72 bg-white dark:bg-[#040404] border rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in duration-200">
         <div className="p-4 flex items-center gap-3 bg-muted/30">
           <UserAvatar
-            name={profile?.full_name}
-            email={profile?.email}
+            name={displayName === "Account" ? null : displayName}
+            email={displayEmail || null}
             size="lg"
             className="border-2 border-primary/20"
           />

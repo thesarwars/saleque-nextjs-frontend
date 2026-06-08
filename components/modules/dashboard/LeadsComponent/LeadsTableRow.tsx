@@ -55,16 +55,16 @@ const LeadsTableRowInner = ({ item, onAddComment }: LeadsTableRowProps) => {
             </div>
           </div>
         <button
-  onClick={() => onAddComment(item)}
-  className="p-1 border rounded transition-all duration-200 
-             border-gray-200 hover:border-gray-400         
-             text-[#9e9e9b] hover:text-foreground hover:bg-gray-100       
-             dark:border-white/10 dark:text-[#9e9e9b] 
-             dark:hover:bg-white/5 dark:hover:border-white/20 dark:hover:text-white      
-             active:scale-95"
->
-  <Comment width={12} height={12} />
-</button>
+          onClick={() => onAddComment(item)}
+          className={cn(
+            "p-1 border rounded transition-all duration-200",
+            "border-gray-200 hover:border-gray-400 text-[#9e9e9b] hover:text-foreground hover:bg-gray-100",
+            "dark:border-white/10 dark:text-[#9e9e9b] dark:hover:bg-white/5 dark:hover:border-white/20 dark:hover:text-white",
+            "active:scale-95"
+          )}
+        >
+          <Comment width={12} height={12} />
+        </button>
         </div>
       </td>
 

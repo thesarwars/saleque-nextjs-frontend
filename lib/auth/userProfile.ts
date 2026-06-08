@@ -1,6 +1,17 @@
 import type { UserProfile } from "@/lib/auth/types";
 
 const STORAGE_KEY = "saleque_user_profile";
+const ACTIVE_WORKSPACE_KEY = "saleque_active_workspace_id";
+
+export function saveActiveWorkspaceId(workspaceId: string): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(ACTIVE_WORKSPACE_KEY, workspaceId);
+}
+
+export function getActiveWorkspaceId(): string {
+  if (typeof window === "undefined") return "";
+  return localStorage.getItem(ACTIVE_WORKSPACE_KEY) ?? "";
+}
 
 export const PROFILE_UPDATED_EVENT = "saleque-profile-updated";
 

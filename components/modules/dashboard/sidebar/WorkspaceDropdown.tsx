@@ -10,18 +10,10 @@ import Check from "@/public/assets/saleque-icons/Check";
 import { PlusIcon } from "lucide-react";
 import { listOrganizations, switchWorkspace } from "@/lib/workspace/api";
 import type { OrgWithWorkspaces, WorkspaceItem } from "@/lib/workspace/types";
-import { getClientAccessToken } from "@/lib/auth/userProfile";
-
-const ACTIVE_WORKSPACE_KEY = "saleque_active_workspace_id";
-
-function getActiveWorkspaceId(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(ACTIVE_WORKSPACE_KEY);
-}
+import { getActiveWorkspaceId, saveActiveWorkspaceId } from "@/lib/auth/userProfile";
 
 function setActiveWorkspaceId(id: string): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(ACTIVE_WORKSPACE_KEY, id);
+  saveActiveWorkspaceId(id);
 }
 
 interface WorkspaceDropdownProps {

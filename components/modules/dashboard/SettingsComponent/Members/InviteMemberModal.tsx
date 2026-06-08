@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { FieldValues } from "react-hook-form";
 import ReuseableForm from "@/components/shared/Form/ReuseableForm";
 import ReuseableShadcnInput from "@/components/shared/Form/ReuseableShadcnInput";
 import ReuseableShadcnSelect from "@/components/shared/Form/ReuseableShadcnSelect";
 import { Button } from "@/components/ui/button";
 import ReuseableModal from "@/components/shared/CommonPageComponent/ReuseableModal";
-import { inviteMember } from "@/lib/workspace/api";
+import { inviteMember, listRoles } from "@/lib/workspace/api";
+import type { RoleItem } from "@/lib/workspace/types";
 import { toast } from "sonner";
 
 interface InviteMemberModalProps {
@@ -16,12 +18,6 @@ interface InviteMemberModalProps {
   onSuccess?: () => void;
 }
 
-const roleOptions = [
-  { label: "Admin", value: "admin" },
-  { label: "Member", value: "member" },
-  { label: "Viewer", value: "viewer" },
-];
-
 const InviteMemberModal = ({
   isOpen,
   onOpenChange,
@@ -29,13 +25,28 @@ const InviteMemberModal = ({
   onSuccess,
 }: InviteMemberModalProps) => {
   const [submitting, setSubmitting] = useState(false);
+  const [roles, setRoles] = useState<RoleItem[]>([]);
 
-  const handleSubmit = async (data: { email: string; role: string }) => {
+  useEffect(() => {
+    if (!isOpen || !workspaceId) return;
+    listRoles(workspaceId)
+      .then(setRoles)
+      .catch(() => toast.error("Failed to load roles"));
+  }, [isOpen, workspaceId]);
+
+  const roleOptions = roles.map((r) => ({
+    label: r.display_name,
+    value: r.id,
+  }));
+
+  const defaultRoleId = roles.find((r) => r.name === "member")?.id ?? "";
+
+  const handleSubmit = async (data: FieldValues) => {
     setSubmitting(true);
     try {
       await inviteMember(workspaceId, {
         email: data.email,
-        role_id: data.role,
+        role_id: data.role_id,
       });
       toast.success(`Invitation sent to ${data.email}`);
       onOpenChange(false);
@@ -55,7 +66,11 @@ const InviteMemberModal = ({
       maxWidth="500px"
     >
       <div className="p-6">
-        <ReuseableForm onSubmit={handleSubmit} defaultValues={{ role: "member" }}>
+        <ReuseableForm
+          key={defaultRoleId}
+          onSubmit={handleSubmit}
+          defaultValues={{ role_id: defaultRoleId }}
+        >
           <div className="flex flex-col gap-6">
             <ReuseableShadcnInput
               name="email"
@@ -68,9 +83,9 @@ const InviteMemberModal = ({
             />
 
             <ReuseableShadcnSelect
-              name="role"
+              name="role_id"
               label="Role"
-              placeholder="Select a role"
+              placeholder={roles.length === 0 ? "Loading roles…" : "Select a role"}
               options={roleOptions}
               labelClassName="text-foreground dark:text-white font-semibold mb-2"
               triggerClassName="bg-muted/30 dark:bg-white/5 border-border dark:border-white/10 text-foreground dark:text-white h-12 rounded-xl text-left"
@@ -81,7 +96,7 @@ const InviteMemberModal = ({
             <div className="flex justify-end mt-4">
               <Button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || roles.length === 0}
                 className="bg-[#1c1c1b] dark:bg-white/10 hover:bg-[#1c1c1b]/90 dark:hover:bg-white/15 text-white px-10 py-6 rounded-xl text-md font-semibold transition-all shadow-lg active:scale-95"
               >
                 {submitting ? "Sending…" : "Send Invite"}

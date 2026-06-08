@@ -57,6 +57,7 @@ export type InviteCreatePayload = {
 
 export type InvitePreview = {
   id: string;
+  email: string;
   org_name: string;
   workspace_name: string | null;
   inviter_name: string;
@@ -68,4 +69,11 @@ export type AcceptInviteResponse = {
   access_token: string;
   organization_id: string;
   workspace_id: string;
+};
+
+export type RoleItem = {
+  id: string;
+  name: string;
+  display_name: string;
+  description?: string;
 };

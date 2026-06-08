@@ -3,21 +3,27 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AuthApiError, oauthGoogleStart, signup } from "@/lib/auth/api";
 import { authErrorMessage } from "@/lib/auth/messages";
-import { saveUserProfile } from "@/lib/auth/userProfile";
+import { saveActiveWorkspaceId, saveUserProfile, getUserProfile } from "@/lib/auth/userProfile";
 import { setTokenInCookies } from "@/services/authServices";
+import { acceptInvite } from "@/lib/workspace/api";
 
 import SignupForm from "./SignupForm";
 
 const SignupComponent = () => {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
+
+  const next = searchParams.get("next");
+  const prefillEmail = searchParams.get("email") ?? "";
+  const inviteToken = next?.match(/^\/accept-invite\/(.+)$/)?.[1] ?? null;
 
   const handleSignup = async (data: any) => {
     if (data.password !== data.confirmPassword) {
@@ -41,6 +47,26 @@ const SignupComponent = () => {
         full_name: data.name,
         status: "pending_verification",
       });
+      saveActiveWorkspaceId(res.workspace_id);
+
+      if (inviteToken) {
+        // Ensure the token is readable in document.cookie before acceptInvite calls apiFetch
+        document.cookie = `accessToken=${encodeURIComponent(res.access_token)}; path=/; max-age=900; SameSite=Lax`;
+        try {
+          const inviteResult = await acceptInvite(inviteToken);
+          await setTokenInCookies(inviteResult.access_token);
+          saveActiveWorkspaceId(inviteResult.workspace_id);
+          // Email proved by invite link — update local profile so banner doesn't show
+          const profile = getUserProfile();
+          if (profile) saveUserProfile({ ...profile, status: "active" });
+          toast.success("Welcome! You've joined the workspace.");
+          router.push("/");
+        } catch {
+          toast.success("Account created! Please accept your invite to join the workspace.");
+          router.push(next!);
+        }
+        return;
+      }
 
       if (res.email_sent) {
         toast.success("Account created. Check your email to verify your address.");
@@ -48,7 +74,7 @@ const SignupComponent = () => {
         toast.success("Account created.");
       }
 
-      router.push("/");
+      router.push(next && next.startsWith("/") ? next : "/");
     } catch (error) {
       toast.error(authErrorMessage(error));
     } finally {
@@ -105,7 +131,11 @@ const SignupComponent = () => {
         </div>
       </div>
 
-      <SignupForm onSubmit={handleSignup} disabled={loading || oauthLoading} />
+      <SignupForm
+        onSubmit={handleSignup}
+        disabled={loading || oauthLoading}
+        defaultValues={prefillEmail ? { email: prefillEmail } : undefined}
+      />
 
       <p className="text-center text-sm text-muted-foreground font-medium">
         Already have an account?{" "}

@@ -10,11 +10,12 @@ import { Button } from "@/components/ui/button";
 interface SignupFormProps {
   onSubmit: (data: any) => void;
   disabled?: boolean;
+  defaultValues?: Record<string, any>;
 }
 
-const SignupForm = ({ onSubmit, disabled }: SignupFormProps) => {
+const SignupForm = ({ onSubmit, disabled, defaultValues }: SignupFormProps) => {
   return (
-    <ReuseableForm onSubmit={onSubmit}>
+    <ReuseableForm onSubmit={onSubmit} defaultValues={defaultValues}>
       <div className="space-y-5">
         <ReuseableShadcnInput
           name="name"
