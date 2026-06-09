@@ -45,10 +45,16 @@ export const AddLeadForm = ({
                     placeholder="john@example.com" 
                     type="email"
                 />
-                <ReuseableShadcnInput 
-                    name="phone" 
-                    label="Phone" 
-                    placeholder="John Doe" 
+                <ReuseableShadcnInput
+                    name="phone"
+                    label="Phone"
+                    placeholder="+1 555 000 0000"
+                    type="text"
+                />
+                <ReuseableShadcnInput
+                    name="linkedinUrl"
+                    label="LinkedIn URL"
+                    placeholder="https://linkedin.com/in/username"
                     type="text"
                 />
                 <ReuseableShadcnInput 

@@ -1,0 +1,129 @@
+"use client";
+
+import React, { useState } from "react";
+import { FormProvider, useForm, FieldValues } from "react-hook-form";
+import { toast } from "sonner";
+import ReuseableModal from "@/components/shared/CommonPageComponent/ReuseableModal";
+import { AddLeadForm } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadForm";
+import { Button } from "@/components/ui/button";
+import { updateLead } from "@/lib/lead/api";
+import type { Lead } from "@/lib/lead/types";
+import type { TCustomField } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadDemoData";
+import LeadChart from "@/public/assets/saleque-icons/LeadChart";
+
+interface EditLeadModalProps {
+  lead: Lead | null;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) {
+  const [submitting, setSubmitting] = useState(false);
+  const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([]);
+
+  const methods = useForm({
+    values: lead
+      ? {
+          name: lead.name,
+          email: lead.email ?? "",
+          phone: lead.phone ?? "",
+          linkedinUrl: lead.linkedInUrl !== "#" ? (lead.linkedInUrl ?? "") : "",
+          company: lead.company ?? "",
+          position: lead.title ?? "",
+          dealPotential: lead.dealPotential > 0 ? String(lead.dealPotential) : "",
+          status: lead.status ?? "",
+          source: lead.source ?? "",
+          tags: [],
+          notes: lead.notesText ?? "",
+        }
+      : undefined,
+  });
+
+  const onSubmit = async (data: FieldValues) => {
+    if (!lead) return;
+    setSubmitting(true);
+    try {
+      await updateLead(lead.id, {
+        full_name: data.name,
+        company_name: data.company || undefined,
+        title: data.position || undefined,
+        email: data.email || undefined,
+        phone: data.phone || undefined,
+        status: data.status || undefined,
+        source: data.source || undefined,
+        deal_potential_cents: data.dealPotential
+          ? Math.round(parseFloat(data.dealPotential) * 100)
+          : undefined,
+        linkedin_url: data.linkedinUrl || undefined,
+        notes: data.notes || undefined,
+      });
+      toast.success("Lead updated");
+      setDynamicFields([]);
+      onClose();
+      onSuccess();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update lead");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <ReuseableModal
+      isOpen={!!lead}
+      onOpenChange={(open) => { if (!open) { setDynamicFields([]); onClose(); } }}
+      title="Edit Lead"
+      maxWidth="1200px"
+      className="w-[90vw]"
+      showHeader={false}
+    >
+      <FormProvider {...methods}>
+        <form onSubmit={methods.handleSubmit(onSubmit)}>
+          <div className="flex flex-col h-full max-h-[90vh]">
+            {/* Header */}
+            <div className="flex items-center gap-4 p-7 border-b border-border/50 dark:border-white/5 bg-white dark:bg-[#171716]">
+              <div className="p-2.5 bg-[#f9fafb] dark:bg-[#10100f] rounded-lg border border-border/50 dark:border-white/5">
+                <LeadChart className="w-6 h-6 text-foreground dark:text-white" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold text-foreground dark:text-white leading-tight">
+                  Edit Lead
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Update lead information in your pipeline.
+                </p>
+              </div>
+            </div>
+
+            {/* Form */}
+            <div className="flex-1 overflow-y-auto p-7 pt-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 relative">
+                <div className="hidden md:block absolute left-1/2 top-4 bottom-4 w-px bg-border/50 dark:border-white/5 -translate-x-1/2" />
+                <AddLeadForm dynamicFields={dynamicFields} setDynamicFields={setDynamicFields} />
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="p-7 border-t border-border/50 dark:border-white/5 flex justify-end gap-3 bg-white dark:bg-[#171716]">
+              <Button
+                variant="outline"
+                type="button"
+                onClick={onClose}
+                className="px-10 h-11 bg-transparent border-neutral-200 dark:border-white/10 hover:bg-muted dark:hover:bg-white/5 text-foreground dark:text-white rounded-lg"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="px-10 h-11 bg-neutral-900 dark:bg-white/10 hover:bg-neutral-800 dark:hover:bg-white/15 text-white font-semibold rounded-lg"
+              >
+                {submitting ? "Saving…" : "Save Changes"}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </FormProvider>
+    </ReuseableModal>
+  );
+}

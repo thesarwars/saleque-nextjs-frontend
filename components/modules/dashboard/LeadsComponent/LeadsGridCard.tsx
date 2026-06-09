@@ -1,17 +1,19 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
-import { Lead } from "./LeadsDemoData";
+import type { Lead } from "@/lib/lead/types";
+import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
 import { GridCard } from "@/components/shared/CommonPageComponent/GridCard";
 import Factory from "@/public/assets/saleque-icons/Factory";
 import Deals from "@/public/assets/saleque-icons/Deals";
 import AiIcon from "@/public/assets/saleque-icons/AiIcon";
-import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import Link from "next/link";
+import { LeadActionsDropdown } from "./LeadActionsDropdown";
 
 interface LeadsGridCardProps {
   item: Lead;
+  onEdit?: (lead: Lead) => void;
+  onDeleted?: () => void;
 }
 
 const getStatusColor = (status: Lead["status"]) => {
@@ -25,20 +27,13 @@ const getStatusColor = (status: Lead["status"]) => {
   }
 };
 
-const LeadsGridCardInner = ({ item }: LeadsGridCardProps) => {
+const LeadsGridCardInner = ({ item, onEdit, onDeleted }: LeadsGridCardProps) => {
   return (
     <GridCard>
       {/* Profile & Menu */}
       <div className="flex items-start justify-between gap-4">
         <Link href={`/lead/${item.id}`} className="flex items-center gap-3 min-w-0">
-          <div className="relative w-12 h-12 rounded-full overflow-hidden border border-gray-200 dark:border-white/10 shrink-0">
-            <Image
-              src={item.image || "/assets/avatar.jpeg"}
-              alt={item.name}
-              fill
-              className="object-cover"
-            />
-          </div>
+          <InitialsAvatar name={item.name} className="w-12 h-12 text-base" />
           <div className="min-w-0">
             <h3 className="font-bold text-base text-gray-900 dark:text-white line-clamp-1">
               {item.name}
@@ -48,9 +43,9 @@ const LeadsGridCardInner = ({ item }: LeadsGridCardProps) => {
             </p>
           </div>
         </Link>
-        <button className="text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors p-1 shrink-0">
-          <DotsThreeVertical width={20} height={20} />
-        </button>
+        {onEdit && onDeleted && (
+          <LeadActionsDropdown lead={item} onEdit={onEdit} onDeleted={onDeleted} />
+        )}
       </div>
 
       <div className="border-b border-gray-200/60 dark:border-white/5 -mx-5" />

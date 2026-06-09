@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 
 interface GridComponentProps<T> {
   items: T[];
-  CardComponent: React.ComponentType<{ item: T }>;
+  CardComponent: React.ComponentType<{ item: T } & any>;
+  cardProps?: any;
   emptyState?: React.ReactNode;
   className?: string;
   gridClassName?: string;
@@ -15,6 +16,7 @@ interface GridComponentProps<T> {
 const GridComponentInner = <T,>({
   items,
   CardComponent,
+  cardProps,
   emptyState,
   className,
   gridClassName,
@@ -32,7 +34,7 @@ const GridComponentInner = <T,>({
         )}
       >
         {items.map((item, index) => (
-          <CardComponent key={(item as any).id || index} item={item} />
+          <CardComponent key={(item as any).id || index} item={item} {...cardProps} />
         ))}
       </div>
     </div>

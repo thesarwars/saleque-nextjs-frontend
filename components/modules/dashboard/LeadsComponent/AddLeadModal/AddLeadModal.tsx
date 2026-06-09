@@ -1,7 +1,8 @@
 "use client"
 
-import  { useState } from "react"
+import { useState } from "react"
 import { FormProvider, useForm, FieldValues } from "react-hook-form"
+import { toast } from "sonner"
 
 import Plus from "@/public/assets/saleque-icons/Plus"
 import DropdownSVGComponent from "@/public/assets/saleque-icons/Dropdown"
@@ -9,9 +10,16 @@ import ReuseableModal from "@/components/shared/CommonPageComponent/ReuseableMod
 
 import { TCustomField } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadDemoData"
 import { AddLeadModalContent } from "./AddLeadModalContent"
+import { createLead } from "@/lib/lead/api"
+import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
 
-export const AddLeadModal = () => {
+interface AddLeadModalProps {
+  onSuccess?: () => void;
+}
+
+export const AddLeadModal = ({ onSuccess }: AddLeadModalProps) => {
     const [open, setOpen] = useState(false)
+    const [submitting, setSubmitting] = useState(false)
     const [imagePreview, setImagePreview] = useState<string | null>(null)
     const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([])
 
@@ -20,6 +28,7 @@ export const AddLeadModal = () => {
             name: "",
             email: "",
             phone: "",
+            linkedinUrl: "",
             company: "",
             position: "",
             dealPotential: "",
@@ -30,32 +39,36 @@ export const AddLeadModal = () => {
         }
     })
 
-    const onSubmit = (data: FieldValues) => {
-        const formData = new FormData()
-        Object.keys(data).forEach(key => {
-            if (key === 'tags' && Array.isArray(data[key])) {
-                formData.append(key, JSON.stringify(data[key]))
-            } else {
-                formData.append(key, data[key])
-            }
-        })
-        
-        // Add dynamic fields
-        dynamicFields.forEach(field => {
-            formData.append(`custom_${field.id}`, data[`custom_${field.id}`])
-        })
-
-        if (imagePreview) {
-            // In a real app, you'd append the actual File object
-            formData.append("profileImage", "image_data_here")
+    const onSubmit = async (data: FieldValues) => {
+        const workspaceId = getActiveWorkspaceId()
+        if (!workspaceId) {
+            toast.error("No active workspace selected")
+            return
         }
-
-        console.log("Lead FormData ready to submit:", Object.fromEntries(formData.entries()))
-        
-        setOpen(false)
-        methods.reset()
-        setImagePreview(null)
-        setDynamicFields([])
+        setSubmitting(true)
+        try {
+            await createLead({
+                full_name: data.name,
+                company_name: data.company || undefined,
+                title: data.position || undefined,
+                email: data.email || undefined,
+                phone: data.phone || undefined,
+                status: data.status || "Natural",
+                source: data.source || undefined,
+                deal_potential_cents: data.dealPotential
+                    ? Math.round(parseFloat(data.dealPotential) * 100)
+                    : undefined,
+                linkedin_url: data.linkedinUrl || undefined,
+                notes: data.notes || undefined,
+            })
+            toast.success("Lead created successfully")
+            handleClose()
+            onSuccess?.()
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to create lead")
+        } finally {
+            setSubmitting(false)
+        }
     }
 
     const handleClose = () => {
@@ -94,6 +107,7 @@ export const AddLeadModal = () => {
                         setImagePreview={setImagePreview}
                         dynamicFields={dynamicFields}
                         setDynamicFields={setDynamicFields}
+                        submitting={submitting}
                     />
                 </form>
             </FormProvider>

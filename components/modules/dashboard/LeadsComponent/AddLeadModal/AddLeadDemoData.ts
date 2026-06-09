@@ -42,7 +42,6 @@ export const customFieldsDemoData: TCustomField[] = [
     { id: "cf5", name: "Preferred Contact Method", type: "text", isRequired: false },
     { id: "cf6", name: "Last Interaction", type: "date", isRequired: false },
     { id: "cf7", name: "Secondary Email", type: "text", isRequired: false },
-    { id: "cf8", name: "LinkedIn Profile", type: "text", isRequired: false },
     { id: "cf9", name: "Company Size", type: "number", isRequired: false },
     { id: "cf10", name: "Service Required", type: "select", isRequired: false, options: [{ label: "Audit", value: "audit" }, { label: "Consulting", value: "consulting" }] },
 ];

@@ -1,19 +1,22 @@
 "use client";
 
 import React, { useState, useCallback, useMemo } from "react";
-import { Lead } from "./LeadsDemoData";
+import type { Lead } from "@/lib/lead/types";
 import { TableComponent, TableHeader } from "@/components/shared/CommonPageComponent/TableComponent";
 import { ReuseableAddCommentModal } from "@/components/shared/CommonPageComponent/ReuseableAddCommentModal";
+import { EditLeadModal } from "./EditLeadModal/EditLeadModal";
 import { LeadsTableRow } from "./LeadsTableRow";
 import ArrowUpDown from "@/public/assets/saleque-icons/ArrowUpDown";
 
 interface LeadsTableProps {
   leads: Lead[];
+  onRefresh?: () => void;
 }
 
-export const LeadsTable = ({ leads }: LeadsTableProps) => {
+export const LeadsTable = ({ leads, onRefresh }: LeadsTableProps) => {
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [isCommentModalOpen, setIsCommentModalOpen] = useState(false);
+  const [editingLead, setEditingLead] = useState<Lead | null>(null);
 
   const handleAddComment = useCallback((formData: FormData) => {
     console.log("Add comment:", formData);
@@ -42,7 +45,11 @@ export const LeadsTable = ({ leads }: LeadsTableProps) => {
         headers={headers}
         items={leads}
         RowComponent={LeadsTableRow}
-        rowProps={{ onAddComment: openCommentModal }}
+        rowProps={{
+          onAddComment: openCommentModal,
+          onEdit: setEditingLead,
+          onDeleted: onRefresh,
+        }}
       />
 
       <ReuseableAddCommentModal
@@ -50,6 +57,12 @@ export const LeadsTable = ({ leads }: LeadsTableProps) => {
         onClose={() => setIsCommentModalOpen(false)}
         onSubmit={handleAddComment}
         avatar={selectedLead?.image || "/assets/avatar.jpeg"}
+      />
+
+      <EditLeadModal
+        lead={editingLead}
+        onClose={() => setEditingLead(null)}
+        onSuccess={() => { setEditingLead(null); onRefresh?.(); }}
       />
     </>
   );

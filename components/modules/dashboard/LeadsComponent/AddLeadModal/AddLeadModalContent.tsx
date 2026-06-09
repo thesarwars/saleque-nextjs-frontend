@@ -13,6 +13,7 @@ type TAddLeadModalContentProps = {
     setImagePreview: (value: string | null) => void;
     dynamicFields: TCustomField[];
     setDynamicFields: React.Dispatch<React.SetStateAction<TCustomField[]>>;
+    submitting?: boolean;
 }
 
 export const AddLeadModalContent = ({
@@ -20,7 +21,8 @@ export const AddLeadModalContent = ({
     imagePreview,
     setImagePreview,
     dynamicFields,
-    setDynamicFields
+    setDynamicFields,
+    submitting = false,
 }: TAddLeadModalContentProps) => {
     return (
         <div className="flex flex-col h-full max-h-[90vh]">
@@ -66,11 +68,12 @@ export const AddLeadModalContent = ({
                 >
                     Cancel
                 </Button>
-                <Button 
+                <Button
                     type="submit"
+                    disabled={submitting}
                     className="px-10 h-11 bg-neutral-900 dark:bg-white/10 hover:bg-neutral-800 dark:hover:bg-white/15 text-white font-semibold rounded-lg"
                 >
-                    Create Lead
+                    {submitting ? "Creating..." : "Create Lead"}
                 </Button>
             </div>
         </div>

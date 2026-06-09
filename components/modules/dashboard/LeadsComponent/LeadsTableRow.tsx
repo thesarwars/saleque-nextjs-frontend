@@ -1,19 +1,21 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { Lead } from "./LeadsDemoData";
+import type { Lead } from "@/lib/lead/types";
 import { tdBase } from "@/components/shared/CommonPageComponent/TableComponent";
 import { cn } from "@/lib/utils";
-import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import Email from "@/public/assets/saleque-icons/Email";
 import Call from "@/public/assets/saleque-icons/Call";
 import Comment from "@/public/assets/saleque-icons/Comment";
+import { LeadActionsDropdown } from "./LeadActionsDropdown";
+import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
 
 interface LeadsTableRowProps {
   item: Lead;
   onAddComment: (lead: Lead) => void;
+  onEdit: (lead: Lead) => void;
+  onDeleted: () => void;
 }
 
 const getStatusColor = (status: Lead["status"]) => {
@@ -27,21 +29,14 @@ const getStatusColor = (status: Lead["status"]) => {
   }
 };
 
-const LeadsTableRowInner = ({ item, onAddComment }: LeadsTableRowProps) => {
+const LeadsTableRowInner = ({ item, onAddComment, onEdit, onDeleted }: LeadsTableRowProps) => {
   return (
     <tr className="hover:bg-muted/5 dark:hover:bg-white/2 transition-colors group">
       {/* Name */}
       <td className={cn(tdBase)}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="relative w-10 h-10 rounded-full overflow-hidden border border-border/50 dark:border-white/10 shrink-0">
-              <Image
-                src={item.image || "/assets/avatar.jpeg"}
-                alt={item.name}
-                fill
-                className="object-cover"
-              />
-            </div>
+            <InitialsAvatar name={item.name} className="w-10 h-10 text-sm" />
             <div>
               <Link
                 href={`/lead/${item.id}`}
@@ -55,12 +50,12 @@ const LeadsTableRowInner = ({ item, onAddComment }: LeadsTableRowProps) => {
             </div>
           </div>
         <button
-          onClick={() => onAddComment(item)}
+          disabled
+          title="Comments coming soon"
           className={cn(
-            "p-1 border rounded transition-all duration-200",
-            "border-gray-200 hover:border-gray-400 text-[#9e9e9b] hover:text-foreground hover:bg-gray-100",
-            "dark:border-white/10 dark:text-[#9e9e9b] dark:hover:bg-white/5 dark:hover:border-white/20 dark:hover:text-white",
-            "active:scale-95"
+            "p-1 border rounded",
+            "border-gray-300 text-gray-400 dark:border-white/15 dark:text-[#9e9e9b]",
+            "cursor-not-allowed"
           )}
         >
           <Comment width={12} height={12} />
@@ -122,9 +117,7 @@ const LeadsTableRowInner = ({ item, onAddComment }: LeadsTableRowProps) => {
           <button className="p-1.5 text-muted-foreground dark:text-white hover:text-emerald-500 dark:hover:text-emerald-400 hover:bg-emerald-500/10 rounded-md transition-all">
             <Call width={18} height={18} color="currentColor" />
           </button>
-          <button className="p-1.5 text-foreground/50 dark:text-white/60 hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/10 rounded-md transition-all">
-            <DotsThreeVertical width={18} height={18} color="currentColor" />
-          </button>
+          <LeadActionsDropdown lead={item} onEdit={onEdit} onDeleted={onDeleted} />
         </div>
       </td>
     </tr>

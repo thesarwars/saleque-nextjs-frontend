@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Lead } from "../LeadsDemoData";
+import { useRouter } from "next/navigation";
+import type { Lead } from "@/lib/lead/types";
 
-// Reusable Components
 import { DetailsHeader } from "../../../../shared/CommonPageDetailsComponent/DetailsHeader";
 import { DetailsTabs } from "../../../../shared/CommonPageDetailsComponent/DetailsTabs";
 import { DetailsSidebar } from "../../../../shared/CommonPageDetailsComponent/DetailsSidebar";
@@ -12,30 +12,24 @@ import { DetailsPageHeaderActions } from "../../../../shared/CommonPageDetailsCo
 import EmailContent from "./EmailContent";
 import MediaContent from "./MediaContent";
 
-// Icons for Contact Info
 import Email from "@/public/assets/saleque-icons/Email";
 import Call from "@/public/assets/saleque-icons/Call";
 import Dollar from "@/public/assets/saleque-icons/Dollar";
 import Source from "@/public/assets/saleque-icons/Source";
 
-
-// Sidebar Card Components (Module-specific for now)
 import ContactInfoCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/ContactInfoCard";
 import AISuggestedActionsCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/AISuggestedActionsCard";
 import AIInsightsCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/AIInsightsCard";
 import EngagementMetricsCard from "./EngagementMetricsCard";
 
-
-// Icons
 import LinkdinSVGComponent from "@/public/assets/saleque-icons/Linkdin";
-import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import { ActivityTimeline } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/ActivityTimeline";
 import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AiInsightContent";
 import { NotesContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/NotesContent";
 import TagsCard from "@/components/shared/CommonPageDetailsComponent/SidebarCard/LeadTagsCard";
 import { ContactFieldData } from "@/components/shared/CommonPageDetailsComponent/types";
-
-// --- Helpers (Logic Placement Outside) ---
+import { LeadActionsDropdown } from "../LeadActionsDropdown";
+import { EditLeadModal } from "../EditLeadModal/EditLeadModal";
 
 const TAB_NAMES = ["Overview", "AI Insights", "Email", "Media", "Notes"];
 
@@ -50,8 +44,6 @@ const getStatusColorClass = (status: Lead["status"]) => {
   }
 };
 
-// --- Sub-components (Composition Pattern) ---
-
 interface TabContentRendererProps {
   activeTab: string;
   lead: Lead;
@@ -59,16 +51,11 @@ interface TabContentRendererProps {
 
 const TabContentRenderer = ({ activeTab, lead }: TabContentRendererProps) => {
   switch (activeTab) {
-    case "Overview":
-      return <ActivityTimeline timeline={lead.activityTimeline} />;
-    case "AI Insights":
-      return <AiInsightContent insights={lead.aiInsights} />;
-    case "Email":
-      return <EmailContent emails={lead.emails} />;
-    case "Media":
-      return <MediaContent media={lead.media} />;
-    case "Notes":
-      return <NotesContent notes={lead.notes} />;
+    case "Overview": return <ActivityTimeline timeline={lead.activityTimeline} />;
+    case "AI Insights": return <AiInsightContent insights={lead.aiInsights} />;
+    case "Email": return <EmailContent emails={lead.emails} />;
+    case "Media": return <MediaContent media={lead.media} />;
+    case "Notes": return <NotesContent notes={lead.notes} />;
     default:
       return (
         <div className="flex flex-col gap-6 h-full text-center py-20">
@@ -79,14 +66,15 @@ const TabContentRenderer = ({ activeTab, lead }: TabContentRendererProps) => {
   }
 };
 
-// --- Main Component ---
-
 interface LeadDetailsComponentProps {
   lead: Lead;
+  onLeadUpdated: (updated: Lead) => void;
 }
 
-const LeadDetailsComponent = ({ lead }: LeadDetailsComponentProps) => {
+const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps) => {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState("Overview");
+  const [editingLead, setEditingLead] = useState<Lead | null>(null);
 
   const headerStats = [{ label: "Last update", value: lead.lastUpdate }];
 
@@ -96,19 +84,8 @@ const LeadDetailsComponent = ({ lead }: LeadDetailsComponentProps) => {
 
   const headerStatus = {
     label: lead.status,
-    className: getStatusColorClass(lead.status)
+    className: getStatusColorClass(lead.status),
   };
-
-  const headerAvatar = {
-    src: lead.image || "/assets/avatar.jpeg",
-    alt: lead.name
-  };
-
-  const headerSubtitle = (
-    <>
-      {lead.title} at <span className="text-foreground dark:text-white/80">{lead.company}</span>
-    </>
-  );
 
   const iconProps = { width: 22, height: 22, color: "currentColor" };
   const contactFields: ContactFieldData[] = [
@@ -119,48 +96,43 @@ const LeadDetailsComponent = ({ lead }: LeadDetailsComponentProps) => {
   ];
 
   const headerActions = (
-    <DetailsPageHeaderActions 
-      actions={[
-        { 
-          label: "Make Deal", 
-          onClick: () => console.log("Make Deal clicked") 
-        },
-        { 
-          icon: <DotsThreeVertical height={18} width={18} color="currentColor" />, 
-          onClick: () => console.log("Options clicked") 
-        }
-      ]}
-    />
+    <div className="flex items-center gap-3">
+      <DetailsPageHeaderActions
+        actions={[
+          { label: "Make Deal", onClick: () => console.log("Make Deal clicked") },
+        ]}
+      />
+      <LeadActionsDropdown
+        lead={lead}
+        onEdit={setEditingLead}
+        onDeleted={() => router.push("/leads/list")}
+        triggerClassName="p-2 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-white/5 bg-transparent border border-border/50 dark:border-white/20 rounded-lg transition-all active:scale-95"
+      />
+    </div>
   );
 
   return (
     <div className="flex flex-col min-h-screen bg-white dark:bg-[#000000] text-foreground dark:text-white transition-colors duration-300 pb-16">
-      {/* Header */}
       <DetailsHeader
         title={lead.name}
-        subtitle={headerSubtitle}
-        avatar={headerAvatar}
+        subtitle={
+          <>
+            {lead.title} at <span className="text-foreground dark:text-white/80">{lead.company}</span>
+          </>
+        }
+        initialsName={lead.name}
         status={headerStatus}
         stats={headerStats}
         socialLinks={headerSocialLinks}
         actions={headerActions}
       />
 
-      {/* Tabs */}
-      <DetailsTabs 
-        tabs={TAB_NAMES} 
-        activeTab={activeTab} 
-        onTabChange={setActiveTab} 
-      />
+      <DetailsTabs tabs={TAB_NAMES} activeTab={activeTab} onTabChange={setActiveTab} />
 
-      {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 px-8 mt-10 items-start">
-        {/* Render Tab Content */}
         <div className="lg:col-span-7 min-w-0 flex flex-col h-full">
           <TabContentRenderer activeTab={activeTab} lead={lead} />
         </div>
-
-        {/* Right Column - Sidebar */}
         <DetailsSidebar className="lg:col-span-5 max-w-none">
           <ContactInfoCard fields={contactFields} />
           <AISuggestedActionsCard actions={lead.aiSuggestedActions} />
@@ -169,6 +141,16 @@ const LeadDetailsComponent = ({ lead }: LeadDetailsComponentProps) => {
           <TagsCard tags={lead.tags} />
         </DetailsSidebar>
       </div>
+
+      <EditLeadModal
+        lead={editingLead}
+        onClose={() => setEditingLead(null)}
+        onSuccess={() => {
+          setEditingLead(null);
+          // reload fresh lead data
+          window.location.reload();
+        }}
+      />
     </div>
   );
 };
