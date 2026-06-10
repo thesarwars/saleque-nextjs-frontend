@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Lead } from "@/lib/lead/types";
 
@@ -30,6 +31,11 @@ import TagsCard from "@/components/shared/CommonPageDetailsComponent/SidebarCard
 import { ContactFieldData } from "@/components/shared/CommonPageDetailsComponent/types";
 import { LeadActionsDropdown } from "../LeadActionsDropdown";
 import { EditLeadModal } from "../EditLeadModal/EditLeadModal";
+import { getAccount } from "@/lib/account/api";
+import type { Account } from "@/lib/account/types";
+import { getCustomFieldValues } from "@/lib/custom-field/api";
+import type { CustomFieldValue } from "@/lib/custom-field/types";
+import CustomFieldValuesCard from "@/components/shared/CommonPageDetailsComponent/SidebarCard/CustomFieldValuesCard";
 
 const TAB_NAMES = ["Overview", "AI Insights", "Email", "Media", "Notes"];
 
@@ -75,6 +81,17 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("Overview");
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [customFieldValues, setCustomFieldValues] = useState<CustomFieldValue[]>([]);
+
+  useEffect(() => {
+    if (!lead.accountId) { setAccount(null); return; }
+    getAccount(lead.accountId).then(setAccount).catch(() => {});
+  }, [lead.accountId]);
+
+  useEffect(() => {
+    getCustomFieldValues("lead", lead.id).then(setCustomFieldValues).catch(() => {});
+  }, [lead.id]);
 
   const headerStats = [{ label: "Last update", value: lead.lastUpdate }];
 
@@ -118,6 +135,17 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
         subtitle={
           <>
             {lead.title} at <span className="text-foreground dark:text-white/80">{lead.company}</span>
+            {account && (
+              <>
+                {" · "}
+                <Link
+                  href={`/accounts/${account.id}`}
+                  className="text-blue-500 hover:underline"
+                >
+                  {account.name}
+                </Link>
+              </>
+            )}
           </>
         }
         initialsName={lead.name}
@@ -139,6 +167,7 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
           <AIInsightsCard insights={lead.aiInsights} />
           <EngagementMetricsCard metrics={lead.engagementMetrics} />
           <TagsCard tags={lead.tags} />
+          <CustomFieldValuesCard values={customFieldValues} />
         </DetailsSidebar>
       </div>
 

@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import Email from "@/public/assets/saleque-icons/Email";
 import Call from "@/public/assets/saleque-icons/Call";
 import Comment from "@/public/assets/saleque-icons/Comment";
-import { LeadActionsDropdown } from "./LeadActionsDropdown";
 import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
 
 interface LeadsTableRowProps {
@@ -117,7 +116,6 @@ const LeadsTableRowInner = ({ item, onAddComment, onEdit, onDeleted }: LeadsTabl
           <button className="p-1.5 text-muted-foreground dark:text-white hover:text-emerald-500 dark:hover:text-emerald-400 hover:bg-emerald-500/10 rounded-md transition-all">
             <Call width={18} height={18} color="currentColor" />
           </button>
-          <LeadActionsDropdown lead={item} onEdit={onEdit} onDeleted={onDeleted} />
         </div>
       </td>
     </tr>

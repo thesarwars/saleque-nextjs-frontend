@@ -6,6 +6,7 @@ import type {
   Media,
   Note,
 } from "@/components/shared/CommonPageDetailsComponent/types";
+import type { TagApiResponse } from "@/lib/tag/types";
 
 export type LeadStatus = "Qualified" | "Hot" | "Warm" | "Natural" | "Cold";
 
@@ -29,6 +30,8 @@ export interface LeadApiResponse {
   next_action: string | null;
   image_url: string | null;
   last_activity_at: string | null;
+  account_id: string | null;
+  tags: TagApiResponse[];
   created_at: string;
   updated_at: string;
 }
@@ -56,6 +59,7 @@ export interface Lead {
   nextAction: string;
   linkedInUrl: string;
   notesText: string;
+  accountId: string | null;
   tags: string[];
   // detail-page fields (empty until EPIC-08 / EPIC-12)
   activityTimeline: Activity[];
@@ -94,7 +98,8 @@ export function toLeadUI(r: LeadApiResponse): Lead {
     nextAction: r.next_action ?? "",
     linkedInUrl: r.linkedin_url ?? "#",
     notesText: r.notes ?? "",
-    tags: [],
+    accountId: r.account_id ?? null,
+    tags: r.tags?.map((t) => t.name) ?? [],
     activityTimeline: [],
     aiSuggestedActions: [],
     aiInsights: [],
@@ -124,6 +129,7 @@ export interface LeadCreatePayload {
   notes?: string;
   next_action?: string;
   image_url?: string;
+  account_id?: string;
 }
 
 export interface LeadUpdatePayload {
@@ -141,4 +147,5 @@ export interface LeadUpdatePayload {
   next_action?: string;
   image_url?: string;
   owner_user_id?: string;
+  account_id?: string | null;
 }

@@ -33,6 +33,7 @@ export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) 
           dealPotential: lead.dealPotential > 0 ? String(lead.dealPotential) : "",
           status: lead.status ?? "",
           source: lead.source ?? "",
+          accountId: lead.accountId ?? null,
           tags: [],
           notes: lead.notesText ?? "",
         }
@@ -56,6 +57,7 @@ export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) 
           : undefined,
         linkedin_url: data.linkedinUrl || undefined,
         notes: data.notes || undefined,
+        account_id: data.accountId ?? null,
       });
       toast.success("Lead updated");
       setDynamicFields([]);

@@ -76,7 +76,7 @@ const LeadsListPage = () => {
           onTabChange={(tab) => router.push(`/leads/${tab}`)}
         />
         <div className="flex items-center gap-3">
-          <AddLeadModal onSuccess={fetchLeads} />
+          <AddLeadModal onSuccess={fetchLeads} onImportSuccess={fetchLeads} />
           <PageActionToolbar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}

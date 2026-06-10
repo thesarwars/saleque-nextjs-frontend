@@ -3,22 +3,34 @@
 import { useState } from "react"
 import { FormProvider, useForm, FieldValues } from "react-hook-form"
 import { toast } from "sonner"
+import { Upload } from "lucide-react"
 
 import Plus from "@/public/assets/saleque-icons/Plus"
 import DropdownSVGComponent from "@/public/assets/saleque-icons/Dropdown"
 import ReuseableModal from "@/components/shared/CommonPageComponent/ReuseableModal"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 import { TCustomField } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadDemoData"
 import { AddLeadModalContent } from "./AddLeadModalContent"
+import { ImportLeadsModal } from "@/components/modules/dashboard/LeadsComponent/ImportLeadsModal"
 import { createLead } from "@/lib/lead/api"
+import { tagRecord } from "@/lib/tag/api"
+import { setCustomFieldValue } from "@/lib/custom-field/api"
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
 
 interface AddLeadModalProps {
-  onSuccess?: () => void;
+    onSuccess?: () => void;
+    onImportSuccess?: () => void;
 }
 
-export const AddLeadModal = ({ onSuccess }: AddLeadModalProps) => {
+export const AddLeadModal = ({ onSuccess, onImportSuccess }: AddLeadModalProps) => {
     const [open, setOpen] = useState(false)
+    const [importOpen, setImportOpen] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [imagePreview, setImagePreview] = useState<string | null>(null)
     const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([])
@@ -34,6 +46,7 @@ export const AddLeadModal = ({ onSuccess }: AddLeadModalProps) => {
             dealPotential: "",
             status: "",
             source: "",
+            accountId: null as string | null,
             tags: [],
             notes: "",
         }
@@ -47,7 +60,7 @@ export const AddLeadModal = ({ onSuccess }: AddLeadModalProps) => {
         }
         setSubmitting(true)
         try {
-            await createLead({
+            const lead = await createLead({
                 full_name: data.name,
                 company_name: data.company || undefined,
                 title: data.position || undefined,
@@ -60,7 +73,23 @@ export const AddLeadModal = ({ onSuccess }: AddLeadModalProps) => {
                     : undefined,
                 linkedin_url: data.linkedinUrl || undefined,
                 notes: data.notes || undefined,
+                account_id: data.accountId || undefined,
             })
+            const selectedTags: string[] = data.tags ?? []
+            await Promise.allSettled(
+                selectedTags.map((name) => tagRecord("lead", lead.id, { name }))
+            )
+            const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+            await Promise.allSettled(
+                dynamicFields
+                    .filter((field) => {
+                        const val = data[`custom_${field.id}`]
+                        return UUID_RE.test(field.id) && val !== undefined && val !== "" && val !== null
+                    })
+                    .map((field) =>
+                        setCustomFieldValue("lead", lead.id, field.id, data[`custom_${field.id}`])
+                    )
+            )
             toast.success("Lead created successfully")
             handleClose()
             onSuccess?.()
@@ -79,38 +108,62 @@ export const AddLeadModal = ({ onSuccess }: AddLeadModalProps) => {
     }
 
     return (
-        <ReuseableModal
-            isOpen={open}
-            onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}
-            trigger={
-                <div className="flex items-center bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white rounded-lg border border-border dark:border-white/10 overflow-hidden shadow-sm shadow-black/5 dark:shadow-black/20 group transition-all cursor-pointer">
-                    <button className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm border-r border-border dark:border-white/10">
-                        <Plus width={16} height={16} color="currentColor" />
-                        Add Lead
-                    </button>
-                    <div className="px-3 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all">
-                        <DropdownSVGComponent width={18} height={18} color="currentColor" className="opacity-60 group-hover:opacity-100 transition-opacity" />
-                    </div>
-                </div>
-            }
-            maxWidth="1200px"
-            className="w-[90vw]"
-            title="Add New Lead"
-            description="Fill in the form to add a new lead to your pipeline."
-            showHeader={false}
-        >
-            <FormProvider {...methods}>
-                <form onSubmit={methods.handleSubmit(onSubmit)}>
-                    <AddLeadModalContent
-                        onClose={handleClose}
-                        imagePreview={imagePreview}
-                        setImagePreview={setImagePreview}
-                        dynamicFields={dynamicFields}
-                        setDynamicFields={setDynamicFields}
-                        submitting={submitting}
-                    />
-                </form>
-            </FormProvider>
-        </ReuseableModal>
+        <>
+            <div className="flex items-center bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white rounded-lg border border-border dark:border-white/10 overflow-hidden shadow-sm shadow-black/5 dark:shadow-black/20 group transition-all">
+                {/* Add Lead button — only this triggers the modal */}
+                <ReuseableModal
+                    isOpen={open}
+                    onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}
+                    trigger={
+                        <button className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm border-r border-border dark:border-white/10 cursor-pointer">
+                            <Plus width={16} height={16} color="currentColor" />
+                            Add Lead
+                        </button>
+                    }
+                    maxWidth="1200px"
+                    className="w-[90vw]"
+                    title="Add New Lead"
+                    description="Fill in the form to add a new lead to your pipeline."
+                    showHeader={false}
+                >
+                    <FormProvider {...methods}>
+                        <form onSubmit={methods.handleSubmit(onSubmit)}>
+                            <AddLeadModalContent
+                                onClose={handleClose}
+                                imagePreview={imagePreview}
+                                setImagePreview={setImagePreview}
+                                dynamicFields={dynamicFields}
+                                setDynamicFields={setDynamicFields}
+                                submitting={submitting}
+                            />
+                        </form>
+                    </FormProvider>
+                </ReuseableModal>
+
+                {/* Dropdown arrow — opens import menu */}
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <button className="px-3 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all cursor-pointer outline-none">
+                            <DropdownSVGComponent width={18} height={18} color="currentColor" className="opacity-60 group-hover:opacity-100 transition-opacity" />
+                        </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-44 dark:bg-[#1a1a19] dark:border-white/5">
+                        <DropdownMenuItem
+                            onClick={() => setImportOpen(true)}
+                            className="gap-2 text-sm cursor-pointer"
+                        >
+                            <Upload className="w-4 h-4" />
+                            Import from CSV
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+
+            <ImportLeadsModal
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                onSuccess={onImportSuccess}
+            />
+        </>
     )
 }

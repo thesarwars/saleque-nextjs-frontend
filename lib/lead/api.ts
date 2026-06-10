@@ -52,6 +52,8 @@ export interface ListLeadsParams {
   status?: string;
   source?: string;
   ownerUserId?: string;
+  accountId?: string;
+  tagId?: string;
   q?: string;
   cursor?: string;
   limit?: number;
@@ -62,6 +64,8 @@ export async function listLeads(params: ListLeadsParams = {}): Promise<{ items: 
   if (params.status) qs.set("status", params.status);
   if (params.source) qs.set("source", params.source);
   if (params.ownerUserId) qs.set("owner_user_id", params.ownerUserId);
+  if (params.accountId) qs.set("account_id", params.accountId);
+  if (params.tagId) qs.set("tag_id", params.tagId);
   if (params.q) qs.set("q", params.q);
   if (params.cursor) qs.set("cursor", params.cursor);
   if (params.limit) qs.set("limit", String(params.limit));
@@ -98,6 +102,95 @@ export async function updateLead(leadId: string, payload: LeadUpdatePayload): Pr
 
 export async function deleteLead(leadId: string): Promise<void> {
   await apiFetch(`/leads/${leadId}`, { method: "DELETE" });
+}
+
+export interface BulkResult {
+  results: Array<{ id: string; ok: boolean; error?: string | null }>;
+  succeeded: number;
+  failed: number;
+}
+
+export async function bulkDelete(ids: string[]): Promise<BulkResult> {
+  return apiFetch<BulkResult>("/leads/bulk", {
+    method: "POST",
+    body: JSON.stringify({ action: "delete", ids }),
+  });
+}
+
+export async function bulkAssignOwner(ids: string[], ownerUserId: string): Promise<BulkResult> {
+  return apiFetch<BulkResult>("/leads/bulk", {
+    method: "POST",
+    body: JSON.stringify({ action: "assign_owner", ids, owner_user_id: ownerUserId }),
+  });
+}
+
+export async function exportLeads(ids: string[]): Promise<void> {
+  let res = await doFetch("/leads/bulk", {
+    method: "POST",
+    body: JSON.stringify({ action: "export", ids }),
+  });
+  if (res.status === 401) {
+    try {
+      const newToken = await getNewAccessToken();
+      if (newToken) {
+        document.cookie = `accessToken=${encodeURIComponent(newToken)}; path=/; SameSite=Lax`;
+        res = await doFetch("/leads/bulk", {
+          method: "POST",
+          body: JSON.stringify({ action: "export", ids }),
+        });
+      }
+    } catch { /* fall through */ }
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.detail?.message ?? body?.detail ?? "Export failed");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "leads.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export interface ImportResult {
+  imported: number;
+  failed: number;
+  total: number;
+  results: Array<{ row: number; full_name: string; ok: boolean; error?: string | null }>;
+}
+
+export async function importLeads(file: File): Promise<ImportResult> {
+  const token = getClientAccessToken();
+  const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const attempt = () =>
+    fetch(`${API_PROXY_PREFIX}/leads/import`, {
+      method: "POST",
+      credentials: "include",
+      headers,
+      body: formData,
+    });
+
+  let res = await attempt();
+  if (res.status === 401) {
+    try {
+      const newToken = await getNewAccessToken();
+      if (newToken) {
+        document.cookie = `accessToken=${encodeURIComponent(newToken)}; path=/; SameSite=Lax`;
+        headers["Authorization"] = `Bearer ${newToken}`;
+        res = await attempt();
+      }
+    } catch { /* fall through */ }
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.detail?.message ?? body?.detail ?? "Import failed");
+  }
+  return res.json();
 }
 
 export async function convertToDeal(leadId: string): Promise<Record<string, unknown>> {
