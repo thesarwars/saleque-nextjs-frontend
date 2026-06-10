@@ -45,16 +45,16 @@ const ReuseableModal = ({
         overlayClassName={overlayClassName}
         showCloseButton={showCloseButton}
         className={cn(
-          "p-0 bg-white dark:bg-[#171716] border-white/5 text-foreground dark:text-white overflow-hidden rounded-2xl shadow-2xl",
+          "flex flex-col w-[calc(100vw-2rem)] max-h-[90vh] p-0 bg-white dark:bg-[#171716] border-white/5 text-foreground dark:text-white overflow-hidden rounded-2xl shadow-2xl",
           className
         )}
         style={{ maxWidth }}
       >
-        <div className="flex flex-col h-full">
+        <div className="flex flex-col flex-1 min-h-0">
           {showHeader && (title || description) ? (
             <DialogHeader className="p-6 pb-4 border-b border-border dark:border-white/10">
               {title && (
-                <DialogTitle className="text-2xl font-bold text-foreground dark:text-white">
+                <DialogTitle className="md:text-2xl text-xl font-bold text-foreground dark:text-white">
                   {title}
                 </DialogTitle>
               )}
@@ -75,7 +75,7 @@ const ReuseableModal = ({
             </>
           )}
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto">
             {children}
           </div>
         </div>

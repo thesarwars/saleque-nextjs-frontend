@@ -74,41 +74,53 @@ export const PromptTemplatesModal = ({
   );
 
   return (
-    <div className="fixed inset-0 z-110 flex items-center justify-center p-6">
+    <div className="fixed inset-0 z-110 flex items-center justify-center p-3 sm:p-6">
       {/* Backdrop */}
-      <div 
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm" 
-        onClick={onClose} 
+      <div
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        onClick={onClose}
       />
-      
+
       {/* Modal Content */}
-      <div className="relative w-full max-w-5xl h-[80vh] bg-white dark:bg-[#0A0A0A] border border-border/50 dark:border-white/10 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-5xl h-[88vh] sm:h-[80vh] bg-white dark:bg-[#0A0A0A] border border-border/50 dark:border-white/10 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
         
         {/* Header */}
-        <div className="px-8 py-6 border-b border-border/50 dark:border-white/5 flex items-center justify-between bg-black/2 dark:bg-white/2">
-          <div className="flex items-center gap-3">
-            <AiPrompt className="w-6 h-6 text-foreground dark:text-white" color="currentColor" />
-            <h2 className="text-xl font-bold text-foreground dark:text-white">Prompt Templates</h2>
-          </div>
-          
-          <div className="flex items-center gap-4">
-            <button className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border/50 hover:bg-muted dark:hover:bg-white/5 transition-colors text-sm font-medium text-muted-foreground">
-              <QueryCircle className="w-4 h-4" />
-              <span>Learn More</span>
+        <div className="px-4 sm:px-8 py-4 sm:py-6 border-b border-border/50 dark:border-white/5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-black/2 dark:bg-white/2">
+          {/* Title row */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <AiPrompt className="w-6 h-6 shrink-0 text-foreground dark:text-white" color="currentColor" />
+              <h2 className="text-lg sm:text-xl font-bold text-foreground dark:text-white truncate">Prompt Templates</h2>
+            </div>
+            {/* Close — mobile only */}
+            <button
+              onClick={onClose}
+              className="sm:hidden shrink-0 p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-xl transition-colors text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-white"
+            >
+              <Close className="w-5 h-5" color="currentColor" />
             </button>
-            <div className="relative group flex items-center">
-              <Search className="absolute left-3.5 w-5 h-5 top-3 text-muted-foreground transition-colors group-hover:text-foreground" />
-              <input 
+          </div>
+
+          {/* Controls row */}
+          <div className="flex items-center gap-2 sm:gap-4">
+            <button className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl border border-border/50 hover:bg-muted dark:hover:bg-white/5 transition-colors text-sm font-medium text-muted-foreground">
+              <QueryCircle className="w-4 h-4 shrink-0" />
+              <span className="whitespace-nowrap">Learn More</span>
+            </button>
+            <div className="relative group flex items-center flex-1 sm:flex-initial">
+              <Search className="absolute left-3.5 w-5 h-5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors group-hover:text-foreground" />
+              <input
                 type="text"
                 placeholder="Search templates..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-11 pr-4 py-2 w-64 bg-transparent border border-border/50 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:border-foreground/20 dark:focus:border-white/20 transition-all text-foreground dark:text-white placeholder:text-muted-foreground/50"
+                className="pl-11 pr-4 py-2 w-full sm:w-64 bg-transparent border border-border/50 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:border-foreground/20 dark:focus:border-white/20 transition-all text-foreground dark:text-white placeholder:text-muted-foreground/50"
               />
             </div>
-            <button 
+            {/* Close — desktop only */}
+            <button
               onClick={onClose}
-              className="p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-xl transition-colors text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-white"
+              className="hidden sm:block shrink-0 p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-xl transition-colors text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-white"
             >
               <Close className="w-5 h-5" color="currentColor" />
             </button>
@@ -116,15 +128,15 @@ export const PromptTemplatesModal = ({
         </div>
 
         {/* Main Body */}
-        <div className="flex flex-1 overflow-hidden">
-          {/* Left Sidebar - Categories */}
-          <div className="w-64 border-r border-border/50 dark:border-white/5 p-6 space-y-2">
+        <div className="flex flex-col sm:flex-row flex-1 overflow-hidden">
+          {/* Categories — horizontal tabs on mobile, vertical sidebar on sm+ */}
+          <div className="flex sm:flex-col gap-2 shrink-0 sm:w-64 overflow-x-auto sm:overflow-y-auto border-b sm:border-b-0 sm:border-r border-border/50 dark:border-white/5 p-4 sm:p-6 scrollbar-none">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
                 className={cn(
-                  "w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all group",
+                  "shrink-0 w-auto sm:w-full flex items-center justify-between gap-3 whitespace-nowrap px-4 py-3 rounded-xl transition-all group",
                   activeCategory === cat.id 
                     ? "bg-muted dark:bg-white/5 text-foreground dark:text-white" 
                     : "text-muted-foreground hover:bg-muted/50 dark:hover:bg-white/2 hover:text-foreground dark:hover:text-white"
@@ -152,16 +164,16 @@ export const PromptTemplatesModal = ({
           </div>
 
           {/* Right Content - Templates */}
-          <div className="flex-1 overflow-y-auto p-8 scrollbar-none space-y-6">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-8 scrollbar-none space-y-6">
             <div className="grid gap-4">
               {filteredTemplates.map((template) => (
-                <div 
+                <div
                   key={template.id}
-                  className="p-6 rounded-2xl border border-border/50 dark:border-white/5 bg-muted/30 dark:bg-white/2 hover:bg-muted/50 dark:hover:bg-white/4 hover:border-foreground/10 dark:hover:border-white/10 transition-all group"
+                  className="p-4 sm:p-6 rounded-2xl border border-border/50 dark:border-white/5 bg-muted/30 dark:bg-white/2 hover:bg-muted/50 dark:hover:bg-white/4 hover:border-foreground/10 dark:hover:border-white/10 transition-all group"
                 >
-                  <div className="flex items-start justify-between mb-2">
+                  <div className="flex items-start justify-between gap-3 mb-2">
                     <h3 className="text-base font-bold text-foreground dark:text-white">{template.title}</h3>
-                    <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border/50 dark:border-white/10 opacity-0 group-hover:opacity-100 transition-all hover:bg-muted dark:hover:bg-white/5 text-xs font-bold text-muted-foreground hover:text-foreground dark:hover:text-white">
+                    <button className="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border/50 dark:border-white/10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:bg-muted dark:hover:bg-white/5 text-xs font-bold text-muted-foreground hover:text-foreground dark:hover:text-white">
                       <Copy className="w-3.5 h-3.5" />
                       <span>Copy</span>
                     </button>

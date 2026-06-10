@@ -10,8 +10,8 @@ interface PromptBoxProps {
 
 export const PromptBox = ({ className }:PromptBoxProps) => {
   return (
-    <div className={cn("relative p-px rounded-[12px] bg-gradient-to-r from-[#FF5E15] via-[#F42AA4] to-[#576BFF]", className)}>
-        <div className="w-[780px] h-[125px] p-6 rounded-[11px] bg-[#ffffff] dark:bg-[#111111] flex flex-col justify-between relative">
+    <div className={cn("relative p-px rounded-[12px] bg-gradient-to-r from-[#FF5E15] via-[#F42AA4] to-[#576BFF] w-full max-w-[782px]", className)}>
+        <div className="w-full h-[125px] p-4 sm:p-6 rounded-[11px] bg-[#ffffff] dark:bg-[#111111] flex flex-col justify-between relative">
             <textarea 
                 placeholder="Ask, search, or make anything..."
                 className="w-full h-full bg-transparent border-none outline-none resize-none text-sm text-foreground placeholder:text-muted-foreground"

@@ -70,7 +70,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
   return (
     <aside
       className={cn(
-        "h-screen flex flex-col bg-(--sidebar-bg) border-r transition-all duration-300 ease-in-out sticky top-0 z-40",
+        "h-screen hidden lg:flex flex-col bg-(--sidebar-bg) border-r transition-all duration-300 ease-in-out sticky top-0 z-40",
         "w-[80px] xl:w-[260px]",
         !isOpen && "xl:w-[80px]"
       )}
