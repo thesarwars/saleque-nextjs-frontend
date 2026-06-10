@@ -9,6 +9,8 @@ import { DetailsTabs } from "../../../../shared/CommonPageDetailsComponent/Detai
 import { DetailsSidebar } from "../../../../shared/CommonPageDetailsComponent/DetailsSidebar";
 import { DetailsPageHeaderActions } from "../../../../shared/CommonPageDetailsComponent/DetailsPageHeaderActions";
 
+import { PanelRightOpen } from "lucide-react";
+
 import EmailContent from "./EmailContent";
 import MediaContent from "./MediaContent";
 
@@ -87,6 +89,7 @@ interface LeadDetailsComponentProps {
 
 const LeadDetailsComponent = ({ lead }: LeadDetailsComponentProps) => {
   const [activeTab, setActiveTab] = useState("Overview");
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const headerStats = [{ label: "Last update", value: lead.lastUpdate }];
 
@@ -147,10 +150,20 @@ const LeadDetailsComponent = ({ lead }: LeadDetailsComponentProps) => {
       />
 
       {/* Tabs */}
-      <DetailsTabs 
-        tabs={TAB_NAMES} 
-        activeTab={activeTab} 
-        onTabChange={setActiveTab} 
+      <DetailsTabs
+        tabs={TAB_NAMES}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(true)}
+            aria-label="Open insights & details"
+            className="flex items-center justify-center p-2.5 rounded-xl border border-border/50 dark:border-white/20 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/5 transition-all active:scale-95"
+          >
+            <PanelRightOpen className="w-4 h-4" />
+          </button>
+        }
       />
 
       {/* Main Content Grid */}
@@ -161,7 +174,12 @@ const LeadDetailsComponent = ({ lead }: LeadDetailsComponentProps) => {
         </div>
 
         {/* Right Column - Sidebar */}
-        <DetailsSidebar className="lg:col-span-5 max-w-none">
+        <DetailsSidebar
+          className="lg:col-span-5 max-w-none"
+          sheetTitle="Insights & Details"
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+        >
           <ContactInfoCard fields={contactFields} />
           <AISuggestedActionsCard actions={lead.aiSuggestedActions} />
           <AIInsightsCard insights={lead.aiInsights} />

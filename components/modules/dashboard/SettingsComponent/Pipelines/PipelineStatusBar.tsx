@@ -57,7 +57,7 @@ const PipelineStatusBar = ({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-4 bg-muted/30 dark:bg-[#1a1a1a] border border-border dark:border-white/5 rounded-xl p-3 group transition-all",
+        "flex items-center gap-2 sm:gap-4 bg-muted/30 dark:bg-[#1a1a1a] border border-border dark:border-white/5 rounded-xl p-3 group transition-all",
         isDragging && "opacity-50 ring-2 ring-primary/50 z-50",
         isEditing && "border-primary/50"
       )}
@@ -105,7 +105,7 @@ const PipelineStatusBar = ({
       </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
         {isEditing ? (
           <>
             <button

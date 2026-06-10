@@ -15,17 +15,17 @@ const DEFAULT_PROMPTS = [
 
 export default function Home() {
   return (
-    <div className="flex flex-col min-h-[calc(100vh-164px)] px-6 py-10 bg-[#f9fafb] dark:bg-transparent transition-colors duration-300">
+    <div className="flex flex-col min-h-[calc(100vh-164px)] px-4 py-6 sm:px-6 sm:py-10 bg-[#f9fafb] dark:bg-transparent transition-colors duration-300">
       {/* Header */}
-      <div className="flex items-center justify-center gap-4 mb-10">
-        <AiStarSVGComponent className="w-10 h-10" />
-        <h1 className="text-4xl font-bold text-foreground">
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 mb-8 sm:mb-10 text-center">
+        <AiStarSVGComponent className="w-8 h-8 sm:w-10 sm:h-10 shrink-0" />
+        <h1 className="text-lg md:text-3xl lg:text-4xl font-bold text-foreground">
           Hi Elegant! How can I help you today?
         </h1>
       </div>
 
       {/* Prompt Box + Chips */}
-      <div className="w-full flex flex-col items-center gap-6 mb-10">
+      <div className="w-full flex flex-col items-center gap-5 sm:gap-6 mb-8 sm:mb-10">
         <PromptBox />
 
         <div className="flex flex-wrap justify-center gap-3 max-w-[650px]">

@@ -37,7 +37,7 @@ export const AddTaskModalContent = ({
 
             {/* Scrollable content area */}
             <div className="flex-1 overflow-y-auto p-7 pt-5 space-y-8 custom-scrollbar">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 relative">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6 relative">
                     {/* Vertical Divider Border */}
                     <div className="hidden md:block absolute left-1/2 top-4 bottom-4 w-px bg-border/50 dark:border-white/5 -translate-x-1/2" />
                     

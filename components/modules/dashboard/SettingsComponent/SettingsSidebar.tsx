@@ -36,11 +36,16 @@ const SETTINGS_MENU = [
   },
 ];
 
-const SettingsSidebar = () => {
+const SettingsSidebar = ({ className }: { className?: string }) => {
   const pathname = usePathname();
 
   return (
-    <aside className="w-full px-2 py-4 rounded-md md:w-64 flex flex-col gap-8 pr-6 border-r border-border/50 dark:border-white/5  bg-[#f9fafb] dark:bg-[#10100f]">
+    <aside
+      className={cn(
+        "w-full lg:w-64 px-2 py-4 rounded-md flex flex-col gap-8 lg:pr-6 lg:border-r border-border/50 dark:border-white/5 bg-[#f9fafb] dark:bg-[#10100f]",
+        className
+      )}
+    >
       {SETTINGS_MENU.map((group) => (
         <div key={group.category} className="flex flex-col gap-2">
           <h4 className="text-[12px] font-bold text-muted-foreground dark:text-white uppercase tracking-widest px-4 mb-2">

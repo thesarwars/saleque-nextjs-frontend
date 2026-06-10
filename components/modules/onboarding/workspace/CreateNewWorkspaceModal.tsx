@@ -210,8 +210,8 @@ export const CreateNewWorkspaceModal = ({
                     </div>
 
                     {/* Form body */}
-                    <ReuseableForm defaultValues={initialDefaults} onSubmit={handleSubmit}>
-                        <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin">
+                    <ReuseableForm defaultValues={initialDefaults} onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
+                        <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin min-h-0">
                             {/* Workspace Name — full width */}
                             <ReuseableShadcnInput
                                 name="name"

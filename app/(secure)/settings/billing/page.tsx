@@ -10,7 +10,7 @@ const BillingPage = () => {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold text-foreground dark:text-white">
+        <h1 className="text-xl sm:text-2xl font-bold text-foreground dark:text-white">
           Billings & Plans
         </h1>
       </div>

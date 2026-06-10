@@ -30,6 +30,8 @@ import { PromptTemplatesModal } from "./PromptTemplatesModal";
 import InviteMemberModal from "../SettingsComponent/Members/InviteMemberModal";
 import { CreateNewWorkspaceModal } from "@/components/modules/onboarding/workspace/CreateNewWorkspaceModal";
 import SearchModal from "@/components/modules/dashboard/Search/SearchModal";
+import { HelpCenterModal } from "@/components/modules/dashboard/HelpCenter/HelpCenterModal";
+import { ContactSupportModal } from "@/components/modules/dashboard/ContactSupport/ContactSupportModal";
 
 interface SidebarPresenterProps {
   isOpen: boolean;
@@ -45,6 +47,8 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
   const [isInviteMemberOpen, setIsInviteMemberOpen] = useState(false);
   const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isHelpCenterOpen, setIsHelpCenterOpen] = useState(false);
+  const [isContactSupportOpen, setIsContactSupportOpen] = useState(false);
 
   // Ctrl+K / Cmd+K opens search modal
   useEffect(() => {
@@ -66,7 +70,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
   return (
     <aside
       className={cn(
-        "h-screen flex flex-col bg-(--sidebar-bg) border-r transition-all duration-300 ease-in-out sticky top-0 z-40",
+        "h-screen hidden lg:flex flex-col bg-(--sidebar-bg) border-r transition-all duration-300 ease-in-out sticky top-0 z-40",
         "w-[80px] xl:w-[260px]",
         !isOpen && "xl:w-[80px]"
       )}
@@ -90,6 +94,8 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
         onClose={() => setIsSettingsOpen(false)} 
         onOpenShortcuts={() => setIsKeyboardShortcutsOpen(true)}
         onOpenPromptTemplates={() => setIsPromptTemplatesOpen(true)}
+        onOpenHelpCenter={() => setIsHelpCenterOpen(true)}
+        onOpenContactSupport={() => setIsContactSupportOpen(true)}
       />
 
       <KeyboardShortcutsModal 
@@ -114,6 +120,16 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
       />
 
       <SearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+
+      <HelpCenterModal
+        isOpen={isHelpCenterOpen}
+        onClose={() => setIsHelpCenterOpen(false)}
+      />
+
+      <ContactSupportModal
+        isOpen={isContactSupportOpen}
+        onClose={() => setIsContactSupportOpen(false)}
+      />
 
       {/* Header / Workspace Section */}
       <div className={cn("py-6 flex items-center gap-3 relative justify-center px-0 xl:justify-start xl:px-4", !isOpen && "xl:justify-center xl:px-0")}>

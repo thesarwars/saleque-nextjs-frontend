@@ -31,7 +31,7 @@ const ProfileComponent = () => {
         <div className="flex flex-col gap-10">
             {/* Page Header */}
             <div className="flex flex-col gap-8">
-                <h2 className="text-2xl font-bold text-foreground dark:text-white tracking-tight">Profile</h2>
+                <h2 className="text-xl sm:text-2xl font-bold text-foreground dark:text-white tracking-tight">Profile</h2>
                 <DetailsTabs 
                     tabs={TABS} 
                     activeTab={activeTab} 

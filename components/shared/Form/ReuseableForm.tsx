@@ -14,6 +14,7 @@ type TFormConfig = {
 type TFormProps = {
   children: React.ReactNode;
   onSubmit: SubmitHandler<FieldValues>;
+  className?: string;
 } & TFormConfig;
 
 const ReuseableForm = ({
@@ -21,6 +22,7 @@ const ReuseableForm = ({
   onSubmit,
   resolver,
   defaultValues,
+  className,
 }: TFormProps) => {
   const formConfig: TFormConfig = {};
 
@@ -43,7 +45,7 @@ const ReuseableForm = ({
 
   return (
     <FormProvider {...methods}>
-      <form onSubmit={handleSubmit(submit)}>{children}</form>
+      <form onSubmit={handleSubmit(submit)} className={className}>{children}</form>
     </FormProvider>
   );
 };
