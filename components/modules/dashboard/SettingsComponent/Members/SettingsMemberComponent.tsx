@@ -72,7 +72,7 @@ const SettingsMemberComponent = () => {
   return (
     <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-bold text-foreground dark:text-white tracking-tight">Members</h2>
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground dark:text-white tracking-tight">Members</h2>
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -52,10 +52,10 @@ const PipelinesManagement = ({
       </div>
 
 
-<div className="flex items-center gap-10">
-  <div className="xl:hidden block">
+<div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full xl:w-auto">
+  <div className="xl:hidden block w-full sm:w-auto">
           <Select value={activePipelineId} onValueChange={onPipelineChange}>
-          <SelectTrigger className="w-[200px] bg-muted/20 dark:bg-white/5 border-border dark:border-white/10 rounded-xl h-11 text-sm font-medium">
+          <SelectTrigger className="w-full sm:w-[200px] bg-muted/20 dark:bg-white/5 border-border dark:border-white/10 rounded-xl h-11 text-sm font-medium">
             <SelectValue placeholder="Select Pipeline" />
           </SelectTrigger>
           <SelectContent className="bg-white dark:bg-[#1a1a1a] border-border dark:border-white/10 rounded-xl overflow-hidden shadow-xl">
@@ -73,7 +73,7 @@ const PipelinesManagement = ({
       </div>
       <Button
         onClick={onAddPipeline}
-        className="bg-[#f8a982] hover:bg-[#f8a982]/90 text-black px-6 py-5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-lg active:scale-95 border-none"
+        className="w-full sm:w-auto justify-center bg-[#f8a982] hover:bg-[#f8a982]/90 text-black px-6 py-5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-lg active:scale-95 border-none"
       >
         <Plus size={18} />
         Add Pipeline

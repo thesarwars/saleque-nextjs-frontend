@@ -88,7 +88,7 @@ export const BottomNavigation = () => {
               </Link>
 
               <Link
-                href="/settings/profile"
+                href="/settings"
                 onClick={() => setIsProfileOpen(false)}
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-muted dark:hover:bg-[#111111] transition-colors group"
               >
@@ -132,7 +132,7 @@ export const BottomNavigation = () => {
         </button>
 
         <NavTab
-          href="/settings/profile"
+          href="/settings"
           label="Settings"
           isActive={isSettings}
           icon={<Settings className={cn("w-6 h-6", isSettings ? "text-foreground" : "text-muted-foreground")} />}
@@ -147,7 +147,7 @@ export const BottomNavigation = () => {
 
         <NavTab
           href="/notifications"
-          label="Alerts"
+          label="Notifications"
           isActive={isNotifications}
           badge
           icon={<NotificationBell className={cn("w-6 h-6", isNotifications ? "text-foreground" : "text-muted-foreground")} />}
