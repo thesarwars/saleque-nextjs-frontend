@@ -92,7 +92,7 @@ export const AddAccountModal = () => {
                 <DialogTitle className="sr-only">Add New Account</DialogTitle>
                 <DialogDescription className="sr-only">Fill in the details to create a new account profile.</DialogDescription>
                 <FormProvider {...methods}>
-                    <form onSubmit={methods.handleSubmit(onSubmit)}>
+                    <form onSubmit={methods.handleSubmit(onSubmit)} className="min-w-0">
                         <AddAccountModalContent
                             onClose={handleClose}
                             imagePreview={imagePreview}
