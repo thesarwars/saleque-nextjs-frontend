@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { PanelRightOpen } from "lucide-react";
 import { Account } from "../AccountsDemoData";
 
 // Reusable Components
@@ -90,6 +91,7 @@ const AccountDetailsComponent = ({ account }: AccountDetailsComponentProps) => {
   ];
 
   const [activeTab, setActiveTab] = useState(tabs[0]);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const headerStats = [{ label: "Last update", value: account.lastUpdates }];
 
@@ -158,10 +160,20 @@ const AccountDetailsComponent = ({ account }: AccountDetailsComponentProps) => {
         actions={headerActions}
       />
 
-      <DetailsTabs 
-        tabs={tabs} 
-        activeTab={activeTab} 
-        onTabChange={setActiveTab} 
+      <DetailsTabs
+        tabs={tabs}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(true)}
+            aria-label="Open account details"
+            className="flex items-center justify-center p-2.5 rounded-xl border border-border/50 dark:border-white/20 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/5 transition-all active:scale-95"
+          >
+            <PanelRightOpen className="w-4 h-4" />
+          </button>
+        }
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 px-8 mt-10 items-start">
@@ -169,7 +181,12 @@ const AccountDetailsComponent = ({ account }: AccountDetailsComponentProps) => {
           <TabContentRenderer activeTab={activeTab} account={account} />
         </div>
 
-        <DetailsSidebar className="lg:col-span-5 max-w-none">
+        <DetailsSidebar
+          className="lg:col-span-5 max-w-none"
+          sheetTitle="Account Details"
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+        >
           <CompanyInfoCard stats={companyStats} />
           
           <ContactInfoCard fields={contactFields} />
