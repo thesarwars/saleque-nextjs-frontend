@@ -52,10 +52,10 @@ const CustomFieldsComponent = () => {
     <div className="p-1">
       <CustomFieldsManagement onAddField={() => setIsAddModalOpen(true)} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 mb-10">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-8 mb-10">
         {/* Left Column: Custom Fields List */}
         <div className="lg:col-span-12 xl:col-span-7">
-          <div className="flex flex-col xl:h-[calc(100vh-280px)] xl:min-h-[550px] p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
+          <div className="flex flex-col xl:h-[calc(100vh-280px)] xl:min-h-[550px] p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
             <h4 className="text-xl font-bold text-foreground dark:text-white mb-6">
               Custom Fields
             </h4>
@@ -79,7 +79,7 @@ const CustomFieldsComponent = () => {
 
         {/* Right Column: Field Types Guide */}
         <div className="lg:col-span-12 xl:col-span-5">
-          <div className="flex flex-col xl:h-[calc(100vh-280px)] xl:min-h-[550px] p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
+          <div className="flex flex-col xl:h-[calc(100vh-280px)] xl:min-h-[550px] p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
             <h4 className="text-xl font-bold text-foreground dark:text-white mb-6">
               Field Types Guide
             </h4>

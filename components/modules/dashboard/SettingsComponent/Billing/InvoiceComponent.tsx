@@ -12,12 +12,12 @@ interface InvoiceComponentProps {
 
 const InvoiceComponent = ({ invoices, onViewInvoice, onDownloadInvoice }: InvoiceComponentProps) => {
   return (
-    <div className="p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
+    <div className="p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-border dark:border-white/10">
         <h4 className="text-xl font-bold text-foreground dark:text-white">
           Invoice
         </h4>
-        <button className="text-sm font-bold text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors">
+        <button className="self-start sm:self-auto text-sm font-bold text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors">
           View all Invoices
         </button>
       </div>

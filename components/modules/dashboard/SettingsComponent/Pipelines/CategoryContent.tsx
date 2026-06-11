@@ -40,7 +40,7 @@ const CategoryContent = ({
   onCancel,
 }: CategoryContentProps) => {
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-[#10100f] border border-border/50 dark:border-white/5 rounded-2xl p-8 shadow-sm relative overflow-hidden">
+    <div className="flex flex-col h-full bg-white dark:bg-[#10100f] border border-border/50 dark:border-white/5 rounded-2xl p-4 sm:p-8 shadow-sm relative overflow-hidden">
       <PipelinesManagement
         pipelines={pipelines}
         activePipelineId={activePipelineId}
@@ -65,7 +65,7 @@ const CategoryContent = ({
           onClick={onCancel}
           disabled={!hasChanges}
           className={cn(
-            "px-10 py-6 rounded-xl text-md font-semibold transition-all border-border dark:border-white/10",
+            "flex-1 sm:flex-none justify-center px-6 sm:px-10 py-4 sm:py-6 rounded-xl text-md font-semibold transition-all border-border dark:border-white/10",
             !hasChanges && "opacity-50 grayscale"
           )}
         >
@@ -75,7 +75,7 @@ const CategoryContent = ({
           onClick={onSave}
           disabled={!hasChanges}
           className={cn(
-            "bg-[#f8a982] hover:bg-[#f8a982]/90 text-black px-10 py-6 rounded-xl text-md font-semibold transition-all shadow-lg active:scale-95 border-none",
+            "flex-1 sm:flex-none justify-center bg-[#f8a982] hover:bg-[#f8a982]/90 text-black px-6 sm:px-10 py-4 sm:py-6 rounded-xl text-md font-semibold transition-all shadow-lg active:scale-95 border-none",
             !hasChanges && "opacity-50 grayscale cursor-not-allowed"
           )}
         >

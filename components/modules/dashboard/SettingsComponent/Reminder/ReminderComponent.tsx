@@ -88,7 +88,7 @@ const ReminderComponent = () => {
   return (
     <div className="flex flex-col gap-10 max-w-4xl pb-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-bold text-foreground dark:text-white tracking-tight">Reminder</h2>
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground dark:text-white tracking-tight">Reminder</h2>
         <p className="text-sm text-muted-foreground">Manage how you receive alerts and notifications.</p>
       </div>
 

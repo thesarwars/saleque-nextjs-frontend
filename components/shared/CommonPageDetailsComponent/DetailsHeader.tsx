@@ -49,9 +49,9 @@ const DetailsHeaderInner = ({
       "flex flex-col md:flex-row items-start md:items-center justify-between py-6 px-8 bg-transparent border-b border-border/50 dark:border-white/10 gap-6",
       className
     )}>
-      <div className="flex items-center gap-8">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-8 w-full md:w-auto min-w-0">
         {/* Profile Info */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 min-w-0">
           {initialsName ? (
             <InitialsAvatar name={initialsName} className="w-14 h-14 rounded-xl text-xl" />
           ) : avatar ? (
@@ -64,8 +64,8 @@ const DetailsHeaderInner = ({
               />
             </div>
           ) : null}
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-foreground dark:text-white tracking-tight">
                 {title}
               </h1>
