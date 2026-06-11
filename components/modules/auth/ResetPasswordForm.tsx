@@ -3,6 +3,7 @@
 
 import ReuseableForm from "@/components/shared/Form/ReuseableForm";
 import ReuseableShadcnInput from "@/components/shared/Form/ReuseableShadcnInput";
+import PasswordStrengthIndicator from "@/components/shared/Form/PasswordStrengthIndicator";
 import { Button } from "@/components/ui/button";
 
 interface ResetPasswordFormProps {
@@ -36,11 +37,7 @@ const ResetPasswordForm = ({ onSubmit, disabled }: ResetPasswordFormProps) => {
           inputClassName="bg-white/5 border-white/10 dark:text-white h-12 rounded-xl focus:ring-[#f8a982]/50"
         />
 
-        <div className="pt-1">
-          <p className="text-[10px] text-muted-foreground leading-relaxed">
-            Use at least 8 characters with a mix of letters, numbers, and symbols.
-          </p>
-        </div>
+        <PasswordStrengthIndicator name="password" />
 
         <Button
           type="submit"

@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { LeadsTable } from "@/components/modules/dashboard/LeadsComponent/LeadsTable";
 import { FilterDropdownItems } from "@/components/modules/dashboard/LeadsComponent/FilterDropdown";
 import useDebounce from "@/hooks/useDebounce";
+import { useAsyncData } from "@/hooks/useAsyncData";
 import FilterTag from "@/components/shared/FilterTag";
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
@@ -23,31 +24,22 @@ const leadTabs: TabOption<"list" | "grid">[] = [
 
 const LeadsListPage = () => {
   const router = useRouter();
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState({ status: "", source: "", tag: "" });
   const debouncedSearch = useDebounce(searchQuery, 400);
 
-  const fetchLeads = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await listLeads({
-        status: activeFilters.status || undefined,
-        source: activeFilters.source || undefined,
-        q: debouncedSearch || undefined,
-      });
-      setLeads(result.items);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load leads");
-    } finally {
-      setLoading(false);
-    }
-  }, [activeFilters.status, activeFilters.source, debouncedSearch]);
+  const query = useMemo(() => ({
+    status: activeFilters.status || undefined,
+    source: activeFilters.source || undefined,
+    q: debouncedSearch || undefined,
+  }), [activeFilters.status, activeFilters.source, debouncedSearch]);
 
-  useEffect(() => {
-    fetchLeads();
-  }, [fetchLeads]);
+  const { data, loading, refetch: fetchLeads } = useAsyncData(
+    () => listLeads(query),
+    JSON.stringify(query),
+    (err) => toast.error(err instanceof Error ? err.message : "Failed to load leads")
+  );
+  const leads: Lead[] = useMemo(() => data?.items ?? [], [data]);
 
   const handleFilterChange = (type: "status" | "source" | "tag", value: string) =>
     setActiveFilters((prev) => ({ ...prev, [type]: value }));

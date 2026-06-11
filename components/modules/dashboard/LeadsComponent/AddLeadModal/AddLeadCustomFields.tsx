@@ -34,7 +34,7 @@ const TYPE_LABEL: Record<string, string> = {
     date: "DATE", select: "SELECT", multi_select: "MULTI", url: "URL",
 }
 
-function toTCustomField(cf: CustomField): TCustomField {
+export function toTCustomField(cf: CustomField): TCustomField {
     return {
         id: cf.id,
         name: cf.name,

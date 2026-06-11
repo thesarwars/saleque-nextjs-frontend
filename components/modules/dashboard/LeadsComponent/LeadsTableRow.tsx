@@ -9,12 +9,15 @@ import Email from "@/public/assets/saleque-icons/Email";
 import Call from "@/public/assets/saleque-icons/Call";
 import Comment from "@/public/assets/saleque-icons/Comment";
 import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface LeadsTableRowProps {
   item: Lead;
   onAddComment: (lead: Lead) => void;
   onEdit: (lead: Lead) => void;
   onDeleted: () => void;
+  selectedIds?: Set<string>;
+  onToggleSelect?: (id: string) => void;
 }
 
 const getStatusColor = (status: Lead["status"]) => {
@@ -28,9 +31,18 @@ const getStatusColor = (status: Lead["status"]) => {
   }
 };
 
-const LeadsTableRowInner = ({ item, onAddComment, onEdit, onDeleted }: LeadsTableRowProps) => {
+const LeadsTableRowInner = ({ item, selectedIds, onToggleSelect }: LeadsTableRowProps) => {
   return (
     <tr className="hover:bg-muted/5 dark:hover:bg-white/2 transition-colors group">
+      {/* Select */}
+      <td className={cn(tdBase, "w-10 px-4!")}>
+        <Checkbox
+          checked={selectedIds?.has(item.id) ?? false}
+          onCheckedChange={() => onToggleSelect?.(item.id)}
+          aria-label={`Select ${item.name}`}
+        />
+      </td>
+
       {/* Name */}
       <td className={cn(tdBase)}>
         <div className="flex items-center justify-between">

@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
-import { usePathname } from "next/navigation";
+import React, { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import OnboardingProgress from "@/components/modules/onboarding/wizard/OnboardingProgress";
+import { getUserProfile } from "@/lib/auth/userProfile";
 
 const ONBOARDING_STEPS = [
   { label: "Workspace", path: "/onboarding/workspace" },
@@ -16,6 +17,15 @@ interface OnboardingLayoutProps {
 
 const OnboardingLayout = ({ children }: OnboardingLayoutProps) => {
   const pathname = usePathname();
+  const router = useRouter();
+
+  // Email must be verified before onboarding
+  useEffect(() => {
+    const profile = getUserProfile();
+    if (profile?.status === "pending_verification") {
+      router.replace(`/verify-email?pending=1&email=${encodeURIComponent(profile.email)}`);
+    }
+  }, [router]);
   const currentStepIndex = ONBOARDING_STEPS.findIndex(
     (step) => step.path === pathname
   );

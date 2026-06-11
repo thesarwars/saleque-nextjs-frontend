@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { recordOnboarding } from "@/lib/auth/onboarding";
 import OnboardingStepHeader from "./OnboardingStepHeader";
 import OnboardingActions from "./OnboardingActions";
 
@@ -30,13 +32,20 @@ const INDUSTRY_OPTIONS: IndustryOption[] = [
 const PersonalizationStep = () => {
   const router = useRouter();
   const [selectedIndustry, setSelectedIndustry] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState(false);
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
     if (selectedIndustry) {
       localStorage.setItem("onboarding_industry", selectedIndustry);
-      console.log("Selected industry:", selectedIndustry);
     }
-    router.push("/");
+    setFinishing(true);
+    try {
+      await recordOnboarding("completed");
+      router.push("/");
+    } catch {
+      toast.error("Couldn't save your progress — please try again.");
+      setFinishing(false);
+    }
   };
 
   return (
@@ -99,10 +108,12 @@ const PersonalizationStep = () => {
 
       <OnboardingActions
         onContinue={handleFinish}
-        continueLabel="Get Started"
+        continueLabel={finishing ? "Finishing…" : "Get Started"}
+        disabled={finishing}
         showBack
         backHref="/onboarding/team"
         skipLabel="Skip & go to dashboard"
+        stepKey="personalization"
       />
     </div>
   );

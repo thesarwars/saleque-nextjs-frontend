@@ -30,6 +30,7 @@ import { ActivityTimeline } from "@/components/shared/CommonPageDetailsComponent
 import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AiInsightContent";
 import { NotesContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/NotesContent";
 import TagsCard from "@/components/shared/CommonPageDetailsComponent/SidebarCard/LeadTagsCard";
+import LeadAccountCard from "./LeadAccountCard";
 import { ContactFieldData } from "@/components/shared/CommonPageDetailsComponent/types";
 import { LeadActionsDropdown } from "../LeadActionsDropdown";
 import { EditLeadModal } from "../EditLeadModal/EditLeadModal";
@@ -37,6 +38,8 @@ import { getAccount } from "@/lib/account/api";
 import type { Account } from "@/lib/account/types";
 import { getCustomFieldValues } from "@/lib/custom-field/api";
 import type { CustomFieldValue } from "@/lib/custom-field/types";
+import { listActivities } from "@/lib/activity/api";
+import type { Activity as ActivityUI } from "@/components/shared/CommonPageDetailsComponent/types";
 import CustomFieldValuesCard from "@/components/shared/CommonPageDetailsComponent/SidebarCard/CustomFieldValuesCard";
 
 const TAB_NAMES = ["Overview", "AI Insights", "Email", "Media", "Notes"];
@@ -55,11 +58,21 @@ const getStatusColorClass = (status: Lead["status"]) => {
 interface TabContentRendererProps {
   activeTab: string;
   lead: Lead;
+  activities: ActivityUI[];
+  onActivityAdded: () => void;
 }
 
-const TabContentRenderer = ({ activeTab, lead }: TabContentRendererProps) => {
+const TabContentRenderer = ({ activeTab, lead, activities, onActivityAdded }: TabContentRendererProps) => {
   switch (activeTab) {
-    case "Overview": return <ActivityTimeline timeline={lead.activityTimeline} />;
+    case "Overview":
+      return (
+        <ActivityTimeline
+          timeline={activities}
+          parentKind="lead"
+          parentId={lead.id}
+          onActivityAdded={onActivityAdded}
+        />
+      );
     case "AI Insights": return <AiInsightContent insights={lead.aiInsights} />;
     case "Email": return <EmailContent emails={lead.emails} />;
     case "Media": return <MediaContent media={lead.media} />;
@@ -86,6 +99,8 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
   const [account, setAccount] = useState<Account | null>(null);
   const [customFieldValues, setCustomFieldValues] = useState<CustomFieldValue[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [activities, setActivities] = useState<ActivityUI[]>([]);
+  const [activitiesVersion, setActivitiesVersion] = useState(0);
 
   useEffect(() => {
     if (!lead.accountId) { setAccount(null); return; }
@@ -95,6 +110,12 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
   useEffect(() => {
     getCustomFieldValues("lead", lead.id).then(setCustomFieldValues).catch(() => {});
   }, [lead.id]);
+
+  useEffect(() => {
+    listActivities("lead", lead.id)
+      .then((res) => setActivities(res.items))
+      .catch(() => {});
+  }, [lead.id, activitiesVersion]);
 
   const headerStats = [{ label: "Last update", value: lead.lastUpdate }];
 
@@ -142,7 +163,7 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
               <>
                 {" · "}
                 <Link
-                  href={`/accounts/${account.id}`}
+                  href={`/account/${account.id}`}
                   className="text-blue-500 hover:underline"
                 >
                   {account.name}
@@ -177,7 +198,12 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 px-8 mt-10 items-start">
         <div className="lg:col-span-7 min-w-0 flex flex-col h-full">
-          <TabContentRenderer activeTab={activeTab} lead={lead} />
+          <TabContentRenderer
+            activeTab={activeTab}
+            lead={lead}
+            activities={activities}
+            onActivityAdded={() => setActivitiesVersion((v) => v + 1)}
+          />
         </div>
 
         {/* Right Column - Sidebar */}
@@ -188,6 +214,7 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
           onOpenChange={setDetailsOpen}
         >
           <ContactInfoCard fields={contactFields} />
+          <LeadAccountCard leadId={lead.id} account={account} onAccountChanged={onLeadUpdated} />
           <AISuggestedActionsCard actions={lead.aiSuggestedActions} />
           <AIInsightsCard insights={lead.aiInsights} />
           <EngagementMetricsCard metrics={lead.engagementMetrics} />

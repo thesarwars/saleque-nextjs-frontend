@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Account } from "./AccountsDemoData";
+import type { Account } from "@/lib/account/types";
 import { GridComponent } from "@/components/shared/CommonPageComponent/GridComponent";
 import { AccountsGridCard } from "./AccountsGridCard";
 

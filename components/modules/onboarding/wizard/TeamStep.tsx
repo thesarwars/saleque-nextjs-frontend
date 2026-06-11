@@ -207,6 +207,7 @@ const TeamStep = () => {
         disabled={sending}
         showBack
         backHref="/onboarding/workspace"
+        stepKey="team"
       />
     </div>
   );

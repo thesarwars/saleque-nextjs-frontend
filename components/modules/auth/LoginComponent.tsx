@@ -36,6 +36,12 @@ const LoginComponent = () => {
         return;
       }
 
+      // Verified but never finished the first-run wizard — resume it
+      if (res.user.onboarding_status === "pending") {
+        router.push("/onboarding/workspace");
+        return;
+      }
+
       const next = searchParams.get("next");
       router.push(next && next.startsWith("/") ? next : "/");
     } catch (error) {

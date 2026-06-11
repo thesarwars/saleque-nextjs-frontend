@@ -30,7 +30,7 @@ export default function VerifyEmailComponent() {
       try {
         const profile = e.newValue ? JSON.parse(e.newValue) : null;
         if (profile && profile.status !== "pending_verification") {
-          router.replace("/");
+          router.replace(profile.onboarding_status === "pending" ? "/onboarding/workspace" : "/");
         }
       } catch {
         // ignore parse errors
@@ -56,7 +56,10 @@ export default function VerifyEmailComponent() {
         } else {
           toast.success("Email verified successfully.");
         }
-        router.replace("/");
+        // Straight into the first-run wizard unless it was already completed/skipped
+        router.replace(
+          res.user.onboarding_status === "pending" ? "/onboarding/workspace" : "/"
+        );
       } catch (error) {
         if (cancelled) return;
         setStatus("error");

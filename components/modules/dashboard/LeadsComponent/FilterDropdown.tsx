@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { listTags } from "@/lib/tag/api";
 
 interface FilterDropdownProps {
   onFilterChange: (type: "status" | "source" | "tag", value: string) => void;
@@ -25,12 +26,19 @@ interface FilterDropdownProps {
 
 const statusOptions = ["Qualified", "Hot", "Warm", "Natural", "Cold"];
 const sourceOptions = ["Webinar", "Website", "Referral", "Email Campaign", "LinkedIn"];
-const tagOptions = ["Marketing", "SaaS", "Engineering", "Startup", "Founder", "IT", "Qualified"];
 
-export const FilterDropdownItems = ({ 
-  onFilterChange, 
-  activeFilters 
+export const FilterDropdownItems = ({
+  onFilterChange,
+  activeFilters
 }: FilterDropdownProps) => {
+  const [tagOptions, setTagOptions] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    listTags({ limit: 50 })
+      .then((res) => setTagOptions(res.items.map((t) => t.name)))
+      .catch(() => {});
+  }, []);
+
   return (
     <>
       {/* Status Sub-menu */}

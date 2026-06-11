@@ -8,6 +8,7 @@ import { MobileTopbar } from "@/components/modules/dashboard/topbar/MobileTopbar
 import { BottomNavigation } from "@/components/modules/dashboard/bottomnav/BottomNavigation";
 import { PermissionsLoader } from "@/components/shared/PermissionsLoader";
 import { EmailVerificationBanner } from "@/components/shared/EmailVerificationBanner";
+import { OnboardingGuard } from "@/components/shared/OnboardingGuard";
 
 export const DashboardShell = ({ children }: { children: React.ReactNode }) => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -15,6 +16,7 @@ export const DashboardShell = ({ children }: { children: React.ReactNode }) => {
   return (
     <div className="flex h-screen overflow-hidden">
       <PermissionsLoader />
+      <OnboardingGuard />
       {/* Desktop Sidebar — hidden on mobile/tablet */}
       <SidebarContainer />
 

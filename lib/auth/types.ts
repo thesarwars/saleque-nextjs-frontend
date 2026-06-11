@@ -7,11 +7,12 @@ export type UserProfile = {
   email: string;
   full_name: string;
   status: string;
+  onboarding_status?: string;
 };
 
 export type LoginResponse = {
   access_token: string;
-  user: { id: string; email: string; full_name: string; status: string };
+  user: { id: string; email: string; full_name: string; status: string; onboarding_status?: string };
   organization: { id: string; name: string; slug: string };
   workspace: { id: string; name: string; slug: string; organization_id: string };
   verification_required: boolean;

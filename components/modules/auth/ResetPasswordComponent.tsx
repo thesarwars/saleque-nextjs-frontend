@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { resetPassword } from "@/lib/auth/api";
 import { authErrorMessage } from "@/lib/auth/messages";
+import { isPasswordPolicyMet } from "@/components/shared/Form/PasswordStrengthIndicator";
 
 import ResetPasswordForm from "./ResetPasswordForm";
 
@@ -25,6 +26,10 @@ const ResetPasswordComponent = () => {
     }
     if (data.password !== data.confirmPassword) {
       toast.error("Passwords do not match.");
+      return;
+    }
+    if (!isPasswordPolicyMet(data.password ?? "")) {
+      toast.error("Password must be at least 10 characters and include a letter and a digit.");
       return;
     }
 
