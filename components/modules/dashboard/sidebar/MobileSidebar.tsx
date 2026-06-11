@@ -23,6 +23,7 @@ import Settings from "@/public/assets/saleque-icons/Settings";
 import Delete from "@/public/assets/saleque-icons/Delete";
 import QueryCircle from "@/public/assets/saleque-icons/QueryCircle";
 import { WorkspaceDropdown } from "./WorkspaceDropdown";
+import { getActiveWorkspaceId } from "@/lib/auth/userProfile";
 import { SettingsDropup } from "./SettingsDropup";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { PromptTemplatesModal } from "./PromptTemplatesModal";
@@ -69,11 +70,6 @@ export const MobileSidebar = ({ isOpen, onClose }: MobileSidebarProps) => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isHelpCenterOpen, setIsHelpCenterOpen] = useState(false);
   const [isContactSupportOpen, setIsContactSupportOpen] = useState(false);
-
-  const handleInviteSubmit = (data: any) => {
-    console.log("Inviting member:", data);
-    setIsInviteMemberOpen(false);
-  };
 
   const renderLink = ({ icon, label, href, match }: NavLink) => {
     const isActive = match(pathname);
@@ -143,7 +139,8 @@ export const MobileSidebar = ({ isOpen, onClose }: MobileSidebarProps) => {
       <InviteMemberModal
         isOpen={isInviteMemberOpen}
         onOpenChange={setIsInviteMemberOpen}
-        onSubmit={handleInviteSubmit}
+        workspaceId={getActiveWorkspaceId()}
+        onSuccess={() => setIsInviteMemberOpen(false)}
       />
 
       <CreateNewWorkspaceModal
