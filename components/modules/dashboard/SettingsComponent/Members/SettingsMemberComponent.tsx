@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { listMembers, listRoles } from "@/lib/workspace/api";
 import type { MemberItem, PendingInviteItem, RoleItem } from "@/lib/workspace/types";
+import { getActiveWorkspaceId } from "@/lib/auth/userProfile";
 import { Can } from "@/components/shared/Can";
 import { toast } from "sonner";
 
@@ -51,8 +52,6 @@ function inviteToRow(inv: PendingInviteItem): MemberRowData {
   };
 }
 
-const ACTIVE_WORKSPACE_KEY = "saleque_active_workspace_id";
-
 const SettingsMemberComponent = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -61,10 +60,16 @@ const SettingsMemberComponent = () => {
   const [availableRoles, setAvailableRoles] = useState<RoleItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const workspaceId =
-    typeof window !== "undefined"
-      ? (localStorage.getItem(ACTIVE_WORKSPACE_KEY) ?? "")
-      : "";
+  // Track the active workspace reactively: switching workspace dispatches
+  // "workspace-switched" (from WorkspaceDropdown) without re-rendering this
+  // component, so re-read the id on that signal to re-fetch the member list.
+  const [workspaceId, setWorkspaceId] = useState<string>(() => getActiveWorkspaceId());
+
+  useEffect(() => {
+    const sync = () => setWorkspaceId(getActiveWorkspaceId());
+    window.addEventListener("workspace-switched", sync);
+    return () => window.removeEventListener("workspace-switched", sync);
+  }, []);
 
   const loadMembers = useCallback(async () => {
     if (!workspaceId) return;
