@@ -7,6 +7,9 @@ import type { Deal, AiInsightApi } from "@/lib/deal/types";
 import { DealConflict } from "@/lib/deal/types";
 import { updateDeal } from "@/lib/deal/api";
 import { cn } from "@/lib/utils";
+import { usePermission } from "@/lib/permissions/usePermission";
+import { WinLoseModal } from "./WinLoseModal";
+import type { WinLoseMode } from "./WinLoseModal";
 
 // Shared layout components
 import { DetailsHeader } from "../../../../shared/CommonPageDetailsComponent/DetailsHeader";
@@ -276,6 +279,15 @@ const DealDetailsComponent = ({
   const [editField, setEditField] = useState<EditField | null>(null);
   const [activities, setActivities] = useState<ActivityUI[]>([]);
   const [activitiesVersion, setActivitiesVersion] = useState(0);
+  // Win/Lose modal state (T10 / STORY-031)
+  const [winLoseMode, setWinLoseMode] = useState<WinLoseMode | null>(null);
+
+  // Permission: "update:deal:workspace" — mirrors update:account:workspace pattern.
+  // Managers hold this permission; regular members lose it after terminal.
+  const canUpdate = usePermission("update:deal:workspace");
+
+  // A deal is in a terminal stage once closedAt is set (set by backend on win/lose).
+  const isTerminal = deal.closedAt !== null;
 
   // Load activities for this deal
   useEffect(() => {
@@ -366,25 +378,53 @@ const DealDetailsComponent = ({
 
   const insights = toInsights(deal.aiInsights);
 
-  // ── Header actions ──
-  // CTA group placeholder for T10 (Win/Lose) — reserved slot after headerActions
+  // ── Header actions (T10 / STORY-031) ──
+  // Edit actions are hidden for non-managers once the deal is in a terminal stage.
+  // canUpdate mirrors the `update:account:workspace` pattern in AccountDetailsComponent.
+  const showEditActions = canUpdate || !isTerminal;
+
   const headerActions = (
-    <DetailsPageHeaderActions
-      actions={[
-        {
-          label: "Edit Amount",
-          onClick: () => setEditField("amount"),
-        },
-        {
-          label: "Edit Close Date",
-          onClick: () => setEditField("close_date"),
-        },
-        {
-          icon: <DotsThreeVertical height={18} width={18} color="currentColor" />,
-          onClick: () => {},
-        },
-      ]}
-    />
+    <div className="flex items-center gap-3">
+      {/* Win / Lose CTA group — hidden once terminal or when user cannot update */}
+      {!isTerminal && canUpdate && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setWinLoseMode("win")}
+            className="px-4 py-2 text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg transition-all active:scale-95"
+          >
+            Win
+          </button>
+          <button
+            type="button"
+            onClick={() => setWinLoseMode("lose")}
+            className="px-4 py-2 text-xs font-bold text-white bg-red-500 hover:bg-red-600 rounded-lg transition-all active:scale-95"
+          >
+            Lose
+          </button>
+        </div>
+      )}
+
+      {/* Inline-edit and overflow actions — hidden for non-managers on terminal deals */}
+      {showEditActions && (
+        <DetailsPageHeaderActions
+          actions={[
+            {
+              label: "Edit Amount",
+              onClick: () => setEditField("amount"),
+            },
+            {
+              label: "Edit Close Date",
+              onClick: () => setEditField("close_date"),
+            },
+            {
+              icon: <DotsThreeVertical height={18} width={18} color="currentColor" />,
+              onClick: () => {},
+            },
+          ]}
+        />
+      )}
+    </div>
   );
 
   return (
@@ -397,7 +437,6 @@ const DealDetailsComponent = ({
         status={headerStatus}
         stats={headerStats}
         actions={headerActions}
-        // Win/Lose CTA group will be inserted here (T10)
       />
 
       {/* ── Tabs ── */}
@@ -457,6 +496,17 @@ const DealDetailsComponent = ({
         field={editField}
         onClose={() => setEditField(null)}
         onSaved={handleSaved}
+      />
+
+      {/* ── Win / Lose Modal (T10 / STORY-031) ── */}
+      <WinLoseModal
+        mode={winLoseMode}
+        deal={deal}
+        onClose={() => setWinLoseMode(null)}
+        onSuccess={(updated) => {
+          setWinLoseMode(null);
+          handleSaved(updated);
+        }}
       />
     </div>
   );
