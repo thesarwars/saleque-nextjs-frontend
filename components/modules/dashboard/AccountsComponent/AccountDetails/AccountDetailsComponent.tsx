@@ -42,6 +42,9 @@ import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent
 import { NotesContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/NotesContent";
 import { DealsContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/DealsContent";
 import { AccountContactsContent } from "./AccountContactsContent";
+import { MediaContent } from "../../LeadsComponent/LeadDetails/MediaContent";
+import ManagerCard from "./ManagerCard";
+import KeyContactsCard from "./KeyContactsCard";
 import { ContactFieldData } from "@/components/shared/CommonPageDetailsComponent/types";
 
 const getStatusColorClass = (status: string) => {
@@ -99,6 +102,8 @@ const TabContentRenderer = ({ activeTab, account, contacts, activities, onContac
       );
     case "Notes":
       return <NotesContent notes={[]} />;
+    case "Media":
+      return <MediaContent media={[]} />;
     default:
       return (
         <div className="flex flex-col gap-6 h-full text-center py-20">
@@ -149,13 +154,17 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
     `Deals (${account.openDeals || 0})`,
     `Contacts (${contacts.length})`,
     "Notes",
+    "Media",
   ];
 
   // Track the base tab name so live count changes (e.g. "Contacts (2)" -> "(3)") keep the selection
   const [activeTab, setActiveTab] = useState("Overview");
   const activeTabFull = tabs.find((t) => t.split(" (")[0] === activeTab) ?? activeTab;
 
-  const headerStats = [{ label: "Last update", value: account.lastUpdate }];
+  const headerStats = [
+    { label: "Revenue", value: formatRevenue(account.revenueCents) },
+    { label: "Last update", value: account.lastUpdate },
+  ];
 
   const headerStatus = {
     label: account.status,
@@ -262,6 +271,8 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
         >
           <CompanyInfoCard stats={companyStats} />
           <ContactInfoCard fields={contactFields} />
+          <ManagerCard managerUserId={account.manager_user_id} />
+          <KeyContactsCard contacts={contacts} />
           {account.tags.length > 0 && (
             <TagGroupCard title="Tags" tags={account.tags} />
           )}
