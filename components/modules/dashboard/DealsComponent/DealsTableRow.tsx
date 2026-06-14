@@ -302,10 +302,16 @@ const DealsTableRowInner = ({ item, stages, onStageChange }: DealsTableRowProps)
 export const DealsTableRow = React.memo(DealsTableRowInner);
 
 // ─── Standalone stage-change handler factory ──────────────────────────────────
-// Exported so DealsListTab can use it without duplicating the logic.
+// Exported so other tabs can use it without duplicating the logic.
+//
+// `updatedAtRef` mirrors the pattern in DealsKanbanBoard.tsx — a Map keyed by
+// deal id that stores the latest known `updatedAt` ISO string (== the ETag).
+// The ref is seeded from the deals array and updated after each successful save
+// so that a second inline edit on the same deal sends the correct If-Match.
 
 export function makeStageChangeHandler(
-  setDeals: React.Dispatch<React.SetStateAction<Deal[]>>
+  setDeals: React.Dispatch<React.SetStateAction<Deal[]>>,
+  updatedAtRef: React.MutableRefObject<Map<string, string>>
 ) {
   return async function handleStageChange(
     dealId: string,
@@ -316,12 +322,19 @@ export function makeStageChangeHandler(
     setDeals((prev) =>
       prev.map((d) => (d.id === dealId ? { ...d, stageId: newStageId } : d))
     );
+
+    // Thread the stored updatedAt as the If-Match header (lost-update protection).
+    const ifMatch = updatedAtRef.current.get(dealId);
+
     try {
-      // Find the deal's current updatedAt for If-Match — we pull it from the
-      // latest local state via the closure at call time.
-      // We need the actual deal to get its updatedAt; pass it via a ref in the
-      // tab component (simpler: re-fetch it from the list).
-      await updateDeal(dealId, { stage_id: newStageId });
+      const updated = await updateDeal(dealId, { stage_id: newStageId }, ifMatch);
+      // Persist the new updatedAt so a subsequent edit on the same deal sends
+      // the correct ETag (mirrors DealsKanbanBoard.tsx updatedAtRef pattern).
+      updatedAtRef.current.set(dealId, updated.updatedAt);
+      // Merge the server response back so local state stays in sync.
+      setDeals((prev) =>
+        prev.map((d) => (d.id === dealId ? updated : d))
+      );
     } catch (err) {
       // Roll back optimistic update
       setDeals((prev) =>

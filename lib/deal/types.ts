@@ -144,6 +144,12 @@ export interface BoardStage {
   name: string;
   color: string | null;
   deals: Deal[];
+  /**
+   * Cursor for the next page of deals in this stage.
+   * Populated from the board API response once the backend includes per-stage
+   * pagination (MEDIUM-3). `null` means no further pages exist for this stage.
+   */
+  nextCursor: string | null;
 }
 
 export interface Board {
@@ -156,6 +162,11 @@ export interface BoardStageApiResponse {
   name: string;
   color: string | null;
   deals: DealApiResponse[];
+  /**
+   * Per-stage next cursor returned by the board endpoint (MEDIUM-3).
+   * Absent from the initial response until the backend ships the field.
+   */
+  next_cursor?: string | null;
 }
 
 /** Raw API shape for BoardOut */
@@ -170,6 +181,8 @@ export function toBoardUI(r: BoardApiResponse): Board {
       name: s.name,
       color: s.color,
       deals: s.deals.map(toDealUI),
+      // Map per-stage next_cursor; undefined (field absent) is treated as null.
+      nextCursor: s.next_cursor ?? null,
     })),
   };
 }
@@ -229,13 +242,14 @@ export interface LosePayload {
  * Thrown by `updateDeal`, `winDeal`, and `loseDeal` when the server returns 409.
  *
  * `serverUpdatedAt` is the `updated_at` value of the server's current version
- * of the deal — callers should use it to roll back an optimistic update and
- * offer the user a merge/retry flow.
+ * of the deal, extracted from the 409 response body once the backend includes
+ * it in the conflict envelope (EPIC-06 / LOW-1). Until then it may be
+ * `undefined` — callers must guard accordingly.
  */
 export class DealConflict extends Error {
-  readonly serverUpdatedAt: string;
+  readonly serverUpdatedAt: string | undefined;
 
-  constructor(serverUpdatedAt: string) {
+  constructor(serverUpdatedAt?: string) {
     super("Deal was modified by another request. Fetch the current version and retry.");
     this.name = "DealConflict";
     this.serverUpdatedAt = serverUpdatedAt;

@@ -73,11 +73,16 @@ async function apiFetchConflict<T>(path: string, options?: RequestInit): Promise
     }
   }
   if (res.status === 409) {
-    // The backend 409 body follows the same DealOut shape — extract updated_at
-    // to hand back to the caller for rollback / retry.
-    const body = await res.json().catch(() => ({})) as { updated_at?: string };
-    const serverUpdatedAt: string = body?.updated_at ?? new Date().toISOString();
-    throw new DealConflict(serverUpdatedAt);
+    // The backend 409 envelope is {error:{code,message}} today; the backend is
+    // being updated (LOW-1) to also include a top-level `updated_at` field so
+    // callers can roll back optimistic updates to the exact server timestamp.
+    // Until that lands we extract `updated_at` if present and fall back to
+    // `undefined` rather than fabricating a timestamp (which would be wrong).
+    const body = await res.json().catch(() => ({})) as {
+      updated_at?: string;
+      error?: { code?: string; message?: string };
+    };
+    throw new DealConflict(body?.updated_at ?? undefined);
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));

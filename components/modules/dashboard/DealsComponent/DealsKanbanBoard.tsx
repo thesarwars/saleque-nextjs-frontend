@@ -149,12 +149,23 @@ export const DealsKanbanBoard = ({
 
         for (const stage of board.stages) {
           colMap[stage.id] = stage.deals;
+          // Seed nextCursor from the board response's per-stage nextCursor
+          // (MEDIUM-3). When the backend returns a real cursor we use it
+          // directly so "Load more" starts at deal 51, not a re-fetch of 1-50.
+          // If the backend hasn't shipped the field yet, stage.nextCursor is
+          // null (see toBoardUI) and we fall back to the old heuristic: if the
+          // stage returned exactly 50 deals there may be more, so mark the
+          // cursor as "__pending__" to trigger a listDeals call on the first
+          // "Load more" click. When the backend ships next_cursor, that heuristic
+          // is no longer needed and "__pending__" will never be set.
+          const seededCursor: string | null =
+            stage.nextCursor !== null
+              ? stage.nextCursor
+              : stage.deals.length >= 50
+              ? "__pending__"
+              : null;
           paginationMap[stage.id] = {
-            // The board endpoint returns up to 50 deals per column.
-            // If the stage has exactly 50 we assume there may be more and
-            // allow "Load more" via listDeals. totalCount is set to length
-            // initially; the server may return an exact total in the future.
-            nextCursor: stage.deals.length >= 50 ? "__pending__" : null,
+            nextCursor: seededCursor,
             loading: false,
             totalCount: stage.deals.length,
           };

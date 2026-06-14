@@ -378,6 +378,16 @@ const DealDetailsComponent = ({
 
   const insights = toInsights(deal.aiInsights);
 
+  // ── AI regenerate stub (STORY-030 / EPIC-12) ──
+  // The "Regenerate" button is RBAC-gated: only managers with update permission
+  // see it. Live compute is EPIC-12; for now it is a no-op that shows a toast.
+  // TODO (EPIC-12): call the AI regeneration endpoint here.
+  const handleRegenerate = canUpdate
+    ? () => {
+        toast.info("AI regeneration is coming soon (EPIC-12).", { duration: 4000 });
+      }
+    : undefined;
+
   // ── Header actions (T10 / STORY-031) ──
   // Edit actions are hidden for non-managers once the deal is in a terminal stage.
   // canUpdate mirrors the `update:account:workspace` pattern in AccountDetailsComponent.
@@ -479,11 +489,11 @@ const DealDetailsComponent = ({
 
           <DealHealthCard aiInsights={deal.aiInsights} />
 
-          {/* AI Insights — stored values only; regenerate is a stub (EPIC-12) */}
-          <AIInsightsCard insights={insights} />
+          {/* AI Insights — stored values only; regenerate stub visible to managers (STORY-030 / EPIC-12) */}
+          <AIInsightsCard insights={insights} onRegenerate={handleRegenerate} />
 
-          {/* AI Suggested Actions — stored only; regenerate stub (EPIC-12) */}
-          <AISuggestedActionsCard actions={[]} />
+          {/* AI Suggested Actions — stored only; regenerate stub visible to managers (STORY-030 / EPIC-12) */}
+          <AISuggestedActionsCard actions={[]} onRegenerate={handleRegenerate} />
 
           {/* Tags — real deal tags */}
           <TagGroupCard title="Tags" tags={deal.tags} />
