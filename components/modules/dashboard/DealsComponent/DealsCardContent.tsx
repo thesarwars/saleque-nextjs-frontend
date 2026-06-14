@@ -4,7 +4,7 @@ import React, { memo } from "react";
 import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import Factory from "@/public/assets/saleque-icons/Factory";
 import Dollar from "@/public/assets/saleque-icons/Dollar";
-import { Deal } from "./DealsDemoData";
+import type { Deal } from "@/lib/deal/types";
 
 interface DealsCardContentProps {
   deal: Deal;
@@ -19,10 +19,11 @@ const formatCurrency = (amount: number) =>
   }).format(amount);
 
 const getPriorityStyles = (priority: string): React.CSSProperties => {
-  switch (priority) {
-    case "High":   return { color: "#ef4444", backgroundColor: "#ef44441a" };
-    case "Medium": return { color: "#f97316", backgroundColor: "#f973161a" };
-    case "Low":    return { color: "#3b82f6", backgroundColor: "#3b82f61a" };
+  const p = priority.toLowerCase();
+  switch (p) {
+    case "high":   return { color: "#ef4444", backgroundColor: "#ef44441a" };
+    case "medium": return { color: "#f97316", backgroundColor: "#f973161a" };
+    case "low":    return { color: "#3b82f6", backgroundColor: "#3b82f61a" };
     default:       return { color: "#6b7280", backgroundColor: "#6b72801a" };
   }
 };
@@ -37,7 +38,9 @@ const DealsCardContentComponent = ({ deal }: DealsCardContentProps) => {
             {deal.name}
           </h4>
           <p className="text-[14px] text-gray-500 dark:text-[#9e9e9b] font-medium truncate">
-            {deal.contactName}, {deal.contactEmail.split("@")[0]}
+            {deal.contactName
+              ? `${deal.contactName}${deal.contactEmail ? `, ${deal.contactEmail.split("@")[0]}` : ""}`
+              : deal.contactEmail?.split("@")[0] ?? "—"}
           </p>
         </div>
         <button className="text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors p-1 shrink-0">
@@ -56,15 +59,22 @@ const DealsCardContentComponent = ({ deal }: DealsCardContentProps) => {
         >
           {deal.priority}
         </span>
+        {deal.tags.length > 0 && (
+          <span className="text-[10px] font-semibold px-2 py-1 rounded-md bg-muted/50 dark:bg-white/5 text-muted-foreground uppercase tracking-wider">
+            {deal.tags[0]}
+          </span>
+        )}
       </div>
 
-      {/* 4. Details Section (Company, Amount, Last Updates) */}
+      {/* 4. Details Section (Account/Company, Amount, Last Update) */}
       <div className="flex-1 space-y-3">
         <div className="flex items-center gap-3 text-gray-500 dark:text-[#9e9e9b]">
           <div className="w-5 h-5 flex items-center justify-center">
             <Factory width={18} height={18} color="currentColor" />
           </div>
-          <span className="text-[14px] font-medium truncate">{deal.company}</span>
+          <span className="text-[14px] font-medium truncate">
+            {deal.accountId ?? "—"}
+          </span>
         </div>
 
         <div className="flex items-center gap-3 text-gray-500 dark:text-[#9e9e9b]">
@@ -77,7 +87,7 @@ const DealsCardContentComponent = ({ deal }: DealsCardContentProps) => {
         </div>
 
         <div className="text-[14px] text-gray-400 dark:text-[#9e9e9b] font-medium pt-2">
-          Last Updates : {deal.lastUpdates}
+          Last Update: {deal.lastUpdate}
         </div>
       </div>
     </div>
@@ -85,12 +95,12 @@ const DealsCardContentComponent = ({ deal }: DealsCardContentProps) => {
 };
 
 /**
- * DealsCardContent is memo-wrapped with the same field-check as DealsKanbanCard.
- * Since the card already has a memo guard above it, this is the final line of
- * defence — it ensures the JSX subtree is not re-evaluated even if the card
- * wrapper re-renders for sortable offset reasons (transform/transition changes).
+ * DealsCardContent is memo-wrapped. Since the card already has a memo guard
+ * above it, this is the final line of defence — it ensures the JSX subtree is
+ * not re-evaluated even if the card wrapper re-renders for sortable offset
+ * reasons (transform/transition changes).
  */
 export const DealsCardContent = memo(
   DealsCardContentComponent,
-  (prev, next) => prev.deal.id === next.deal.id
+  (prev, next) => prev.deal.id === next.deal.id && prev.deal.updatedAt === next.deal.updatedAt
 );

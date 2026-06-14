@@ -1,36 +1,33 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import React, { memo } from "react";
 import { useSortable } from "@dnd-kit/sortable";
+import type { SyntheticListenerMap } from "@dnd-kit/core/dist/hooks/utilities";
+import type { DraggableAttributes } from "@dnd-kit/core";
 
 import Link from "next/link";
-import { Deal } from "./DealsDemoData";
+import type { Deal } from "@/lib/deal/types";
 import { DealsCardContent } from "./DealsCardContent";
 
 
 interface DealsKanbanCardProps {
   deal: Deal;
-  isDragging?: boolean;
 }
 
 /**
  * ─── ISOLATED CARD UI ────────────────────────────────────────────────────────
- * This component is strictly memoized. It only re-renders if the deal object 
+ * This component is strictly memoized. It only re-renders if the deal object
  * reference changes. It is completely blind to live drag movements/transforms.
  */
-const DealsKanbanCardUI = memo(({ 
-  deal, 
-  attributes, 
-  listeners, 
-}: { 
-  deal: Deal; 
-  attributes: any; 
-  listeners: any; 
+const DealsKanbanCardUI = memo(({
+  deal,
+  attributes,
+  listeners,
+}: {
+  deal: Deal;
+  attributes: DraggableAttributes;
+  listeners: SyntheticListenerMap | undefined;
 }) => {
-  // This should NOT log during dragging.
-  // console.log(`[Re-render] Card UI: ${deal.name}`);
-
   return (
     <div className="relative w-full group select-none outline-none">
       <Link
@@ -41,6 +38,8 @@ const DealsKanbanCardUI = memo(({
           {...attributes}
           {...listeners}
           className="rounded-xl cursor-grab active:cursor-grabbing"
+          // Keyboard users: Enter/Space activates drag, arrows move, Esc cancels
+          aria-label={`${deal.name} — drag to move to another stage`}
         >
           <DealsCardContent deal={deal} />
         </div>
@@ -63,31 +62,21 @@ export const DealsKanbanCard = memo(({ deal }: DealsKanbanCardProps) => {
     data: { type: "Deal", deal },
   });
 
-  //  console.log(`[Re-render] Card WRAPPER: ${deal.name}`);
-
-  // STYLES: 
-  // We apply isDragging (ghost effect) here at the wrapper level.
-  // We omit 'transform' because the user wants a stationary list during drag.
   const style: React.CSSProperties = {
     opacity: isDragging ? 0.35 : 1,
     transition: "opacity 200ms ease",
-    // CRITICAL: We do not pass transform/transition here to skip movement renders
+    // Intentionally omit transform so the card stays stationary during drag
   };
 
   return (
     <div ref={setNodeRef} style={style}>
-      <DealsKanbanCardUI 
-        deal={deal} 
-        attributes={attributes} 
-        listeners={listeners} 
+      <DealsKanbanCardUI
+        deal={deal}
+        attributes={attributes}
+        listeners={listeners}
       />
     </div>
   );
-}, (prev, next) => {
-  // Only re-render the wrapper if the deal object changes.
-  // dnd-kit internals handle the 'isDragging' toggle without needing us to 
-  // deep-compare props here, but we must ensure we don't block necessary status updates.
-  return prev.deal === next.deal;
-});
+}, (prev, next) => prev.deal === next.deal);
 
 DealsKanbanCard.displayName = "DealsKanbanCard";

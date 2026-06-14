@@ -1,14 +1,6 @@
 "use client";
 
-
 import { DealsKanbanBoard } from "./DealsKanbanBoard";
-// const DealsKanbanBoard = dynamic(
-//   () => import("./DealsKanbanBoard").then((mod) => mod.DealsKanbanBoard),
-//   { 
-//     ssr: false,
-//     loading: () => <div className="h-full w-full bg-muted/5 animate-pulse rounded-xl" /> 
-//   }
-// );
 
 interface DealsKanbanTabProps {
   searchQuery?: string;
@@ -21,9 +13,9 @@ interface DealsKanbanTabProps {
 }
 
 export const DealsKanbanTab = ({ searchQuery, activeFilters }: DealsKanbanTabProps) => {
-    return (
-        <div className="h-full w-full ">
-            <DealsKanbanBoard searchQuery={searchQuery} activeFilters={activeFilters} />
-        </div>
-    );
+  return (
+    <div className="h-full w-full">
+      <DealsKanbanBoard searchQuery={searchQuery} activeFilters={activeFilters} />
+    </div>
+  );
 };
