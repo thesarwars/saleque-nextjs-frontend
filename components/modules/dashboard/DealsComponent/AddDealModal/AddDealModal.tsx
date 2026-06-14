@@ -2,109 +2,191 @@
 
 import React, { useState, useEffect } from "react"
 import { FormProvider, useForm, FieldValues } from "react-hook-form"
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogTitle,
-    DialogTrigger,
-} from "@/components/ui/dialog"
+import { toast } from "sonner"
+
 import Plus from "@/public/assets/saleque-icons/Plus"
 import DropdownSVGComponent from "@/public/assets/saleque-icons/Dropdown"
+import ReuseableModal from "@/components/shared/CommonPageComponent/ReuseableModal"
 
 import { TCustomField } from "./AddDealsData"
 import { AddDealModalContent } from "./AddDealModalContent"
+import { createDeal } from "@/lib/deal/api"
+import { tagRecord } from "@/lib/tag/api"
+import { listPipelines } from "@/lib/pipeline/api"
+import { usePermission } from "@/lib/permissions/usePermission"
+import type { Pipeline } from "@/lib/pipeline/types"
 
 interface AddDealModalProps {
     children?: React.ReactNode;
     defaultStage?: string;
+    /** Pre-fill and lock the account_id (used from account detail "Add Deal" CTA) */
+    defaultAccountId?: string | null;
+    onSuccess?: () => void;
+    /** Button label override */
+    label?: string;
+    /** Hide the dropdown arrow */
+    showDropdown?: boolean;
+    /** Fully-controlled open state (optional — omit to let the modal self-manage) */
+    controlledOpen?: boolean;
+    onControlledOpenChange?: (open: boolean) => void;
 }
 
-export const AddDealModal = ({ children, defaultStage }: AddDealModalProps) => {
-    const [open, setOpen] = useState(false)
+export const AddDealModal = ({
+    children,
+    defaultStage,
+    defaultAccountId = null,
+    onSuccess,
+    label = "Add Deal",
+    showDropdown = true,
+    controlledOpen,
+    onControlledOpenChange,
+}: AddDealModalProps) => {
+    const [internalOpen, setInternalOpen] = useState(false)
+    const open = controlledOpen !== undefined ? controlledOpen : internalOpen
+    const setOpen = (val: boolean) => {
+        if (controlledOpen !== undefined) {
+            onControlledOpenChange?.(val)
+        } else {
+            setInternalOpen(val)
+        }
+    }
     const [imagePreview, setImagePreview] = useState<string | null>(null)
     const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([])
+    const [submitting, setSubmitting] = useState(false)
+    const [pipelines, setPipelines] = useState<Pipeline[]>([])
+
+    const canCreate = usePermission("create:deal")
+
+    const defaultPipeline = pipelines.find((p) => p.isDefault) ?? pipelines[0] ?? null
+    const defaultStageId = defaultPipeline?.statuses[0]?.id ?? ""
 
     const methods = useForm({
         defaultValues: {
             name: "",
-            company: "",
-            primaryContact: "",
+            contactName: "",
             contactEmail: "",
             amount: "",
-            stage: defaultStage || "Discovery",
-            probability: "25 %",
-            owner: "",
+            pipelineId: "",
+            stageId: defaultStage || "",
+            probability: "",
             closedDate: "",
             priority: "",
             source: "",
-            tags: [],
-            notes: "",
+            accountId: defaultAccountId,
+            tags: [] as string[],
         }
     })
 
-    // Reset form with defaultStage when it changes or modal opens
+    // Load pipelines once on mount so we can set defaults
     useEffect(() => {
-        if (open && defaultStage) {
-            methods.setValue("stage", defaultStage);
-        }
-    }, [open, defaultStage, methods]);
+        listPipelines("deal")
+            .then(setPipelines)
+            .catch(() => { /* non-fatal */ })
+    }, [])
 
-    const onSubmit = (data: FieldValues) => {
-        const formData = new FormData()
-        Object.keys(data).forEach(key => {
-            if (key === 'tags' && Array.isArray(data[key])) {
-                formData.append(key, JSON.stringify(data[key]))
-            } else {
-                formData.append(key, data[key])
+    // Once pipelines are loaded, set default pipelineId + stageId if not already set
+    useEffect(() => {
+        if (!pipelines.length) return
+        const current = methods.getValues("pipelineId")
+        if (current) return // already set
+        const defPipeline = pipelines.find((p) => p.isDefault) ?? pipelines[0]
+        if (defPipeline) {
+            methods.setValue("pipelineId", defPipeline.id)
+            if (!methods.getValues("stageId") && defPipeline.statuses.length > 0) {
+                methods.setValue("stageId", defPipeline.statuses[0].id)
             }
-        })
-        
-        // Add dynamic fields
-        dynamicFields.forEach(field => {
-            formData.append(`custom_${field.id}`, data[`custom_${field.id}`])
-        })
+        }
+    }, [pipelines, methods])
 
-        if (imagePreview) {
-            formData.append("dealImage", "image_data_here")
+    // When modal opens, reset with correct defaults
+    useEffect(() => {
+        if (open) {
+            methods.setValue("accountId", defaultAccountId)
+            if (defaultStage) {
+                methods.setValue("stageId", defaultStage)
+            } else if (defaultStageId && !methods.getValues("stageId")) {
+                methods.setValue("stageId", defaultStageId)
+            }
+        }
+    }, [open, defaultAccountId, defaultStage, defaultStageId, methods])
+
+    const onSubmit = async (data: FieldValues) => {
+        const pipelineId: string = data.pipelineId || defaultPipeline?.id || ""
+        const stageId: string = data.stageId || defaultStageId || ""
+
+        if (!pipelineId || !stageId) {
+            toast.error("Please select a pipeline and stage")
+            return
         }
 
-        console.log("Deal FormData ready to submit:", Object.fromEntries(formData.entries()))
-        
-        setOpen(false)
-        methods.reset()
-        setImagePreview(null)
-        setDynamicFields([])
+        setSubmitting(true)
+        try {
+            const deal = await createDeal({
+                name: data.name,
+                pipeline_id: pipelineId,
+                stage_id: stageId,
+                amount_cents: data.amount ? Math.round(parseFloat(data.amount) * 100) : undefined,
+                priority: data.priority || undefined,
+                source: data.source || undefined,
+                account_id: data.accountId || undefined,
+                contact_name: data.contactName || undefined,
+                contact_email: data.contactEmail || undefined,
+                close_date: data.closedDate || undefined,
+                win_probability: data.probability ? parseFloat(data.probability) : undefined,
+            })
+
+            // Attach tags
+            const selectedTags: string[] = data.tags ?? []
+            await Promise.allSettled(
+                selectedTags.map((name) => tagRecord("deal", deal.id, { name }))
+            )
+
+            toast.success("Deal created successfully")
+            handleClose()
+            onSuccess?.()
+            window.dispatchEvent(new Event("data-refresh"))
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to create deal")
+        } finally {
+            setSubmitting(false)
+        }
     }
 
     const handleClose = () => {
         setOpen(false)
-        methods.reset()
+        methods.reset({
+            name: "",
+            contactName: "",
+            contactEmail: "",
+            amount: "",
+            pipelineId: defaultPipeline?.id ?? "",
+            stageId: defaultPipeline?.statuses[0]?.id ?? "",
+            probability: "",
+            closedDate: "",
+            priority: "",
+            source: "",
+            accountId: defaultAccountId,
+            tags: [],
+        })
         setImagePreview(null)
         setDynamicFields([])
     }
 
-    return (
-        <Dialog open={open} onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}>
-            <DialogTrigger asChild>
-                {children ? children : (
-                    <div className="flex items-center bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white rounded-lg border border-border dark:border-white/10 overflow-hidden shadow-sm shadow-black/5 dark:shadow-black/20 group transition-all cursor-pointer">
-                        <button className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm border-r border-border dark:border-white/10">
-                            <Plus width={16} height={16} color="currentColor" />
-                            Add Deal
-                        </button>
-                        <div className="px-3 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all">
-                            <DropdownSVGComponent width={18} height={18} color="currentColor" className="opacity-60 group-hover:opacity-100 transition-opacity" />
-                        </div>
-                    </div>
-                )}
-            </DialogTrigger>
-            <DialogContent
-                overlayClassName="bg-black/40 backdrop-blur-sm"
-                className="w-[90vw] max-w-[1200px] p-0 overflow-hidden bg-white dark:bg-[#171716] border-neutral-200 dark:border-white/5"
+    if (!canCreate) return null
+
+    if (children) {
+        // Controlled trigger mode (e.g. account detail CTA)
+        return (
+            <ReuseableModal
+                isOpen={open}
+                onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}
+                trigger={<span onClick={() => setOpen(true)}>{children}</span>}
+                maxWidth="1200px"
+                className="w-[90vw]"
+                title="Add New Deal"
+                description="Fill in the form to add a new deal to your pipeline."
+                showHeader={false}
             >
-                <DialogTitle className="sr-only">Add New Deal</DialogTitle>
-                <DialogDescription className="sr-only">Fill in the form to add a new deal to your pipeline.</DialogDescription>
                 <FormProvider {...methods}>
                     <form onSubmit={methods.handleSubmit(onSubmit)}>
                         <AddDealModalContent
@@ -113,10 +195,54 @@ export const AddDealModal = ({ children, defaultStage }: AddDealModalProps) => {
                             setImagePreview={setImagePreview}
                             dynamicFields={dynamicFields}
                             setDynamicFields={setDynamicFields}
+                            pipelines={pipelines}
+                            submitting={submitting}
+                            lockedAccountId={defaultAccountId ?? undefined}
                         />
                     </form>
                 </FormProvider>
-            </DialogContent>
-        </Dialog>
+            </ReuseableModal>
+        )
+    }
+
+    return (
+        <div className="flex items-center bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white rounded-lg border border-border dark:border-white/10 overflow-hidden shadow-sm shadow-black/5 dark:shadow-black/20 group transition-all">
+            <ReuseableModal
+                isOpen={open}
+                onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}
+                trigger={
+                    <button className={`flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm cursor-pointer ${showDropdown ? "border-r border-border dark:border-white/10" : ""}`}>
+                        <Plus width={16} height={16} color="currentColor" />
+                        {label}
+                    </button>
+                }
+                maxWidth="1200px"
+                className="w-[90vw]"
+                title="Add New Deal"
+                description="Fill in the form to add a new deal to your pipeline."
+                showHeader={false}
+            >
+                <FormProvider {...methods}>
+                    <form onSubmit={methods.handleSubmit(onSubmit)}>
+                        <AddDealModalContent
+                            onClose={handleClose}
+                            imagePreview={imagePreview}
+                            setImagePreview={setImagePreview}
+                            dynamicFields={dynamicFields}
+                            setDynamicFields={setDynamicFields}
+                            pipelines={pipelines}
+                            submitting={submitting}
+                            lockedAccountId={defaultAccountId ?? undefined}
+                        />
+                    </form>
+                </FormProvider>
+            </ReuseableModal>
+
+            {showDropdown && (
+                <div className="px-3 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all">
+                    <DropdownSVGComponent width={18} height={18} color="currentColor" className="opacity-60 group-hover:opacity-100 transition-opacity" />
+                </div>
+            )}
+        </div>
     )
 }

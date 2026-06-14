@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { Account } from "@/lib/account/types";
 import type { Lead } from "@/lib/lead/types";
+import type { Deal } from "@/lib/deal/types";
 import type { Activity } from "@/components/shared/CommonPageDetailsComponent/types";
 import type { CustomFieldValue } from "@/lib/custom-field/types";
-import { deleteAccount, getAccountContacts } from "@/lib/account/api";
+import { deleteAccount, getAccountContacts, getAccountDeals } from "@/lib/account/api";
 import { getCustomFieldValues } from "@/lib/custom-field/api";
 import { listActivities } from "@/lib/activity/api";
 import { EditAccountModal } from "../EditAccountModal/EditAccountModal";
@@ -47,6 +48,7 @@ import { MediaContent } from "../../LeadsComponent/LeadDetails/MediaContent";
 import ManagerCard from "./ManagerCard";
 import KeyContactsCard from "./KeyContactsCard";
 import { ContactFieldData } from "@/components/shared/CommonPageDetailsComponent/types";
+import { AddDealModal } from "@/components/modules/dashboard/DealsComponent/AddDealModal/AddDealModal";
 
 const getStatusColorClass = (status: string) => {
   switch (status) {
@@ -70,12 +72,23 @@ interface TabContentRendererProps {
   activeTab: string;
   account: Account;
   contacts: Lead[];
+  deals: Deal[];
   activities: Activity[];
   onContactsChanged: () => void;
   onActivityAdded: () => void;
+  onDealsChanged: () => void;
 }
 
-const TabContentRenderer = ({ activeTab, account, contacts, activities, onContactsChanged, onActivityAdded }: TabContentRendererProps) => {
+const TabContentRenderer = ({
+  activeTab,
+  account,
+  contacts,
+  deals,
+  activities,
+  onContactsChanged,
+  onActivityAdded,
+  onDealsChanged,
+}: TabContentRendererProps) => {
   // Normalize tab name for comparison (strip counts like "(2)")
   const baseTabName = activeTab.split(" (")[0];
 
@@ -92,7 +105,12 @@ const TabContentRenderer = ({ activeTab, account, contacts, activities, onContac
     case "AI Insights":
       return <AiInsightContent insights={[]} />;
     case "Deals":
-      return <DealsContent deals={[]} />;
+      return (
+        <DealsContent
+          deals={deals}
+          onAddDeal={onDealsChanged}
+        />
+      );
     case "Contacts":
       return (
         <AccountContactsContent
@@ -123,21 +141,31 @@ interface AccountDetailsComponentProps {
 const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsComponentProps) => {
   const router = useRouter();
   const [contacts, setContacts] = useState<Lead[]>([]);
+  const [deals, setDeals] = useState<Deal[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [customFieldValues, setCustomFieldValues] = useState<CustomFieldValue[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [contactsVersion, setContactsVersion] = useState(0);
   const [activitiesVersion, setActivitiesVersion] = useState(0);
+  const [dealsVersion, setDealsVersion] = useState(0);
+  const [addDealOpen, setAddDealOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const canUpdate = usePermission("update:account:workspace");
   const canDelete = usePermission("delete:account:workspace");
+  const canCreateDeal = usePermission("create:deal");
 
   useEffect(() => {
     getAccountContacts(account.id)
       .then((res) => setContacts(res.items))
       .catch(() => {});
   }, [account.id, contactsVersion]);
+
+  useEffect(() => {
+    getAccountDeals(account.id)
+      .then((res) => setDeals(res.items))
+      .catch(() => {});
+  }, [account.id, dealsVersion]);
 
   useEffect(() => {
     listActivities("account", account.id)
@@ -228,6 +256,16 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
     />
   ) : null;
 
+  // "Add Deal" from within the Deals tab opens the same modal
+  const handleDealsChanged = () => {
+    setAddDealOpen(true);
+  };
+
+  const handleDealModalOpenChange = (isOpen: boolean) => {
+    setAddDealOpen(isOpen);
+    if (!isOpen) setDealsVersion((v) => v + 1);
+  };
+
   return (
     <div className="flex flex-col min-h-screen bg-white dark:bg-[#000000] text-foreground dark:text-white transition-colors duration-300 pb-16">
       <DetailsHeader
@@ -244,14 +282,26 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
         activeTab={activeTabFull}
         onTabChange={(t) => setActiveTab(t.split(" (")[0])}
         rightSlot={
-          <button
-            type="button"
-            onClick={() => setDetailsOpen(true)}
-            aria-label="Open insights & details"
-            className="flex items-center justify-center p-2.5 rounded-xl border border-border/50 dark:border-white/20 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/5 transition-all active:scale-95"
-          >
-            <PanelRightOpen className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {canCreateDeal && (
+              <AddDealModal
+                defaultAccountId={account.id}
+                label="Add Deal"
+                showDropdown={false}
+                controlledOpen={addDealOpen}
+                onControlledOpenChange={handleDealModalOpenChange}
+                onSuccess={() => setDealsVersion((v) => v + 1)}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => setDetailsOpen(true)}
+              aria-label="Open insights & details"
+              className="flex items-center justify-center p-2.5 rounded-xl border border-border/50 dark:border-white/20 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/5 transition-all active:scale-95"
+            >
+              <PanelRightOpen className="w-4 h-4" />
+            </button>
+          </div>
         }
       />
 
@@ -261,9 +311,11 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
             activeTab={activeTab}
             account={account}
             contacts={contacts}
+            deals={deals}
             activities={activities}
             onContactsChanged={() => setContactsVersion((v) => v + 1)}
             onActivityAdded={() => setActivitiesVersion((v) => v + 1)}
+            onDealsChanged={handleDealsChanged}
           />
         </div>
 
@@ -302,6 +354,7 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
         }}
         message={`Are you sure you want to delete "${account.name}"? Linked leads will be unlinked.`}
       />
+
     </div>
   );
 };

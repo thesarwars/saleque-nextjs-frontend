@@ -12,6 +12,8 @@ import type {
 import { toAccountUI } from "@/lib/account/types";
 import type { Lead as LeadType, LeadApiResponse } from "@/lib/lead/types";
 import { toLeadUI } from "@/lib/lead/types";
+import type { Deal, DealApiResponse } from "@/lib/deal/types";
+import { toDealUI } from "@/lib/deal/types";
 
 function authHeaders(): HeadersInit {
   const token = getClientAccessToken();
@@ -130,12 +132,21 @@ export async function getAccountContacts(
 }
 
 export async function getAccountDeals(
-  accountId: string
-): Promise<{ items: unknown[]; nextCursor: string | null; total: number }> {
-  const data = await apiFetch<{ items: unknown[]; next_cursor: string | null; total: number }>(
-    `/accounts/${accountId}/deals`
+  accountId: string,
+  params: { cursor?: string; limit?: number } = {}
+): Promise<{ items: Deal[]; nextCursor: string | null; total: number }> {
+  const qs = new URLSearchParams();
+  if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.limit) qs.set("limit", String(params.limit));
+  const query = qs.toString();
+  const data = await apiFetch<{ items: DealApiResponse[]; next_cursor: string | null; total: number }>(
+    `/accounts/${accountId}/deals${query ? `?${query}` : ""}`
   );
-  return { items: data.items, nextCursor: data.next_cursor, total: data.total };
+  return {
+    items: data.items.map(toDealUI),
+    nextCursor: data.next_cursor,
+    total: data.total,
+  };
 }
 
 export async function bulkDeleteAccounts(ids: string[]): Promise<BulkResult> {
