@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { PanelRightOpen } from "lucide-react";
 import { Deal } from "../DealsDemoData";
 import { cn } from "@/lib/utils";
 
@@ -96,10 +97,11 @@ interface DealDetailsComponentProps {
 
 const DealDetailsComponent = ({ deal }: DealDetailsComponentProps) => {
   const [activeTab, setActiveTab] = useState("Overview");
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   // Header Subtitle: TechCorp Inc. • John Smith • CMO
   const headerSubtitle = (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <span className="text-muted-foreground">{deal.company}</span>
       <span className="text-muted-foreground/30">•</span>
       <span className="text-muted-foreground">{deal.contactName}</span>
@@ -185,10 +187,10 @@ const DealDetailsComponent = ({ deal }: DealDetailsComponentProps) => {
     <div className="flex flex-col min-h-screen bg-white dark:bg-[#000000] text-foreground dark:text-white transition-colors duration-300 pb-16">
       {/* Custom Header using DetailsHeader patterns */}
       <div className="border-b border-border/50 dark:border-white/10 px-8 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="flex items-center gap-10">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-10 w-full md:w-auto min-w-0">
           {/* Main Info */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-2xl font-bold text-foreground dark:text-white tracking-tight leading-none">
                 {deal.name}
               </h1>
@@ -202,7 +204,7 @@ const DealDetailsComponent = ({ deal }: DealDetailsComponentProps) => {
           <div className="hidden md:block w-px h-12 bg-white/10" />
 
           {/* Amount / Probability */}
-          <div className="flex items-center gap-12">
+          <div className="flex flex-wrap items-center gap-6 sm:gap-12">
             {stats.map((stat, i) => (
               <div key={i} className="flex flex-col justify-center">
                 <div className="text-xl font-bold text-foreground dark:text-white tracking-tight">
@@ -223,10 +225,20 @@ const DealDetailsComponent = ({ deal }: DealDetailsComponentProps) => {
       </div>
 
       {/* Tabs */}
-      <DetailsTabs 
-        tabs={TAB_NAMES} 
-        activeTab={activeTab} 
-        onTabChange={setActiveTab} 
+      <DetailsTabs
+        tabs={TAB_NAMES}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(true)}
+            aria-label="Open deal details"
+            className="flex items-center justify-center p-2.5 rounded-xl border border-border/50 dark:border-white/20 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/5 transition-all active:scale-95"
+          >
+            <PanelRightOpen className="w-4 h-4" />
+          </button>
+        }
       />
 
       {/* Main Content Grid */}
@@ -237,7 +249,12 @@ const DealDetailsComponent = ({ deal }: DealDetailsComponentProps) => {
         </div>
 
         {/* Right Column - Sidebar */}
-        <DetailsSidebar className="lg:col-span-5 max-w-none">
+        <DetailsSidebar
+          className="lg:col-span-5 max-w-none"
+          sheetTitle="Deal Details"
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+        >
           <DealOverviewCard data={overviewData} icons={overviewIcons} />
           
           <CompanyInfoCard stats={companyStats} />

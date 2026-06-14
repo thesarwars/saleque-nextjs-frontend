@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { PanelRightOpen } from "lucide-react";
 import { Task } from "../TasksDemoData";
 
 import { useTaskTimer } from "@/hooks/useTaskTimer";
@@ -70,6 +71,7 @@ interface TaskDetailsComponentProps {
 
 const TaskDetailsComponent = ({ task }: TaskDetailsComponentProps) => {
   const [activeTab, setActiveTab] = useState("Overview");
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const { totalSeconds, isRunning, toggleTimer, formatTime } = useTaskTimer();
 
   const iconProps = { width: 22, height: 22, color: "currentColor" };
@@ -114,10 +116,20 @@ const TaskDetailsComponent = ({ task }: TaskDetailsComponentProps) => {
       />
 
       {/* Tabs */}
-      <DetailsTabs 
-        tabs={TAB_NAMES} 
-        activeTab={activeTab} 
-        onTabChange={setActiveTab} 
+      <DetailsTabs
+        tabs={TAB_NAMES}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(true)}
+            aria-label="Open task details"
+            className="flex items-center justify-center p-2.5 rounded-xl border border-border/50 dark:border-white/20 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/5 transition-all active:scale-95"
+          >
+            <PanelRightOpen className="w-4 h-4" />
+          </button>
+        }
       />
 
       {/* Main Content Grid */}
@@ -128,7 +140,12 @@ const TaskDetailsComponent = ({ task }: TaskDetailsComponentProps) => {
         </div>
 
         {/* Right Column - Sidebar */}
-        <DetailsSidebar className="lg:col-span-5 max-w-none">
+        <DetailsSidebar
+          className="lg:col-span-5 max-w-none"
+          sheetTitle="Task Details"
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+        >
           <TaskOverviewCard data={overviewData} icons={overviewIcons} />
           
           <ProfileListCard title="Assigned" profiles={assignedProfiles} />
