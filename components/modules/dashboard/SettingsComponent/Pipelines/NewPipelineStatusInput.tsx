@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { GripVertical, Check, X, Plus } from "lucide-react";
 import ColorPicker from "./ColorPicker";
+import { usePermission } from "@/lib/permissions/usePermission";
 
 
 interface NewPipelineStatusInputProps {
@@ -10,9 +11,13 @@ interface NewPipelineStatusInputProps {
 }
 
 const NewPipelineStatusInput = ({ onAdd }: NewPipelineStatusInputProps) => {
+  const canManage = usePermission("manage:pipeline:workspace");
   const [isAdding, setIsAdding] = useState(false);
   const [name, setName] = useState("");
   const [color, setColor] = useState("#10B981");
+
+  // Read-only users can't add stages.
+  if (!canManage) return null;
 
   const handleAdd = () => {
     if (name.trim()) {

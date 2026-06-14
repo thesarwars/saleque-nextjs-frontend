@@ -7,6 +7,7 @@ import { GripVertical, Pencil, Trash2, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ColorPicker from "./ColorPicker";
 import { PipelineStatus } from "./PipelinesDemoData";
+import { usePermission } from "@/lib/permissions/usePermission";
 
 interface PipelineStatusBarProps {
   status: PipelineStatus;
@@ -21,6 +22,7 @@ const PipelineStatusBar = ({
   onDelete,
   disabled,
 }: PipelineStatusBarProps) => {
+  const canManage = usePermission("manage:pipeline:workspace");
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(status.name);
   const [editColor, setEditColor] = useState(status.color);
@@ -62,12 +64,15 @@ const PipelineStatusBar = ({
         isEditing && "border-primary/50"
       )}
     >
-      {/* Drag Handle */}
+      {/* Drag Handle — only draggable with manage permission */}
       <div
-        {...attributes}
-        {...listeners}
+        {...(canManage ? attributes : {})}
+        {...(canManage ? listeners : {})}
         className={cn(
-          "cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground transition-colors p-1 flex items-center justify-center translate-y-px",
+          "text-muted-foreground transition-colors p-1 flex items-center justify-center translate-y-px",
+          canManage
+            ? "cursor-grab active:cursor-grabbing hover:text-foreground"
+            : "cursor-not-allowed opacity-50",
           disabled && "cursor-not-allowed opacity-50"
         )}
       >
@@ -79,7 +84,7 @@ const PipelineStatusBar = ({
         <ColorPicker
           color={isEditing ? editColor : status.color}
           onChange={(newColor) => (isEditing ? setEditColor(newColor) : onUpdate(status.id, { color: newColor }))}
-          disabled={status.isDefault && !isEditing}
+          disabled={!canManage || (status.isDefault && !isEditing)}
         />
       </div>
 
@@ -104,7 +109,8 @@ const PipelineStatusBar = ({
         )}
       </div>
 
-      {/* Actions */}
+      {/* Actions — hidden entirely without manage permission */}
+      {canManage && (
       <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
         {isEditing ? (
           <>
@@ -146,6 +152,7 @@ const PipelineStatusBar = ({
           </>
         )}
       </div>
+      )}
     </div>
   );
 };

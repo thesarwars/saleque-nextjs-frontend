@@ -76,6 +76,20 @@ const PipelinesComponent = () => {
     listPipelines("task").then((items) => applyPipelines("task", items)).catch(() => {});
   }, [applyPipelines]);
 
+  // Reload pipelines when the active workspace changes
+  useEffect(() => {
+    const reload = () => {
+      fetchPipelines("deal");
+      fetchPipelines("task");
+    };
+    window.addEventListener("workspace-switched", reload);
+    window.addEventListener("data-refresh", reload);
+    return () => {
+      window.removeEventListener("workspace-switched", reload);
+      window.removeEventListener("data-refresh", reload);
+    };
+  }, [fetchPipelines]);
+
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; statusId: string | null }>({
     isOpen: false,

@@ -4,6 +4,7 @@ import React, { useCallback } from "react";
 
 import { List, Pencil, Trash2 } from "lucide-react";
 import { TCustomField } from "./CustomFieldsDemoData";
+import { Can } from "@/components/shared/Can";
 
 interface CustomFieldCardProps {
   field: TCustomField;
@@ -42,22 +43,24 @@ const CustomFieldCard = React.memo(({ field, onEdit, onDelete }: CustomFieldCard
         </div>
       </div>
 
-      <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-        <button
-          onClick={handleEdit}
-          className="p-2 text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors"
-          title="Edit"
-        >
-          <Pencil size={18} />
-        </button>
-        <button
-          onClick={handleDelete}
-          className="p-2 text-muted-foreground hover:text-red-500 transition-colors"
-          title="Delete"
-        >
-          <Trash2 size={18} />
-        </button>
-      </div>
+      <Can perm="manage:custom_field:workspace">
+        <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+          <button
+            onClick={handleEdit}
+            className="p-2 text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors"
+            title="Edit"
+          >
+            <Pencil size={18} />
+          </button>
+          <button
+            onClick={handleDelete}
+            className="p-2 text-muted-foreground hover:text-red-500 transition-colors"
+            title="Delete"
+          >
+            <Trash2 size={18} />
+          </button>
+        </div>
+      </Can>
     </div>
   );
 });

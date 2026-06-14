@@ -18,12 +18,14 @@ import { createAccount } from "@/lib/account/api"
 import { tagRecord } from "@/lib/tag/api"
 import { setCustomFieldValue } from "@/lib/custom-field/api"
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
+import { usePermission } from "@/lib/permissions/usePermission"
 
 interface AddAccountModalProps {
     onSuccess?: () => void;
 }
 
 export const AddAccountModal = ({ onSuccess }: AddAccountModalProps) => {
+    const canCreate = usePermission("create:account")
     const [open, setOpen] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -101,6 +103,9 @@ export const AddAccountModal = ({ onSuccess }: AddAccountModalProps) => {
         setImagePreview(null)
         setDynamicFields([])
     }
+
+    // Requires create permission to add accounts.
+    if (!canCreate) return null
 
     return (
         <Dialog open={open} onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}>

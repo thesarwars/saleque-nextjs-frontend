@@ -22,6 +22,7 @@ import { createLead } from "@/lib/lead/api"
 import { tagRecord } from "@/lib/tag/api"
 import { setCustomFieldValue } from "@/lib/custom-field/api"
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
+import { usePermission } from "@/lib/permissions/usePermission"
 
 interface AddLeadModalProps {
     onSuccess?: () => void;
@@ -43,6 +44,7 @@ export const AddLeadModal = ({
 }: AddLeadModalProps) => {
     const [open, setOpen] = useState(false)
     const [importOpen, setImportOpen] = useState(false)
+    const canCreate = usePermission("create:lead")
     const [submitting, setSubmitting] = useState(false)
     const [imagePreview, setImagePreview] = useState<string | null>(null)
     const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([])
@@ -118,6 +120,9 @@ export const AddLeadModal = ({
         setImagePreview(null)
         setDynamicFields([])
     }
+
+    // Requires create permission to add leads/contacts.
+    if (!canCreate) return null
 
     return (
         <>

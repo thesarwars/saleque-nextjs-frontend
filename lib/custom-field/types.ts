@@ -5,7 +5,8 @@ export interface CustomFieldApiResponse {
   field_type: "text" | "number" | "boolean" | "date" | "select" | "multi_select" | "url";
   is_required: boolean;
   applies_to: string[];
-  options: string[] | null;
+  // backend stores select options as { choices: [...] }; older data may be a flat array
+  options: string[] | { choices?: string[] } | null;
   position: number;
 }
 
@@ -59,6 +60,13 @@ export function toCustomFieldValueUI(r: CustomFieldValueApiResponse): CustomFiel
   return { field: toCustomFieldUI(r.field), value: r.value };
 }
 
+function normalizeOptions(o: CustomFieldApiResponse["options"]): string[] | null {
+  if (!o) return null;
+  if (Array.isArray(o)) return o;
+  if (Array.isArray(o.choices)) return o.choices;
+  return null;
+}
+
 export function toCustomFieldUI(r: CustomFieldApiResponse): CustomField {
   return {
     id: r.id,
@@ -66,7 +74,7 @@ export function toCustomFieldUI(r: CustomFieldApiResponse): CustomField {
     fieldType: r.field_type,
     isRequired: r.is_required,
     appliesTo: r.applies_to,
-    options: r.options,
+    options: normalizeOptions(r.options),
     position: r.position,
   };
 }

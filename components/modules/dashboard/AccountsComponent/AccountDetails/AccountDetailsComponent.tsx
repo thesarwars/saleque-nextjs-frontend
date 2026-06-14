@@ -12,6 +12,7 @@ import { getCustomFieldValues } from "@/lib/custom-field/api";
 import { listActivities } from "@/lib/activity/api";
 import { EditAccountModal } from "../EditAccountModal/EditAccountModal";
 import DeleteConfirmationModal from "@/components/shared/CommonPageComponent/DeleteConfirmationModal";
+import { usePermission } from "@/lib/permissions/usePermission";
 
 // Reusable Components
 import { DetailsHeader } from "../../../../shared/CommonPageDetailsComponent/DetailsHeader";
@@ -129,6 +130,8 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
   const [activitiesVersion, setActivitiesVersion] = useState(0);
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const canUpdate = usePermission("update:account:workspace");
+  const canDelete = usePermission("delete:account:workspace");
 
   useEffect(() => {
     getAccountContacts(account.id)
@@ -208,21 +211,22 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
     }
   };
 
-  const headerActions = (
+  const headerActions = (canUpdate || canDelete) ? (
     <DetailsPageHeaderActions
       actions={[
-        {
-          label: "Edit",
-          onClick: () => setEditing(true),
-        },
-        {
-          label: "Delete",
-          onClick: () => setDeleteOpen(true),
-          className: "text-red-500 hover:text-red-600 dark:text-red-400",
-        },
+        ...(canUpdate
+          ? [{ label: "Edit", onClick: () => setEditing(true) }]
+          : []),
+        ...(canDelete
+          ? [{
+              label: "Delete",
+              onClick: () => setDeleteOpen(true),
+              className: "text-red-500 hover:text-red-600 dark:text-red-400",
+            }]
+          : []),
       ]}
     />
-  );
+  ) : null;
 
   return (
     <div className="flex flex-col min-h-screen bg-white dark:bg-[#000000] text-foreground dark:text-white transition-colors duration-300 pb-16">

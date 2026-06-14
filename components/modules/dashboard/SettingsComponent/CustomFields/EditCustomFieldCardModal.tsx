@@ -15,10 +15,11 @@ interface EditCustomFieldCardModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   field: TCustomField | null;
-  onSave: (data: TCustomField) => void;
+  onSave: (data: TCustomField) => Promise<boolean>;
+  saving?: boolean;
 }
 
-const EditCustomFieldCardModal = ({ isOpen, onOpenChange, field, onSave }: EditCustomFieldCardModalProps) => {
+const EditCustomFieldCardModal = ({ isOpen, onOpenChange, field, onSave, saving = false }: EditCustomFieldCardModalProps) => {
   const [options, setOptions] = useState<TOption[]>([]);
   const [newOption, setNewOption] = useState("");
   const [prevFieldId, setPrevFieldId] = useState<string | null>(null);
@@ -64,9 +65,9 @@ const EditCustomFieldCardModal = ({ isOpen, onOpenChange, field, onSave }: EditC
     setOptions(prev => prev.filter((_, i) => i !== index));
   }, []);
 
-  const handleSave: SubmitHandler<FieldValues> = useCallback((data) => {
+  const handleSave: SubmitHandler<FieldValues> = useCallback(async (data) => {
     if (!field) return;
-    
+
     const updatedField: TCustomField = {
       ...field,
       name: data.name,
@@ -74,9 +75,9 @@ const EditCustomFieldCardModal = ({ isOpen, onOpenChange, field, onSave }: EditC
       isRequired: data.isRequired,
       options: (data.type === 'single-select' || data.type === 'multi-select') ? options : undefined,
     };
-    
-    onSave(updatedField);
-    onOpenChange(false);
+
+    const ok = await onSave(updatedField);
+    if (ok) onOpenChange(false);
   }, [field, options, onSave, onOpenChange]);
 
   const fieldTypeOptions = FIELD_TYPES.map(type => ({
@@ -187,9 +188,10 @@ const EditCustomFieldCardModal = ({ isOpen, onOpenChange, field, onSave }: EditC
             <div className="flex justify-end pt-4 border-t border-border dark:border-white/10">
               <Button
                 type="submit"
-                className="bg-muted dark:bg-[#2c2c2b] hover:bg-muted/80 dark:hover:bg-[#3c3c3b] text-foreground dark:text-white rounded-xl px-8 h-12 text-sm font-bold transition-all shadow-lg active:scale-95 border-none"
+                disabled={saving}
+                className="bg-muted dark:bg-[#2c2c2b] hover:bg-muted/80 dark:hover:bg-[#3c3c3b] text-foreground dark:text-white rounded-xl px-8 h-12 text-sm font-bold transition-all shadow-lg active:scale-95 border-none disabled:opacity-60"
               >
-                Save Changes
+                {saving ? "Saving..." : "Save Changes"}
               </Button>
             </div>
           </form>

@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Pipeline } from "./PipelinesDemoData";
+import { Can } from "@/components/shared/Can";
 
 interface PipelinesManagementProps {
   pipelines: Pipeline[];
@@ -71,13 +72,15 @@ const PipelinesManagement = ({
           </SelectContent>
         </Select>
       </div>
-      <Button
-        onClick={onAddPipeline}
-        className="w-full sm:w-auto justify-center bg-[#f8a982] hover:bg-[#f8a982]/90 text-black px-6 py-5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-lg active:scale-95 border-none"
-      >
-        <Plus size={18} />
-        Add Pipeline
-      </Button>
+      <Can perm="manage:pipeline:workspace">
+        <Button
+          onClick={onAddPipeline}
+          className="w-full sm:w-auto justify-center bg-[#f8a982] hover:bg-[#f8a982]/90 text-black px-6 py-5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-lg active:scale-95 border-none"
+        >
+          <Plus size={18} />
+          Add Pipeline
+        </Button>
+      </Can>
 </div>
     </div>
   );
