@@ -16,6 +16,7 @@ import { AddTaskModalContent } from "./AddTaskModalContent"
 import { createTask } from "@/lib/task/api"
 import type { TaskCreatePayload } from "@/lib/task/types"
 import { listPipelines } from "@/lib/pipeline/api"
+import { tagRecord } from "@/lib/tag/api"
 
 interface AddTaskModalProps {
     children?: React.ReactNode;
@@ -78,7 +79,17 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
                 payload.assignee_user_id = data.assignTo;
             }
 
-            await createTask(payload);
+            const created = await createTask(payload);
+
+            // Tags are linked after create (createTask doesn't accept them).
+            // create-or-link by name; resilient so a tag failure won't undo the task.
+            const tagNames: string[] = Array.isArray(data.tags) ? data.tags : [];
+            if (tagNames.length > 0) {
+                await Promise.allSettled(
+                    tagNames.map((name) => tagRecord("task", created.id, { name }))
+                );
+            }
+
             toast.success("Task created.");
             handleClose();
             // Refresh any mounted list/board views.
