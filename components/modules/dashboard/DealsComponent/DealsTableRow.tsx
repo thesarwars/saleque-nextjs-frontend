@@ -11,8 +11,8 @@ import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
 import { cn } from "@/lib/utils";
 import Email from "@/public/assets/saleque-icons/Email";
 import Call from "@/public/assets/saleque-icons/Call";
-import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import type { PipelineStatus } from "@/lib/pipeline/types";
+import { DealActionsDropdown } from "./DealActionsDropdown";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -290,9 +290,10 @@ const DealsTableRowInner = ({ item, stages, onStageChange }: DealsTableRowProps)
           <button className="p-1.5 text-muted-foreground dark:text-white hover:text-emerald-500 dark:hover:text-emerald-400 hover:bg-emerald-500/10 rounded-md transition-all">
             <Call width={18} height={18} color="currentColor" />
           </button>
-          <button className="p-1.5 text-foreground/50 dark:text-white/60 hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/10 rounded-md transition-all">
-            <DotsThreeVertical width={18} height={18} color="currentColor" />
-          </button>
+          <DealActionsDropdown
+            deal={item}
+            triggerClassName="p-1.5 text-foreground/50 dark:text-white/60 hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/10 rounded-md transition-all"
+          />
         </div>
       </td>
     </tr>

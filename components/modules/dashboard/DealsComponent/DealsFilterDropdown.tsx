@@ -27,9 +27,9 @@ export interface DealsFilterState {
   stage: string;      // stage_id (UUID) or "" for none
   pipeline: string;   // pipeline_id (UUID) or "" for none
   owner: string;      // owner_user_id or "" for none
-  priority: string;   // "high" | "medium" | "low" or ""
+  priority: string;   // "High" | "Medium" | "Low" or "" (matches stored value)
   source: string;     // free-text or ""
-  tag: string;        // tag name or ""
+  tag: string;        // tag_id (UUID) or ""
   closeDateFrom: string; // "YYYY-MM-DD" or ""
   closeDateTo: string;   // "YYYY-MM-DD" or ""
 }
@@ -42,9 +42,10 @@ interface DealsFilterDropdownProps {
 }
 
 const priorityOptions = [
-  { label: "High",   value: "high" },
-  { label: "Medium", value: "medium" },
-  { label: "Low",    value: "low" },
+  // Values match the stored Deal.priority exactly (backend filter is case-sensitive).
+  { label: "High",   value: "High" },
+  { label: "Medium", value: "Medium" },
+  { label: "Low",    value: "Low" },
 ];
 
 const sourceOptions = ["Webinar", "Website", "Referral", "Cold Call", "LinkedIn", "Email", "Event"];
@@ -55,7 +56,7 @@ export const DealsFilterDropdownItems = ({
 }: DealsFilterDropdownProps) => {
   const [pipelines, setPipelines] = React.useState<Pipeline[]>([]);
   const [stageOptions, setStageOptions] = React.useState<PipelineStatus[]>([]);
-  const [tagOptions, setTagOptions] = React.useState<string[]>([]);
+  const [tagOptions, setTagOptions] = React.useState<{ id: string; name: string }[]>([]);
 
   // Load pipelines (deal kind) once
   React.useEffect(() => {
@@ -72,7 +73,7 @@ export const DealsFilterDropdownItems = ({
   // Load tags once
   React.useEffect(() => {
     listTags({ limit: 50 })
-      .then((res) => setTagOptions(res.items.map((t) => t.name)))
+      .then((res) => setTagOptions(res.items.map((t) => ({ id: t.id, name: t.name }))))
       .catch(() => {});
   }, []);
 
@@ -292,15 +293,15 @@ export const DealsFilterDropdownItems = ({
           )}
           {tagOptions.map((option) => (
             <DropdownMenuItem
-              key={option}
-              onClick={() => onFilterChange("tag", activeFilters.tag === option ? "" : option)}
+              key={option.id}
+              onClick={() => onFilterChange("tag", activeFilters.tag === option.id ? "" : option.id)}
               className={cn(
                 "flex items-center justify-between px-3 py-2 cursor-pointer transition-colors",
-                activeFilters.tag === option && "bg-muted dark:bg-white/10 font-bold"
+                activeFilters.tag === option.id && "bg-muted dark:bg-white/10 font-bold"
               )}
             >
-              <span className="text-sm">{option}</span>
-              {activeFilters.tag === option && <Check className="w-4 h-4 text-primary" />}
+              <span className="text-sm">{option.name}</span>
+              {activeFilters.tag === option.id && <Check className="w-4 h-4 text-primary" />}
             </DropdownMenuItem>
           ))}
           {activeFilters.tag && (

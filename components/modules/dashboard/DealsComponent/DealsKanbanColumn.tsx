@@ -213,7 +213,9 @@ export const DealsKanbanColumn = memo(
       const hasFilters =
         !!q ||
         !!activeFilters?.stage ||
-        !!activeFilters?.priority;
+        !!activeFilters?.priority ||
+        !!activeFilters?.source ||
+        !!activeFilters?.tag;
 
       if (!hasFilters) return deals;
 
@@ -232,7 +234,14 @@ export const DealsKanbanColumn = memo(
           !activeFilters?.priority ||
           deal.priority.toLowerCase() === activeFilters.priority.toLowerCase();
 
-        return matchSearch && matchStage && matchPriority;
+        const matchSource =
+          !activeFilters?.source || deal.source === activeFilters.source;
+
+        // tag filter: filter value is a tag_id (UUID) → match against the deal's tag ids
+        const matchTag =
+          !activeFilters?.tag || deal.tagIds.includes(activeFilters.tag);
+
+        return matchSearch && matchStage && matchPriority && matchSource && matchTag;
       });
     }, [deals, searchQuery, activeFilters]);
 

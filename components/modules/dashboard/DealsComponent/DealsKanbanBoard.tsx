@@ -20,6 +20,7 @@ import {
   defaultDropAnimationSideEffects,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import type { Board, BoardStage, Deal } from "@/lib/deal/types";
@@ -73,6 +74,13 @@ export const DealsKanbanBoard = ({
   searchQuery = "",
   activeFilters,
 }: DealsKanbanBoardProps) => {
+  // ── URL sync for the selected pipeline ───────────────────────────────────────
+  // Keeping it in `?pipeline=<id>` lets the (separately mounted) Add Deal modal
+  // default to the same pipeline the board is showing.
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   // ── Board data ──────────────────────────────────────────────────────────────
   const [stages, setStages] = useState<BoardStage[]>([]);
   const [columns, setColumns] = useState<Record<string, Deal[]>>({});
@@ -86,8 +94,12 @@ export const DealsKanbanBoard = ({
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [selectedPipelineId, setSelectedPipelineId] = useState<
     string | undefined
-  >(undefined);
+  >(() => searchParams.get("pipeline") ?? undefined);
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  // Bumped to force a board reload (e.g. after a deal is created via the
+  // layout's "Add Deal" modal, which dispatches a `data-refresh` event).
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // ── Drag state ──────────────────────────────────────────────────────────────
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
@@ -116,13 +128,13 @@ export const DealsKanbanBoard = ({
     listPipelines("deal")
       .then((data) => {
         setPipelines(data);
-        // If no pipeline is manually selected, use the default pipeline.
-        if (!selectedPipelineId) {
+        // Keep the URL-provided pipeline if it's valid; otherwise fall back to
+        // the workspace default. (Runs once on mount.)
+        setSelectedPipelineId((prev) => {
+          if (prev && data.some((p) => p.id === prev)) return prev;
           const defaultPipeline = data.find((p) => p.isDefault) ?? data[0];
-          if (defaultPipeline) {
-            setSelectedPipelineId(defaultPipeline.id);
-          }
-        }
+          return defaultPipeline?.id;
+        });
       })
       .catch(() => {
         // Non-fatal: board still loads with workspace default if no pipeline id
@@ -192,7 +204,14 @@ export const DealsKanbanBoard = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedPipelineId]);
+  }, [selectedPipelineId, refreshKey]);
+
+  // ── Reload the board when a deal is created/edited elsewhere ─────────────────
+  useEffect(() => {
+    const onRefresh = () => setRefreshKey((k) => k + 1);
+    window.addEventListener("data-refresh", onRefresh);
+    return () => window.removeEventListener("data-refresh", onRefresh);
+  }, []);
 
   // ── Load more deals for a specific column ───────────────────────────────────
   const handleLoadMore = useCallback(
@@ -365,10 +384,17 @@ export const DealsKanbanBoard = ({
 
   // ── Pipeline picker dropdown handler ─────────────────────────────────────────
 
-  const handlePipelineSelect = useCallback((pipelineId: string) => {
-    setSelectedPipelineId(pipelineId);
-    setPickerOpen(false);
-  }, []);
+  const handlePipelineSelect = useCallback(
+    (pipelineId: string) => {
+      setSelectedPipelineId(pipelineId);
+      setPickerOpen(false);
+      // Reflect the selection in the URL so the Add Deal modal can pick it up.
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("pipeline", pipelineId);
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [router, pathname, searchParams]
+  );
 
   // ── Memoised column list (prevents unnecessary re-renders from overlay) ──────
 

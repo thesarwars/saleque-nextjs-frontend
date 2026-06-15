@@ -1,10 +1,10 @@
 "use client";
 
 import React, { memo } from "react";
-import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import Factory from "@/public/assets/saleque-icons/Factory";
 import Dollar from "@/public/assets/saleque-icons/Dollar";
 import type { Deal } from "@/lib/deal/types";
+import { DealActionsDropdown } from "./DealActionsDropdown";
 
 interface DealsCardContentProps {
   deal: Deal;
@@ -43,9 +43,7 @@ const DealsCardContentComponent = ({ deal }: DealsCardContentProps) => {
               : deal.contactEmail?.split("@")[0] ?? "—"}
           </p>
         </div>
-        <button className="text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors p-1 shrink-0">
-          <DotsThreeVertical width={20} height={20} color="currentColor" />
-        </button>
+        <DealActionsDropdown deal={deal} asIcon />
       </div>
 
       {/* 2. Horizontal Divider */}

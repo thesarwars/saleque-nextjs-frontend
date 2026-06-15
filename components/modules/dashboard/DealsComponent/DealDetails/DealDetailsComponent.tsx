@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import type { Deal, AiInsightApi } from "@/lib/deal/types";
 import { DealConflict } from "@/lib/deal/types";
 import { updateDeal } from "@/lib/deal/api";
+import { listPipelines } from "@/lib/pipeline/api";
+import type { PipelineStatus } from "@/lib/pipeline/types";
 import { cn } from "@/lib/utils";
 import { usePermission } from "@/lib/permissions/usePermission";
 import { WinLoseModal } from "./WinLoseModal";
@@ -281,6 +283,23 @@ const DealDetailsComponent = ({
   const [activitiesVersion, setActivitiesVersion] = useState(0);
   // Win/Lose modal state (T10 / STORY-031)
   const [winLoseMode, setWinLoseMode] = useState<WinLoseMode | null>(null);
+  // Deal pipeline stages keyed by id — used to render the human-readable
+  // stage name (e.g. "Closed Won") instead of the raw stage UUID in the header.
+  const [stagesById, setStagesById] = useState<Record<string, PipelineStatus>>({});
+
+  useEffect(() => {
+    listPipelines("deal")
+      .then((pipelines) => {
+        const map: Record<string, PipelineStatus> = {};
+        for (const p of pipelines) {
+          for (const s of p.statuses) map[s.id] = s;
+        }
+        setStagesById(map);
+      })
+      .catch(() => {
+        // non-fatal — header falls back to the stage id
+      });
+  }, []);
 
   // Permission: "update:deal:workspace" — mirrors update:account:workspace pattern.
   // Managers hold this permission; regular members lose it after terminal.
@@ -305,12 +324,15 @@ const DealDetailsComponent = ({
 
   const overdue = isOverdue(deal.closeDate);
 
+  // Resolve the current stage to its human-readable name; fall back to the id
+  // until the pipeline stages have loaded (or if the stage can't be found).
+  const currentStage = stagesById[deal.stageId];
+  const stageLabel = currentStage?.name ?? deal.stageId;
+
   const headerStatus = deal.stageId
     ? {
-        // stage name is not on the Deal UI type — use stageId as fallback label,
-        // the badge colour will be neutral. Once a stageName is added to Deal, swap here.
-        label: deal.stageId,
-        className: getStageBadgeClass(deal.stageId),
+        label: stageLabel,
+        className: getStageBadgeClass(stageLabel),
       }
     : undefined;
 

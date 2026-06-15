@@ -50,7 +50,7 @@ const DealsGridPage = () => {
         { key: "stage",    label: activeFilters.stage    ? `Stage: ${activeFilters.stage.slice(0, 6)}…` : "" },
         { key: "priority", label: activeFilters.priority ? `Priority: ${activeFilters.priority}` : "" },
         { key: "source",   label: activeFilters.source   ? `Source: ${activeFilters.source}` : "" },
-        { key: "tag",      label: activeFilters.tag      ? `Tag: ${activeFilters.tag}` : "" },
+        { key: "tag",      label: activeFilters.tag      ? "Tag" : "" },
       ].filter((f) => f.label),
     [activeFilters]
   );

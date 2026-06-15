@@ -21,7 +21,6 @@ import KanbanViewIcon from "@/public/assets/saleque-icons/KanbanView";
 import ListIcon from "@/public/assets/saleque-icons/List";
 import FilterTag from "@/components/shared/FilterTag";
 import useDebounce from "@/hooks/useDebounce";
-import { useAsyncData } from "@/hooks/useAsyncData";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -29,6 +28,8 @@ const dealTabs: TabOption<"grid" | "list">[] = [
   { id: "grid", label: "Grid", icon: <KanbanViewIcon /> },
   { id: "list", label: "List", icon: <ListIcon /> },
 ];
+
+const PAGE_SIZE = 25;
 
 const EMPTY_FILTERS: DealsFilterState = {
   stage: "",
@@ -83,25 +84,78 @@ const DealsListPage = () => {
     [debouncedSearch, activeFilters]
   );
 
-  const { data, loading, refetch } = useAsyncData(
-    () =>
-      listDeals({
-        q: debouncedSearch || undefined,
-        stage_id: activeFilters.stage || undefined,
-        pipeline_id: activeFilters.pipeline || undefined,
-        owner_user_id: activeFilters.owner || undefined,
-        priority: activeFilters.priority || undefined,
-        source: activeFilters.source || undefined,
-        tag: activeFilters.tag || undefined,
-        close_date_from: activeFilters.closeDateFrom || undefined,
-        close_date_to: activeFilters.closeDateTo || undefined,
-        limit: 100,
-      }),
-    fetchKey,
-    (err) => toast.error(err instanceof Error ? err.message : "Failed to load deals")
+  // ── Cursor pagination (STORY-018 parity) ────────────────────────────────────
+  // The backend GET /deals returns an opaque next_cursor; we accumulate pages and
+  // expose a "Load more". Changing any filter/search (fetchKey) or a refresh tick
+  // resets back to page 1.
+
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [total, setTotal] = useState(0);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  // Build query params from the current filters/search for a given cursor.
+  const buildParams = useCallback(
+    (cursor?: string) => ({
+      q: debouncedSearch || undefined,
+      stage_id: activeFilters.stage || undefined,
+      pipeline_id: activeFilters.pipeline || undefined,
+      owner_user_id: activeFilters.owner || undefined,
+      priority: activeFilters.priority || undefined,
+      source: activeFilters.source || undefined,
+      tag: activeFilters.tag || undefined,
+      close_date_from: activeFilters.closeDateFrom || undefined,
+      close_date_to: activeFilters.closeDateTo || undefined,
+      cursor,
+      limit: PAGE_SIZE,
+    }),
+    [debouncedSearch, activeFilters]
   );
 
-  const deals: Deal[] = useMemo(() => data?.items ?? [], [data]);
+  // First page — refetched whenever the filters/search change or a refresh fires.
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    listDeals(buildParams())
+      .then((res) => {
+        if (cancelled) return;
+        setDeals(res.items);
+        setNextCursor(res.nextCursor);
+        setTotal(res.total);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setDeals([]);
+        setNextCursor(null);
+        setTotal(0);
+        setLoading(false);
+        toast.error(err instanceof Error ? err.message : "Failed to load deals");
+      });
+    return () => {
+      cancelled = true;
+    };
+    // fetchKey encodes every filter/search input that buildParams reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchKey, reloadTick]);
+
+  const loadMore = useCallback(() => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    listDeals(buildParams(nextCursor))
+      .then((res) => {
+        setDeals((prev) => [...prev, ...res.items]);
+        setNextCursor(res.nextCursor);
+        setTotal(res.total);
+        setLoadingMore(false);
+      })
+      .catch((err) => {
+        setLoadingMore(false);
+        toast.error(err instanceof Error ? err.message : "Failed to load more deals");
+      });
+  }, [nextCursor, loadingMore, buildParams]);
 
   // ── Filter handlers ────────────────────────────────────────────────────────
 
@@ -127,7 +181,7 @@ const DealsListPage = () => {
       { key: "stage",       label: activeFilters.stage       ? `Stage: ${allStages.find((s) => s.id === activeFilters.stage)?.name ?? activeFilters.stage.slice(0, 6) + "…"}` : "" },
       { key: "priority",    label: activeFilters.priority    ? `Priority: ${activeFilters.priority}` : "" },
       { key: "source",      label: activeFilters.source      ? `Source: ${activeFilters.source}` : "" },
-      { key: "tag",         label: activeFilters.tag         ? `Tag: ${activeFilters.tag}` : "" },
+      { key: "tag",         label: activeFilters.tag         ? "Tag" : "" },
       { key: "closeDateFrom", label: activeFilters.closeDateFrom ? `From: ${activeFilters.closeDateFrom}` : "" },
       { key: "closeDateTo",   label: activeFilters.closeDateTo   ? `To: ${activeFilters.closeDateTo}` : "" },
     ].filter((f) => f.label);
@@ -138,10 +192,23 @@ const DealsListPage = () => {
   // ── Callback when a stage change resolves (trigger background refetch) ───────
 
   const handleDealUpdated = useCallback(() => {
-    // The list tab already merged locally; trigger a background refetch so
-    // the server state is consistent after navigation / refresh.
-    refetch();
-  }, [refetch]);
+    // The list tab already merged locally; reload page 1 so the server state is
+    // consistent after navigation / refresh.
+    setReloadTick((t) => t + 1);
+  }, []);
+
+  // ── Reload when a deal is created/edited elsewhere (the layout's "Add Deal"
+  //    modal dispatches `data-refresh`) or the workspace switches. ─────────────
+
+  useEffect(() => {
+    const onRefresh = () => setReloadTick((t) => t + 1);
+    window.addEventListener("data-refresh", onRefresh);
+    window.addEventListener("workspace-switched", onRefresh);
+    return () => {
+      window.removeEventListener("data-refresh", onRefresh);
+      window.removeEventListener("workspace-switched", onRefresh);
+    };
+  }, []);
 
   // ─────────────────────────────────────────────────────────────────────────────
 
@@ -218,13 +285,31 @@ const DealsListPage = () => {
             )}
           </div>
         ) : (
-          <DealsListTab
-            deals={deals}
-            stages={allStages}
-            sort={sort}
-            onSortChange={setSort}
-            onDealUpdated={handleDealUpdated}
-          />
+          <>
+            <DealsListTab
+              deals={deals}
+              stages={allStages}
+              sort={sort}
+              onSortChange={setSort}
+              onDealUpdated={handleDealUpdated}
+            />
+
+            {/* Pagination footer */}
+            <div className="flex flex-col items-center gap-2 py-6">
+              <p className="text-xs text-muted-foreground">
+                Showing {deals.length} of {total}
+              </p>
+              {nextCursor && (
+                <button
+                  onClick={loadMore}
+                  disabled={loadingMore}
+                  className="px-4 py-2 text-xs font-semibold rounded-lg border border-border dark:border-white/10 text-foreground dark:text-white hover:bg-muted dark:hover:bg-white/5 transition-all disabled:opacity-50"
+                >
+                  {loadingMore ? "Loading…" : "Load more"}
+                </button>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>

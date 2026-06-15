@@ -22,14 +22,17 @@ function authHeaders(): HeadersInit {
 }
 
 async function doFetch(path: string, options?: RequestInit): Promise<Response> {
+  // Spread `options` first, then set `headers` last — otherwise an `options`
+  // that carries its own `headers` (e.g. If-Match on PATCH/win/lose) would
+  // overwrite the merged headers and drop Authorization, causing a 401.
   return fetch(`${API_PROXY_PREFIX}${path}`, {
     credentials: "include",
+    ...options,
     headers: {
       "Content-Type": "application/json",
       ...authHeaders(),
       ...(options?.headers ?? {}),
     },
-    ...options,
   });
 }
 

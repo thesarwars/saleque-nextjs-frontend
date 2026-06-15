@@ -93,6 +93,8 @@ export interface Deal {
   updatedAt: string;
   /** Tag names (display) */
   tags: string[];
+  /** Tag ids (used for filtering by tag) */
+  tagIds: string[];
   /** Stored-only AI insights (EPIC-12) */
   aiInsights: AiInsightApi[];
 }
@@ -133,6 +135,7 @@ export function toDealUI(r: DealApiResponse): Deal {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     tags: r.tags?.map((t) => t.name) ?? [],
+    tagIds: r.tags?.map((t) => t.id) ?? [],
     aiInsights: r.ai_insights ?? [],
   };
 }

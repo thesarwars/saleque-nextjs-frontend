@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react"
 import { FormProvider, useForm, FieldValues } from "react-hook-form"
+import { useSearchParams } from "next/navigation"
+import { format } from "date-fns"
 import { toast } from "sonner"
 
 import Plus from "@/public/assets/saleque-icons/Plus"
@@ -56,8 +58,16 @@ export const AddDealModal = ({
     const [pipelines, setPipelines] = useState<Pipeline[]>([])
 
     const canCreate = usePermission("create:deal")
+    const searchParams = useSearchParams()
 
-    const defaultPipeline = pipelines.find((p) => p.isDefault) ?? pipelines[0] ?? null
+    // Prefer the pipeline the board is currently showing (?pipeline=<id>); fall
+    // back to the workspace default. This keeps the modal in sync with the board.
+    const urlPipelineId = searchParams.get("pipeline")
+    const defaultPipeline =
+        (urlPipelineId ? pipelines.find((p) => p.id === urlPipelineId) : undefined) ??
+        pipelines.find((p) => p.isDefault) ??
+        pipelines[0] ??
+        null
     const defaultStageId = defaultPipeline?.statuses[0]?.id ?? ""
 
     const methods = useForm({
@@ -89,26 +99,28 @@ export const AddDealModal = ({
         if (!pipelines.length) return
         const current = methods.getValues("pipelineId")
         if (current) return // already set
-        const defPipeline = pipelines.find((p) => p.isDefault) ?? pipelines[0]
-        if (defPipeline) {
-            methods.setValue("pipelineId", defPipeline.id)
-            if (!methods.getValues("stageId") && defPipeline.statuses.length > 0) {
-                methods.setValue("stageId", defPipeline.statuses[0].id)
+        if (defaultPipeline) {
+            methods.setValue("pipelineId", defaultPipeline.id)
+            if (!methods.getValues("stageId") && defaultPipeline.statuses.length > 0) {
+                methods.setValue("stageId", defaultPipeline.statuses[0].id)
             }
         }
-    }, [pipelines, methods])
+    }, [pipelines, methods, defaultPipeline])
 
-    // When modal opens, reset with correct defaults
+    // When the modal opens, default the pipeline (and stage) to the board's
+    // currently-selected pipeline so it matches what the user was looking at.
     useEffect(() => {
-        if (open) {
-            methods.setValue("accountId", defaultAccountId)
-            if (defaultStage) {
-                methods.setValue("stageId", defaultStage)
-            } else if (defaultStageId && !methods.getValues("stageId")) {
-                methods.setValue("stageId", defaultStageId)
-            }
+        if (!open) return
+        methods.setValue("accountId", defaultAccountId)
+        if (defaultPipeline) {
+            methods.setValue("pipelineId", defaultPipeline.id)
         }
-    }, [open, defaultAccountId, defaultStage, defaultStageId, methods])
+        if (defaultStage) {
+            methods.setValue("stageId", defaultStage)
+        } else if (defaultStageId) {
+            methods.setValue("stageId", defaultStageId)
+        }
+    }, [open, defaultAccountId, defaultStage, defaultStageId, defaultPipeline, methods])
 
     const onSubmit = async (data: FieldValues) => {
         const pipelineId: string = data.pipelineId || defaultPipeline?.id || ""
@@ -131,7 +143,9 @@ export const AddDealModal = ({
                 account_id: data.accountId || undefined,
                 contact_name: data.contactName || undefined,
                 contact_email: data.contactEmail || undefined,
-                close_date: data.closedDate || undefined,
+                // Backend expects a calendar date (YYYY-MM-DD). The picker holds a JS Date;
+                // format in local time so the user's chosen day isn't shifted by the UTC offset.
+                close_date: data.closedDate ? format(new Date(data.closedDate), "yyyy-MM-dd") : undefined,
                 win_probability: data.probability ? parseFloat(data.probability) : undefined,
             })
 
