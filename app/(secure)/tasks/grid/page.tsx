@@ -77,7 +77,10 @@ const TasksGridPage = () => {
 
       {/* Kanban area */}
       <div className="flex-1 min-h-0">
-        <TasksKanbanTab searchQuery={searchQuery} activeFilters={activeFilters} />
+        <TasksKanbanTab
+          searchQuery={searchQuery}
+          activeFilters={{ priority: activeFilters.priority }}
+        />
       </div>
     </div>
   );
