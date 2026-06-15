@@ -2,6 +2,7 @@
 
 import React, { useState } from "react"
 import { FormProvider, useForm, FieldValues } from "react-hook-form"
+import { toast } from "sonner"
 import {
     Dialog,
     DialogContent,
@@ -12,14 +13,20 @@ import {
 import Plus from "@/public/assets/saleque-icons/Plus"
 import DropdownSVGComponent from "@/public/assets/saleque-icons/Dropdown"
 import { AddTaskModalContent } from "./AddTaskModalContent"
+import { createTask } from "@/lib/task/api"
+import type { TaskCreatePayload } from "@/lib/task/types"
+import { listPipelines } from "@/lib/pipeline/api"
 
 interface AddTaskModalProps {
     children?: React.ReactNode;
     defaultPriority?: string;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) => {
     const [open, setOpen] = useState(false)
+    const [submitting, setSubmitting] = useState(false)
 
     const methods = useForm({
         defaultValues: {
@@ -27,21 +34,60 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
             description: "",
             assignTo: "",
             dueDate: "",
-            priority: defaultPriority || "",
+            priority: defaultPriority || "Medium",
             relatedTo: "",
             tags: [],
         }
     })
 
-    const onSubmit = (data: FieldValues) => {
-        console.log("Task FormData ready to submit:", data)
+    const handleClose = () => {
         setOpen(false)
         methods.reset()
     }
 
-    const handleClose = () => {
-        setOpen(false)
-        methods.reset()
+    const onSubmit = async (data: FieldValues) => {
+        const name = String(data.title ?? "").trim();
+        if (!name) {
+            toast.error("Task title is required.");
+            return;
+        }
+        setSubmitting(true);
+        try {
+            // Tasks require a pipeline + stage; default to the workspace's task
+            // pipeline and its first stage ("To Do").
+            const pipelines = await listPipelines("task");
+            const pipeline = pipelines.find((p) => p.isDefault) ?? pipelines[0];
+            const firstStage = pipeline?.statuses?.[0];
+            if (!pipeline || !firstStage) {
+                toast.error("No task pipeline is configured. Set one up in Settings → Pipelines.");
+                return;
+            }
+
+            const payload: TaskCreatePayload = {
+                pipeline_id: pipeline.id,
+                stage_id: firstStage.id,
+                name,
+                priority: data.priority || "Medium",
+            };
+            const description = String(data.description ?? "").trim();
+            if (description) payload.description = description;
+            if (data.dueDate) payload.due_at = new Date(data.dueDate).toISOString();
+            // assignTo/relatedTo come from demo option lists (non-UUID); only send
+            // them when they are real ids.
+            if (typeof data.assignTo === "string" && UUID_RE.test(data.assignTo)) {
+                payload.assignee_user_id = data.assignTo;
+            }
+
+            await createTask(payload);
+            toast.success("Task created.");
+            handleClose();
+            // Refresh any mounted list/board views.
+            window.dispatchEvent(new Event("data-refresh"));
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to create task.");
+        } finally {
+            setSubmitting(false);
+        }
     }
 
     return (
@@ -68,9 +114,7 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
                 <DialogDescription className="sr-only">Fill in the form to create a new task.</DialogDescription>
                 <FormProvider {...methods}>
                     <form onSubmit={methods.handleSubmit(onSubmit)}>
-                        <AddTaskModalContent
-                            onClose={handleClose}
-                        />
+                        <AddTaskModalContent onClose={handleClose} submitting={submitting} />
                     </form>
                 </FormProvider>
             </DialogContent>

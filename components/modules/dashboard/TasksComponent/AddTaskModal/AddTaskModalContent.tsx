@@ -8,10 +8,12 @@ import { X } from "lucide-react"
 
 type TAddTaskModalContentProps = {
     onClose: () => void;
+    submitting?: boolean;
 }
 
 export const AddTaskModalContent = ({
     onClose,
+    submitting = false,
 }: TAddTaskModalContentProps) => {
     return (
         <div className="flex flex-col h-full max-h-[90vh]">
@@ -55,11 +57,12 @@ export const AddTaskModalContent = ({
                 >
                     Cancel
                 </Button>
-                <Button 
+                <Button
                     type="submit"
-                    className="px-10 h-11 bg-[#2b2b2b] dark:bg-white/10 hover:bg-black dark:hover:bg-white/15 text-white font-semibold rounded-lg"
+                    disabled={submitting}
+                    className="px-10 h-11 bg-[#2b2b2b] dark:bg-white/10 hover:bg-black dark:hover:bg-white/15 text-white font-semibold rounded-lg disabled:opacity-60"
                 >
-                    Create Tasks
+                    {submitting ? "Creating…" : "Create Task"}
                 </Button>
             </div>
         </div>
