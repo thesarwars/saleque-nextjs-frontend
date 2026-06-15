@@ -1,33 +1,30 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { Task } from "./TasksDemoData";
+import type { Task } from "@/lib/task/types";
+import type { PipelineStatus } from "@/lib/pipeline/types";
 import { tdBase } from "@/components/shared/CommonPageComponent/TableComponent";
 import { cn } from "@/lib/utils";
-import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
-import Edit from "@/public/assets/saleque-icons/Edit";
-import Copy from "@/public/assets/saleque-icons/Copy";
 import Tracker from "@/public/assets/saleque-icons/Tracker";
 
 interface TasksTableRowProps {
   item: Task;
-  onAddComment?: (task: Task) => void;
+  stages?: PipelineStatus[];
+  onStageChange?: (taskId: string, stageId: string) => void;
 }
 
-const getStatusColor = (statusName: string) => {
-  switch (statusName.toLowerCase()) {
-    case "high": return "text-rose-500 bg-rose-500/10";
-    case "low": return "text-emerald-500 bg-emerald-500/10";
-    case "on working": return "text-blue-500 bg-blue-500/10";
-    case "to do": return "text-muted-foreground bg-muted/10";
-    case "in progress": return "text-sky-500 bg-sky-500/10";
-    default: return "text-muted-foreground bg-muted/10";
-  }
-};
+/** Seconds → "HH:MM:SS" (or "—" when unset). */
+export function formatSeconds(total: number | null): string {
+  if (total === null || total === undefined) return "—";
+  const s = Math.max(0, Math.floor(total));
+  const hh = String(Math.floor(s / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
 
-const getPriorityColor = (priority: Task["priority"]) => {
+const getPriorityColor = (priority: string) => {
   switch (priority) {
     case "High": return "text-[#FF5E15] bg-[#FF5E15]/10";
     case "Medium": return "text-blue-500 bg-blue-500/10";
@@ -36,10 +33,10 @@ const getPriorityColor = (priority: Task["priority"]) => {
   }
 };
 
-const TasksTableRowInner = ({ item }: TasksTableRowProps) => {
+const TasksTableRowInner = ({ item, stages = [], onStageChange }: TasksTableRowProps) => {
   return (
     <tr className="hover:bg-muted/5 dark:hover:bg-white/2 transition-colors group">
-      {/* Task Name & Description */}
+      {/* Task Name & tags */}
       <td className={cn(tdBase)}>
         <div className="flex flex-col gap-1 min-w-[200px]">
           <Link
@@ -48,54 +45,39 @@ const TasksTableRowInner = ({ item }: TasksTableRowProps) => {
           >
             {item.name}
           </Link>
-          <div className="text-[10px] text-muted-foreground font-medium line-clamp-1">
-            {item.description}
-          </div>
-          <div className="flex gap-1 mt-1">
-            {item.chips.map((chip, idx) => (
-              <span key={idx} className="text-[9px] px-1.5 py-0.5 rounded bg-muted/50 dark:bg-white/5 text-muted-foreground border border-border/50 dark:border-white/5">
-                {chip}
-              </span>
-            ))}
-          </div>
+          {item.tags.length > 0 && (
+            <div className="flex gap-1 mt-1">
+              {item.tags.map((tag, idx) => (
+                <span
+                  key={idx}
+                  className="text-[9px] px-1.5 py-0.5 rounded bg-muted/50 dark:bg-white/5 text-muted-foreground border border-border/50 dark:border-white/5"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </td>
 
       {/* Assigned To */}
       <td className={cn(tdBase)}>
-        <div className="flex items-center gap-2">
-          <div className="relative w-7 h-7 rounded-full overflow-hidden border border-border/50 dark:border-white/10 shrink-0">
-            <Image
-              src={item.assignee.image || "/assets/avatar.jpeg"}
-              alt={item.assignee.name}
-              fill
-              className="object-cover"
-            />
-          </div>
-          <span className="text-sm font-semibold text-foreground dark:text-white">
-            {item.assignee.name}
-          </span>
-        </div>
-      </td>
-
-      {/* Created at */}
-      <td className={cn(tdBase, "text-center")}>
-        <span className="text-sm font-medium text-muted-foreground dark:text-white">
-          {item.createdAt}
+        <span className="text-sm font-semibold text-foreground dark:text-white">
+          {item.assigneeUserId ? `${item.assigneeUserId.slice(0, 8)}…` : "Unassigned"}
         </span>
       </td>
 
       {/* Due Date */}
       <td className={cn(tdBase, "text-center")}>
         <span className="text-sm font-medium text-muted-foreground dark:text-white">
-          {item.dueDate}
+          {item.dueDisplay || "—"}
         </span>
       </td>
 
       {/* Estimation Time */}
       <td className={cn(tdBase, "text-center")}>
         <span className="text-sm font-medium text-muted-foreground dark:text-white">
-          {item.estimateTime}
+          {formatSeconds(item.estimateSeconds)}
         </span>
       </td>
 
@@ -103,17 +85,27 @@ const TasksTableRowInner = ({ item }: TasksTableRowProps) => {
       <td className={cn(tdBase, "text-center")}>
         <div className="flex items-center justify-center gap-2 text-muted-foreground dark:text-white">
           <Tracker width={14} height={14} color="currentColor" />
-          <span className="text-sm font-medium">
-            {item.spentTime}
-          </span>
+          <span className="text-sm font-medium">{formatSeconds(item.spentSeconds)}</span>
         </div>
       </td>
 
-      {/* Status */}
+      {/* Status (inline stage change) */}
       <td className={cn(tdBase, "text-center")}>
-        <span className={cn("text-[10px] font-bold px-2.5 py-1 rounded inline-block", getStatusColor(item.status.name))}>
-          {item.status.name}
-        </span>
+        <select
+          value={item.stageId}
+          onChange={(e) => onStageChange?.(item.id, e.target.value)}
+          aria-label="Change task stage"
+          disabled={stages.length === 0}
+          className="text-[11px] font-bold px-2 py-1 rounded border border-border/50 dark:border-white/10 bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white outline-none cursor-pointer disabled:opacity-60"
+        >
+          {/* Ensure current stage is selectable even if not in the loaded list */}
+          {stages.length === 0 && <option value={item.stageId}>{item.stageId.slice(0, 6)}…</option>}
+          {stages.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
       </td>
 
       {/* Priority */}
@@ -123,19 +115,11 @@ const TasksTableRowInner = ({ item }: TasksTableRowProps) => {
         </span>
       </td>
 
-      {/* Actions */}
+      {/* Last update */}
       <td className={cn(tdBase, "text-center")}>
-        <div className="flex items-center justify-center gap-1.5">
-          <button className="p-1.5 text-muted-foreground dark:text-white hover:text-blue-500 dark:hover:text-blue-400 hover:bg-blue-500/10 rounded-md transition-all">
-            <Edit width={16} height={16} color="currentColor" />
-          </button>
-          <button className="p-1.5 text-muted-foreground dark:text-white hover:text-emerald-500 dark:hover:text-emerald-400 hover:bg-emerald-500/10 rounded-md transition-all">
-            <Copy width={16} height={16} color="currentColor" />
-          </button>
-          <button className="p-1.5 text-foreground/50 dark:text-white/60 hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/10 rounded-md transition-all">
-            <DotsThreeVertical width={16} height={16} color="currentColor" />
-          </button>
-        </div>
+        <span className="text-sm font-medium text-muted-foreground dark:text-white">
+          {item.lastUpdate}
+        </span>
       </td>
     </tr>
   );
