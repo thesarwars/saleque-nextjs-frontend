@@ -1,13 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Download, Trash2, FileText, File, Loader2, AlertCircle } from "lucide-react";
-import Image from "next/image";
+import { Download, Trash2, FileText, File, Loader2, AlertCircle, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { listAttachments, deleteAttachment, attachmentDownloadUrl, attachAttachments } from "@/lib/attachment/api";
-import { AttachmentUploader } from "@/components/shared/AttachmentUploader";
-import { useAttachmentUpload } from "@/hooks/useAttachmentUpload";
+import { listAttachments, deleteAttachment, resolveAttachmentUrl, attachAttachments } from "@/lib/attachment/api";
+import { AttachmentPickerModal } from "@/components/shared/AttachmentUploader";
 import type { Attachment } from "@/lib/attachment/types";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -34,19 +32,21 @@ interface AttachmentRowProps {
 
 const AttachmentRow = React.memo(({ attachment, onDelete }: AttachmentRowProps) => {
   const isImage = attachment.mimeType.startsWith("image/");
-  const downloadUrl = attachmentDownloadUrl(attachment.id);
+  const downloadUrl = resolveAttachmentUrl(attachment);
 
   return (
     <div className="flex items-center gap-4 px-5 py-3.5 group hover:bg-muted/40 dark:hover:bg-white/5 transition-colors">
       {/* Thumbnail or file icon */}
       <div className="w-10 h-10 rounded-lg border border-border/50 dark:border-white/10 bg-muted/30 dark:bg-white/5 flex items-center justify-center shrink-0 overflow-hidden">
         {isImage ? (
-          <Image
+          // Plain <img>: presigned S3 URLs (arbitrary host + query sig) don't fit
+          // next/image's hostname allowlist.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
             src={downloadUrl}
             alt={attachment.name}
             width={40}
             height={40}
-            unoptimized
             className="w-full h-full object-cover"
           />
         ) : (
@@ -111,11 +111,10 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attaching, setAttaching] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   // Incrementing this value triggers a re-fetch without calling setState in the effect body.
   const [reloadTick, setReloadTick] = useState(0);
   const reload = useCallback(() => setReloadTick((n) => n + 1), []);
-
-  const uploader = useAttachmentUpload();
 
   // ── Inline fetch — matches the pattern used in tasks/list/page.tsx ────────────
   useEffect(() => {
@@ -140,22 +139,23 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
     };
   }, [parentKind, parentId, reloadTick]);
 
-  // ── Attach uploaded files ────────────────────────────────────────────────────
-  const handleAttach = useCallback(async () => {
-    const ids = uploader.attachmentIds;
-    if (ids.length === 0) return;
-    setAttaching(true);
-    try {
-      await attachAttachments(ids, parentKind, parentId, "doc");
-      uploader.reset();
-      reload();
-      toast.success(`${ids.length} file${ids.length > 1 ? "s" : ""} attached.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to attach files.");
-    } finally {
-      setAttaching(false);
-    }
-  }, [uploader, parentKind, parentId, reload]);
+  // ── Confirm from picker modal ────────────────────────────────────────────────
+  const handlePickerConfirm = useCallback(
+    async (ids: string[]) => {
+      if (ids.length === 0) return;
+      setAttaching(true);
+      try {
+        await attachAttachments(ids, parentKind, parentId, "doc");
+        reload();
+        toast.success(`${ids.length} file${ids.length > 1 ? "s" : ""} attached.`);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to attach files.");
+      } finally {
+        setAttaching(false);
+      }
+    },
+    [parentKind, parentId, reload]
+  );
 
   // ── Delete ───────────────────────────────────────────────────────────────────
   const handleDelete = useCallback(
@@ -172,9 +172,6 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
   );
 
   // ── Render ───────────────────────────────────────────────────────────────────
-  const hasPendingUploads =
-    uploader.files.length > 0 && uploader.attachmentIds.length > 0;
-
   return (
     <div className="flex flex-col gap-5 h-full">
       <div className="flex items-center justify-between">
@@ -188,30 +185,26 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
 
       <div className="bg-white dark:bg-[#111111] border border-border/50 dark:border-white/5 rounded-2xl overflow-hidden shadow-sm flex-1 min-h-[400px]">
         {/* Upload row */}
-        <div className="px-5 py-4 border-b border-border/50 dark:border-white/5 flex flex-col gap-3">
-          <AttachmentUploader
-            files={uploader.files}
-            onFilesAdd={uploader.addFiles}
-            onRemove={uploader.removeFile}
-            label="Attach Files"
-          />
-          {hasPendingUploads && (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                disabled={uploader.uploading || attaching}
-                onClick={handleAttach}
-                className={cn(
-                  "px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors",
-                  "bg-[#2b2b2b] dark:bg-white/10 text-white",
-                  "hover:bg-black dark:hover:bg-white/15",
-                  "disabled:opacity-60 disabled:cursor-not-allowed"
-                )}
-              >
-                {attaching ? "Attaching…" : `Attach ${uploader.attachmentIds.length} file${uploader.attachmentIds.length !== 1 ? "s" : ""}`}
-              </button>
-            </div>
-          )}
+        <div className="px-5 py-4 border-b border-border/50 dark:border-white/5 flex items-center gap-3">
+          <button
+            type="button"
+            disabled={attaching}
+            onClick={() => setPickerOpen(true)}
+            className={cn(
+              "flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors",
+              "border-border/50 dark:border-white/10",
+              "text-muted-foreground hover:text-foreground dark:hover:text-white",
+              "hover:bg-muted dark:hover:bg-white/5",
+              "disabled:opacity-50 disabled:cursor-not-allowed"
+            )}
+          >
+            {attaching ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            ) : (
+              <Paperclip className="w-4 h-4 shrink-0" />
+            )}
+            {attaching ? "Attaching…" : "Attach Files"}
+          </button>
         </div>
 
         {/* List */}
@@ -244,6 +237,14 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
           </div>
         )}
       </div>
+
+      {/* Media library picker modal */}
+      <AttachmentPickerModal
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onConfirm={handlePickerConfirm}
+        title="Attach Files"
+      />
     </div>
   );
 };

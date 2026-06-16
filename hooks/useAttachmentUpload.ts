@@ -2,8 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { uploadAttachment, deleteAttachment } from "@/lib/attachment/api";
-import { attachmentDownloadUrl } from "@/lib/attachment/api";
+import { uploadAttachment, deleteAttachment, resolveAttachmentUrl } from "@/lib/attachment/api";
 
 // ─── Per-file upload state ────────────────────────────────────────────────────
 
@@ -80,9 +79,9 @@ export function useAttachmentUpload(): UseAttachmentUploadReturn {
                 ? {
                     ...entry,
                     id: att.id,
-                    // Always render via the BFF proxy path; the backend's `url`
-                    // is its own /api/internal path the browser can't reach.
-                    url: attachmentDownloadUrl(att.id),
+                    // Prefer the backend's absolute (S3 presigned) URL; fall back
+                    // to the proxied download route for the local-FS backend.
+                    url: resolveAttachmentUrl(att),
                     status: "done",
                   }
                 : entry

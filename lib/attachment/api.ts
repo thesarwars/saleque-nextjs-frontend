@@ -184,3 +184,14 @@ export async function deleteAttachment(id: string): Promise<void> {
 export function attachmentDownloadUrl(id: string): string {
   return `${API_PROXY_PREFIX}/attachments/${id}/download`;
 }
+
+/**
+ * Best URL to render/download an attachment. Prefers the backend's absolute
+ * URL when present (e.g. an S3 presigned URL — loads directly, no proxy/auth);
+ * falls back to the proxied API download route (local-filesystem backend).
+ */
+export function resolveAttachmentUrl(att: { id: string; url: string | null }): string {
+  return att.url && /^https?:\/\//i.test(att.url)
+    ? att.url
+    : attachmentDownloadUrl(att.id);
+}

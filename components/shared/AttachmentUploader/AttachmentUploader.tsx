@@ -2,7 +2,6 @@
 
 import React, { useRef } from "react";
 import { Paperclip, X, FileText, File, Loader2 } from "lucide-react";
-import Image from "next/image";
 import { cn } from "@/lib/utils";
 import type { UploadedFile } from "@/hooks/useAttachmentUpload";
 
@@ -46,12 +45,14 @@ const AttachmentChip = React.memo(({ file, onRemove }: ChipProps) => {
       {file.status === "uploading" ? (
         <Loader2 className="w-4 h-4 shrink-0 animate-spin text-muted-foreground" />
       ) : isImage && isDone && file.url ? (
-        <Image
+        // Plain <img>: presigned S3 URLs use arbitrary hosts + query sigs that
+        // next/image's hostname allowlist can't easily accommodate.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
           src={file.url}
           alt={file.name}
           width={32}
           height={32}
-          unoptimized
           className="w-8 h-8 rounded object-cover shrink-0"
         />
       ) : (

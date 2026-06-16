@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PanelRightOpen } from "lucide-react";
 import { toast } from "sonner";
 import type { Task } from "@/lib/task/types";
@@ -31,13 +32,32 @@ import KanbanView from "@/public/assets/saleque-icons/KanbanView";
 
 const TAB_NAMES = ["Overview", "AI Insights", "Notes", "Attachments"];
 
+// Tab <-> URL slug (?tab=ai-insights). Keeps the active tab across refreshes.
+const tabToSlug = (tab: string) => tab.toLowerCase().replace(/\s+/g, "-");
+const slugToTab = (slug: string | null) =>
+  TAB_NAMES.find((t) => tabToSlug(t) === slug) ?? "Overview";
+
 interface TaskDetailsComponentProps {
   task: Task;
   onRefresh?: () => void;
 }
 
 const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) => {
-  const [activeTab, setActiveTab] = useState("Overview");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // Seed from ?tab= so a refresh lands on the same tab.
+  const [activeTab, setActiveTab] = useState(() => slugToTab(searchParams.get("tab")));
+
+  const handleTabChange = useCallback(
+    (tab: string) => {
+      setActiveTab(tab);
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("tab", tabToSlug(tab));
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [router, pathname, searchParams]
+  );
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   // ── Server-authoritative timer ───────────────────────────────────────────────
@@ -212,7 +232,7 @@ const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) =>
       <DetailsTabs
         tabs={TAB_NAMES}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         rightSlot={
           <button
             type="button"
