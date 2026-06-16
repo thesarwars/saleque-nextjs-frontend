@@ -247,10 +247,10 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
             <div className="mx-4 h-px bg-border/50 mb-4 xl:block" /> // Figma style Divider when closed
           )}
           <div className="space-y-1">
-            <MenuItem icon={<LeadChart />} label="Leads" href="/leads/list" isOpen={isOpen} isActive={pathname.startsWith("/leads")} />
-            <MenuItem icon={<User />} label="Accounts" href="/accounts/list" isOpen={isOpen} isActive={pathname.startsWith("/accounts")} />
-            <MenuItem icon={<Deals />} label="Deals" href="/deals/grid" isOpen={isOpen} isActive={pathname.startsWith("/deals")} />
-            <MenuItem icon={<ListChecks />} label="Tasks" href="/tasks/grid" isOpen={isOpen} isActive={pathname.startsWith("/tasks")} />
+            <MenuItem icon={<LeadChart />} label="Leads" href="/leads/list" isOpen={isOpen} isActive={pathname.startsWith("/leads") || pathname.startsWith("/lead/")} />
+            <MenuItem icon={<User />} label="Accounts" href="/accounts/list" isOpen={isOpen} isActive={pathname.startsWith("/accounts") || pathname.startsWith("/account/")} />
+            <MenuItem icon={<Deals />} label="Deals" href="/deals/grid" isOpen={isOpen} isActive={pathname.startsWith("/deals") || pathname.startsWith("/deal/")} />
+            <MenuItem icon={<ListChecks />} label="Tasks" href="/tasks/grid" isOpen={isOpen} isActive={pathname.startsWith("/tasks") || pathname.startsWith("/task/")} />
           </div>
         </div>
 

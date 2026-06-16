@@ -53,10 +53,10 @@ const MAIN_LINKS: NavLink[] = [
 ];
 
 const CORE_LINKS: NavLink[] = [
-  { icon: <LeadChart />, label: "Leads", href: "/leads/list", match: (p) => p.startsWith("/leads") },
-  { icon: <User />, label: "Accounts", href: "/accounts/list", match: (p) => p.startsWith("/accounts") },
-  { icon: <Deals />, label: "Deals", href: "/deals/grid", match: (p) => p.startsWith("/deals") },
-  { icon: <ListChecks />, label: "Tasks", href: "/tasks/grid", match: (p) => p.startsWith("/tasks") },
+  { icon: <LeadChart />, label: "Leads", href: "/leads/list", match: (p) => p.startsWith("/leads") || p.startsWith("/lead/") },
+  { icon: <User />, label: "Accounts", href: "/accounts/list", match: (p) => p.startsWith("/accounts") || p.startsWith("/account/") },
+  { icon: <Deals />, label: "Deals", href: "/deals/grid", match: (p) => p.startsWith("/deals") || p.startsWith("/deal/") },
+  { icon: <ListChecks />, label: "Tasks", href: "/tasks/grid", match: (p) => p.startsWith("/tasks") || p.startsWith("/task/") },
 ];
 
 export const MobileSidebar = ({ isOpen, onClose }: MobileSidebarProps) => {

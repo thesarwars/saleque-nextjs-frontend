@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PanelRightOpen } from "lucide-react";
 import { toast } from "sonner";
 import type { Deal, AiInsightApi } from "@/lib/deal/types";
@@ -31,7 +32,7 @@ import { ActivityTimeline } from "@/components/shared/CommonPageDetailsComponent
 import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AiInsightContent";
 import { NotesContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/NotesContent";
 import { TasksContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/TasksContent";
-import { MediaContent } from "@/components/modules/dashboard/LeadsComponent/LeadDetails/MediaContent";
+import { AttachmentsContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AttachmentsContent";
 
 // Icons
 import Source from "@/public/assets/saleque-icons/Source";
@@ -49,6 +50,11 @@ import { listActivities } from "@/lib/activity/api";
 
 const TAB_NAMES = ["Overview", "AI Insights", "Notes", "Media", "Tasks"] as const;
 type TabName = (typeof TAB_NAMES)[number];
+
+// Tab <-> URL slug (?tab=ai-insights). Keeps the active tab across refreshes.
+const tabToSlug = (tab: string) => tab.toLowerCase().replace(/\s+/g, "-");
+const slugToTab = (slug: string | null): TabName =>
+  TAB_NAMES.find((t) => tabToSlug(t) === slug) ?? "Overview";
 
 /** Map a stage name to a Tailwind colour pair. */
 function getStageBadgeClass(stageName: string): string {
@@ -244,7 +250,7 @@ const TabContentRenderer = ({
     case "Notes":
       return <NotesContent notes={[]} />;
     case "Media":
-      return <MediaContent media={[]} />;
+      return <AttachmentsContent parentKind="deal" parentId={deal.id} />;
     case "Tasks":
       // lib/task does not exist yet — render empty state per STORY-030 guidance.
       // TODO (T-task): wire to listTasks({ parent_kind: 'deal', parent_id: deal.id })
@@ -276,7 +282,21 @@ const DealDetailsComponent = ({
   const [editedDeal, setEditedDeal] = useState<Deal | null>(null);
   const deal = editedDeal ?? initialDeal;
 
-  const [activeTab, setActiveTab] = useState<TabName>("Overview");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<TabName>(() => slugToTab(searchParams.get("tab")));
+
+  const handleTabChange = useCallback(
+    (tab: string) => {
+      const next = tab as TabName;
+      setActiveTab(next);
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("tab", tabToSlug(next));
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [router, pathname, searchParams]
+  );
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [editField, setEditField] = useState<EditField | null>(null);
   const [activities, setActivities] = useState<ActivityUI[]>([]);
@@ -475,7 +495,7 @@ const DealDetailsComponent = ({
       <DetailsTabs
         tabs={TAB_NAMES as unknown as string[]}
         activeTab={activeTab}
-        onTabChange={(t) => setActiveTab(t as TabName)}
+        onTabChange={handleTabChange}
         rightSlot={
           <button
             type="button"
