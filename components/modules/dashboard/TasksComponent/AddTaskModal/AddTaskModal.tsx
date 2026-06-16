@@ -17,35 +17,49 @@ import { createTask } from "@/lib/task/api"
 import type { TaskCreatePayload } from "@/lib/task/types"
 import { listPipelines } from "@/lib/pipeline/api"
 import { tagRecord } from "@/lib/tag/api"
+import { getUserProfile } from "@/lib/auth/userProfile"
 
 interface AddTaskModalProps {
     children?: React.ReactNode;
     defaultPriority?: string;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) => {
     const [open, setOpen] = useState(false)
     const [submitting, setSubmitting] = useState(false)
+
+    // Default assignee to the current user if available
+    const currentUserProfile = getUserProfile()
 
     const methods = useForm({
         defaultValues: {
             title: "",
             description: "",
-            assignTo: "",
+            assigneeUserId: currentUserProfile?.id ?? null as string | null,
             dueDate: "",
             estimateHours: "",
             estimateMinutes: "",
             priority: defaultPriority || "Medium",
-            relatedTo: "",
-            tags: [],
+            parentKind: null as string | null,
+            parentId: null as string | null,
+            tags: [] as string[],
         }
     })
 
     const handleClose = () => {
         setOpen(false)
-        methods.reset()
+        methods.reset({
+            title: "",
+            description: "",
+            assigneeUserId: getUserProfile()?.id ?? null,
+            dueDate: "",
+            estimateHours: "",
+            estimateMinutes: "",
+            priority: defaultPriority || "Medium",
+            parentKind: null,
+            parentId: null,
+            tags: [],
+        })
     }
 
     const onSubmit = async (data: FieldValues) => {
@@ -75,24 +89,30 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
             const description = String(data.description ?? "").trim();
             if (description) payload.description = description;
             if (data.dueDate) payload.due_at = new Date(data.dueDate).toISOString();
+
             // Estimate entered as hours + minutes; stored as total seconds.
             const estimateSeconds =
                 (Number(data.estimateHours) || 0) * 3600 + (Number(data.estimateMinutes) || 0) * 60;
             if (estimateSeconds > 0) payload.estimate_seconds = estimateSeconds;
-            // assignTo/relatedTo come from demo option lists (non-UUID); only send
-            // them when they are real ids.
-            if (typeof data.assignTo === "string" && UUID_RE.test(data.assignTo)) {
-                payload.assignee_user_id = data.assignTo;
+
+            // assigneeUserId is always a real UUID from AssigneePicker (or null).
+            if (data.assigneeUserId) {
+                payload.assignee_user_id = data.assigneeUserId;
+            }
+
+            // parent_kind + parent_id from RecordPicker — always paired or neither.
+            if (data.parentKind && data.parentId) {
+                payload.parent_kind = data.parentKind;
+                payload.parent_id = data.parentId;
             }
 
             const created = await createTask(payload);
 
             // Tags are linked after create (createTask doesn't accept them).
-            // create-or-link by name; resilient so a tag failure won't undo the task.
             const tagNames: string[] = Array.isArray(data.tags) ? data.tags : [];
             if (tagNames.length > 0) {
                 await Promise.allSettled(
-                    tagNames.map((name) => tagRecord("task", created.id, { name }))
+                    tagNames.map((tagName) => tagRecord("task", created.id, { name: tagName }))
                 );
             }
 
@@ -112,7 +132,7 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
             <DialogTrigger asChild>
                 {children ? children : (
                     <div className="flex items-center bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white rounded-lg border border-border dark:border-white/10 overflow-hidden shadow-sm shadow-black/5 dark:shadow-black/20 group transition-all cursor-pointer">
-                        <button className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm border-r border-border dark:border-white/10">
+                        <button type="button" className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm border-r border-border dark:border-white/10">
                             <Plus width={16} height={16} color="currentColor" />
                             Add Task
                         </button>

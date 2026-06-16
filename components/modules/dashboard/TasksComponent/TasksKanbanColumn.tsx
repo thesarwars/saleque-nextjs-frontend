@@ -12,6 +12,18 @@ const RENDER_CAP = 100;
 
 export interface TasksColumnFilters {
   priority?: string;
+  /** Assignee user_id UUID — sent as assignee_user_id query param. */
+  assigneeUserId?: string;
+  /** ISO datetime — due_at_from query param. */
+  dueDateFrom?: string;
+  /** ISO datetime — due_at_to query param. */
+  dueDateTo?: string;
+  /** Parent kind: "lead" | "account" | "deal". */
+  parentKind?: string;
+  /** Parent record id UUID — sent alongside parentKind. */
+  parentId?: string;
+  /** Stage id — sent as stage_id query param. */
+  stageId?: string;
 }
 
 interface TasksKanbanColumnProps {
@@ -141,7 +153,11 @@ export const TasksKanbanColumn = memo(
 
     const filteredTasks = useMemo(() => {
       const q = searchQuery.toLowerCase();
-      const hasFilters = !!q || !!activeFilters?.priority;
+      const hasFilters =
+        !!q ||
+        !!activeFilters?.priority ||
+        !!activeFilters?.assigneeUserId ||
+        !!activeFilters?.parentKind;
       if (!hasFilters) return tasks;
       return tasks.filter((task) => {
         const matchSearch =
@@ -151,7 +167,16 @@ export const TasksKanbanColumn = memo(
         const matchPriority =
           !activeFilters?.priority ||
           task.priority.toLowerCase() === activeFilters.priority.toLowerCase();
-        return matchSearch && matchPriority;
+        const matchAssignee =
+          !activeFilters?.assigneeUserId ||
+          task.assigneeUserId === activeFilters.assigneeUserId;
+        const matchParentKind =
+          !activeFilters?.parentKind ||
+          task.parentKind === activeFilters.parentKind;
+        const matchParentId =
+          !activeFilters?.parentId ||
+          task.parentId === activeFilters.parentId;
+        return matchSearch && matchPriority && matchAssignee && matchParentKind && matchParentId;
       });
     }, [tasks, searchQuery, activeFilters]);
 

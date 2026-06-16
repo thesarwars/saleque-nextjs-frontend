@@ -122,6 +122,13 @@ export async function listMembers(
   return apiFetch(`/workspaces/${workspaceId}/members`);
 }
 
+/**
+ * Alias for listMembers — named per ADR-0008 camelCase convention.
+ * Fetches workspace members from GET /workspaces/{workspace_id}/members
+ * (MemberListOut schema).
+ */
+export const listWorkspaceMembers = listMembers;
+
 export async function inviteMember(
   workspaceId: string,
   payload: InviteCreatePayload

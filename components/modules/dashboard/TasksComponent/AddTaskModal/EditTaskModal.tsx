@@ -22,22 +22,23 @@ interface EditTaskModalProps {
     onSaved?: () => void;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const buildDefaults = (task: Task) => {
     const sec = task.estimateSeconds ?? 0;
     return {
         title: task.name,
         description: task.description ?? "",
-        assignTo: task.assigneeUserId ?? "",
+        // Real UUID from the task — AssigneePicker will match it against member list
+        assigneeUserId: task.assigneeUserId ?? null as string | null,
         dueDate: task.dueAt ?? "",
         estimateHours: sec >= 3600 ? String(Math.floor(sec / 3600)) : "",
         estimateMinutes: Math.floor((sec % 3600) / 60)
             ? String(Math.floor((sec % 3600) / 60))
             : "",
         priority: task.priority || "Medium",
-        relatedTo: "",
-        tags: [],
+        // Prefill parent from the existing task
+        parentKind: task.parentKind ?? null as string | null,
+        parentId: task.parentId ?? null as string | null,
+        tags: [] as string[],
     };
 };
 
@@ -77,13 +78,20 @@ export const EditTaskModal = ({ task, open, onOpenChange, onSaved }: EditTaskMod
         const newEstimate = estimateSeconds > 0 ? estimateSeconds : null;
         if (newEstimate !== (task.estimateSeconds ?? null)) updates.estimate_seconds = newEstimate;
 
-        // assignTo comes from a demo option list; only persist a real changed UUID.
-        if (
-            typeof data.assignTo === "string" &&
-            UUID_RE.test(data.assignTo) &&
-            data.assignTo !== task.assigneeUserId
-        ) {
-            updates.assignee_user_id = data.assignTo;
+        // assigneeUserId is a real UUID from AssigneePicker (or null for "unassigned").
+        const newAssignee = data.assigneeUserId ?? null;
+        if (newAssignee !== task.assigneeUserId) {
+            updates.assignee_user_id = newAssignee;
+        }
+
+        // parent_kind + parent_id — always paired or both null.
+        const newParentKind = (data.parentKind as string | null) ?? null;
+        const newParentId = (data.parentId as string | null) ?? null;
+        const curParentKind = task.parentKind ?? null;
+        const curParentId = task.parentId ?? null;
+        if (newParentKind !== curParentKind || newParentId !== curParentId) {
+            updates.parent_kind = newParentKind;
+            updates.parent_id = newParentId;
         }
 
         if (Object.keys(updates).length === 0) {

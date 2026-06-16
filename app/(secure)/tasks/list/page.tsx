@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
@@ -9,7 +8,11 @@ import type { Task } from "@/lib/task/types";
 import { listPipelines } from "@/lib/pipeline/api";
 import type { PipelineStatus } from "@/lib/pipeline/types";
 import { TasksListTab } from "@/components/modules/dashboard/TasksComponent/TasksListTab";
-import { TasksFilterDropdownItems } from "@/components/modules/dashboard/TasksComponent/TasksFilterDropdown";
+import {
+  TasksFilterDropdownItems,
+  EMPTY_TASK_FILTERS,
+} from "@/components/modules/dashboard/TasksComponent/TasksFilterDropdown";
+import type { TaskActiveFilters } from "@/components/modules/dashboard/TasksComponent/TasksFilterDropdown";
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
@@ -25,19 +28,10 @@ const taskTabs: TabOption<"grid" | "list">[] = [
 
 const PAGE_SIZE = 25;
 
-interface TaskFilters {
-  status: string; // stage name (client-side)
-  priority: string; // server-side
-  assignee: string; // reserved (not yet wired to a user picker)
-  filter: string;
-}
-
-const EMPTY_FILTERS: TaskFilters = { status: "", priority: "", assignee: "", filter: "" };
-
 const TasksListPage = () => {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilters, setActiveFilters] = useState<TaskFilters>(EMPTY_FILTERS);
+  const [activeFilters, setActiveFilters] = useState<TaskActiveFilters>(EMPTY_TASK_FILTERS);
   const debouncedSearch = useDebounce(searchQuery, 400);
 
   // ── Stages for the status badge + inline stage dropdown ──────────────────────
@@ -50,7 +44,7 @@ const TasksListPage = () => {
       });
   }, []);
 
-  // ── Fetch tasks (priority filter server-side + cursor pagination) ────────────
+  // ── Fetch tasks (server-side filters + cursor pagination) ────────────────────
   const [tasks, setTasks] = useState<Task[]>([]);
   const [total, setTotal] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -60,16 +54,22 @@ const TasksListPage = () => {
 
   const buildParams = useCallback(
     (cursor?: string) => ({
+      stage_id: activeFilters.stageId || undefined,
       priority: activeFilters.priority || undefined,
+      assignee_user_id: activeFilters.assigneeUserId || undefined,
+      due_at_from: activeFilters.dueDateFrom || undefined,
+      due_at_to: activeFilters.dueDateTo || undefined,
+      parent_kind: activeFilters.parentKind || undefined,
+      parent_id: activeFilters.parentId || undefined,
       cursor,
       limit: PAGE_SIZE,
     }),
-    [activeFilters.priority]
+    [activeFilters]
   );
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoading(true); // eslint-disable-line react-hooks/set-state-in-effect
     listTasks(buildParams())
       .then((res) => {
         if (cancelled) return;
@@ -118,35 +118,45 @@ const TasksListPage = () => {
     };
   }, []);
 
-  // ── Client-side search (name) + status (stage name) refine ───────────────────
+  // ── Client-side search (name) ─────────────────────────────────────────────────
+  const visibleTasks = useMemo(() => {
+    const q = debouncedSearch.toLowerCase();
+    return tasks.filter((t) => !q || t.name.toLowerCase().includes(q));
+  }, [tasks, debouncedSearch]);
+
+  const handleFilterChange = (updates: Partial<TaskActiveFilters>) => {
+    setActiveFilters((prev) => ({ ...prev, ...updates }));
+  };
+
+  const handleFilterRemove = (key: string) => {
+    setActiveFilters((prev) => ({ ...prev, [key]: "" }));
+  };
+
+  const isAnyFilterActive = Object.values(activeFilters).some((v) => v);
+
   const stageNameById = useMemo(() => {
     const m = new Map<string, string>();
     stages.forEach((s) => m.set(s.id, s.name));
     return m;
   }, [stages]);
 
-  const visibleTasks = useMemo(() => {
-    const q = debouncedSearch.toLowerCase();
-    return tasks.filter((t) => {
-      const matchSearch = !q || t.name.toLowerCase().includes(q);
-      const matchStatus =
-        !activeFilters.status || stageNameById.get(t.stageId) === activeFilters.status;
-      return matchSearch && matchStatus;
-    });
-  }, [tasks, debouncedSearch, activeFilters.status, stageNameById]);
-
-  const handleFilterChange = (type: string, value: string) => {
-    setActiveFilters((prev) => ({ ...prev, [type]: value }));
-  };
-  const handleFilterRemove = (key: string) => {
-    setActiveFilters((prev) => ({ ...prev, [key]: "" }));
-  };
-
   const activeFilterTags = [
-    { key: "status", label: activeFilters.status },
-    { key: "priority", label: activeFilters.priority ? `Priority: ${activeFilters.priority}` : "" },
-    { key: "assignee", label: activeFilters.assignee },
-  ].filter((f) => f.label);
+    activeFilters.stageId
+      ? { key: "stageId", label: `Stage: ${stageNameById.get(activeFilters.stageId) ?? activeFilters.stageId}` }
+      : null,
+    activeFilters.priority
+      ? { key: "priority", label: `Priority: ${activeFilters.priority}` }
+      : null,
+    activeFilters.assigneeUserId
+      ? { key: "assigneeUserId", label: "Assignee: (filtered)" }
+      : null,
+    activeFilters.dueDateFrom || activeFilters.dueDateTo
+      ? { key: "dueDateFrom", label: "Due Date: range" }
+      : null,
+    activeFilters.parentKind
+      ? { key: "parentKind", label: `Parent: ${activeFilters.parentKind}` }
+      : null,
+  ].filter((f): f is { key: string; label: string } => f !== null);
 
   return (
     <div className="h-full flex flex-col overflow-hidden p-4 lg:p-6">
@@ -163,16 +173,16 @@ const TasksListPage = () => {
           searchPlaceholder="Search tasks…"
           onRefresh={() => {
             setSearchQuery("");
-            setActiveFilters(EMPTY_FILTERS);
+            setActiveFilters(EMPTY_TASK_FILTERS);
             setReloadTick((t) => t + 1);
           }}
           filterTags={activeFilterTags.map((f) => (
             <FilterTag key={f.key} filterKey={f.key} label={f.label} onRemove={handleFilterRemove} />
           ))}
           filterTrigger={
-            <ReuseableFilterDropdown isActive={Object.values(activeFilters).some((v) => v)}>
+            <ReuseableFilterDropdown isActive={isAnyFilterActive}>
               <TasksFilterDropdownItems
-                onFilterChange={handleFilterChange as any}
+                onFilterChange={handleFilterChange}
                 activeFilters={activeFilters}
               />
             </ReuseableFilterDropdown>
