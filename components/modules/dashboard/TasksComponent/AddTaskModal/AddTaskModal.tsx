@@ -17,6 +17,8 @@ import { createTask } from "@/lib/task/api"
 import type { TaskCreatePayload } from "@/lib/task/types"
 import { listPipelines } from "@/lib/pipeline/api"
 import { tagRecord } from "@/lib/tag/api"
+import { attachAttachments } from "@/lib/attachment/api"
+import { useAttachmentUpload } from "@/hooks/useAttachmentUpload"
 
 interface AddTaskModalProps {
     children?: React.ReactNode;
@@ -28,6 +30,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) => {
     const [open, setOpen] = useState(false)
     const [submitting, setSubmitting] = useState(false)
+    const attachmentUploader = useAttachmentUpload()
 
     const methods = useForm({
         defaultValues: {
@@ -46,6 +49,7 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
     const handleClose = () => {
         setOpen(false)
         methods.reset()
+        attachmentUploader.reset()
     }
 
     const onSubmit = async (data: FieldValues) => {
@@ -96,6 +100,15 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
                 );
             }
 
+            // Link any files that were uploaded while the user filled in the form.
+            const attachmentIds = attachmentUploader.attachmentIds;
+            if (attachmentIds.length > 0) {
+                await attachAttachments(attachmentIds, "task", created.id, "doc").catch(() => {
+                    // Non-fatal — the files are uploaded; they can be attached from the detail view.
+                    toast.error("Task created, but some attachments could not be linked. Retry from the task detail.");
+                });
+            }
+
             toast.success("Task created.");
             handleClose();
             // Refresh any mounted list/board views.
@@ -131,7 +144,11 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
                 <DialogDescription className="sr-only">Fill in the form to create a new task.</DialogDescription>
                 <FormProvider {...methods}>
                     <form onSubmit={methods.handleSubmit(onSubmit)}>
-                        <AddTaskModalContent onClose={handleClose} submitting={submitting} />
+                        <AddTaskModalContent
+                            onClose={handleClose}
+                            submitting={submitting}
+                            attachmentUploader={attachmentUploader}
+                        />
                     </form>
                 </FormProvider>
             </DialogContent>

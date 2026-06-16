@@ -21,6 +21,7 @@ import TagGroupCard from "../../../../shared/CommonPageDetailsComponent/SidebarC
 import { ActivityTimeline } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/ActivityTimeline";
 import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AiInsightContent";
 import { NotesContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/NotesContent";
+import { AttachmentsContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AttachmentsContent";
 
 import Source from "@/public/assets/saleque-icons/Source";
 import CalendarNew from "@/public/assets/saleque-icons/CalendarNew";
@@ -28,7 +29,7 @@ import Activity from "@/public/assets/saleque-icons/Activity";
 import Warning from "@/public/assets/saleque-icons/Warning";
 import KanbanView from "@/public/assets/saleque-icons/KanbanView";
 
-const TAB_NAMES = ["Overview", "AI Insights", "Notes"];
+const TAB_NAMES = ["Overview", "AI Insights", "Notes", "Attachments"];
 
 interface TaskDetailsComponentProps {
   task: Task;
@@ -187,6 +188,8 @@ const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) =>
         return <AiInsightContent insights={[]} />;
       case "Notes":
         return <NotesContent notes={[]} />;
+      case "Attachments":
+        return <AttachmentsContent parentKind="task" parentId={task.id} />;
       default:
         return null;
     }

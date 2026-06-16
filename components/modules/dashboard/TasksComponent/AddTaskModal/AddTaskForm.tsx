@@ -10,13 +10,17 @@ import { Label } from "@/components/ui/label"
 import { assigneeOptions, priorityOptions, relatedToOptions } from "./AddTaskData"
 import { TaskTagsInput } from "./TaskTagsInput"
 import { RichTextEditor } from "./RichTextEditor"
+import { AttachmentUploader } from "@/components/shared/AttachmentUploader"
+import type { UseAttachmentUploadReturn } from "@/hooks/useAttachmentUpload"
 
 interface AddTaskFormProps {
     /** Hide the tags input (e.g. in edit mode, where tag un-linking isn't supported). */
     showTags?: boolean;
+    /** Uploader instance — when provided, renders the Attachments field below tags. */
+    attachmentUploader?: UseAttachmentUploadReturn;
 }
 
-export const AddTaskForm = ({ showTags = true }: AddTaskFormProps) => {
+export const AddTaskForm = ({ showTags = true, attachmentUploader }: AddTaskFormProps) => {
     const { control } = useFormContext()
 
     return (
@@ -117,6 +121,20 @@ export const AddTaskForm = ({ showTags = true }: AddTaskFormProps) => {
                 />
                 
                 {showTags && <TaskTagsInput />}
+
+                {attachmentUploader && (
+                    <div className="space-y-3">
+                        <Label className="text-sm font-semibold text-foreground dark:text-white">
+                            Attachments
+                        </Label>
+                        <AttachmentUploader
+                            files={attachmentUploader.files}
+                            onFilesAdd={attachmentUploader.addFiles}
+                            onRemove={attachmentUploader.removeFile}
+                            label="Attach Files"
+                        />
+                    </div>
+                )}
             </div>
         </>
     )

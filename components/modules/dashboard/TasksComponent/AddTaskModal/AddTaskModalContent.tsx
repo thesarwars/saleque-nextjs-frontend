@@ -5,6 +5,7 @@ import { AddTaskForm } from "./AddTaskForm"
 import { Button } from "@/components/ui/button"
 import TasksList from "@/public/assets/saleque-icons/TasksList"
 import { X } from "lucide-react"
+import type { UseAttachmentUploadReturn } from "@/hooks/useAttachmentUpload"
 
 type TAddTaskModalContentProps = {
     onClose: () => void;
@@ -14,6 +15,8 @@ type TAddTaskModalContentProps = {
     submitLabel?: string;
     submittingLabel?: string;
     showTags?: boolean;
+    /** Uploader instance from useAttachmentUpload(). When provided, shows the attachment field. */
+    attachmentUploader?: UseAttachmentUploadReturn;
 }
 
 export const AddTaskModalContent = ({
@@ -24,6 +27,7 @@ export const AddTaskModalContent = ({
     submitLabel = "Create Task",
     submittingLabel = "Creating…",
     showTags = true,
+    attachmentUploader,
 }: TAddTaskModalContentProps) => {
     return (
         <div className="flex flex-col h-full max-h-[90vh]">
@@ -38,7 +42,7 @@ export const AddTaskModalContent = ({
                         <p className="text-sm text-muted-foreground mt-1 font-medium">{subheading}</p>
                     </div>
                 </div>
-                <button 
+                <button
                     type="button"
                     onClick={onClose}
                     className="p-2 hover:bg-muted dark:hover:bg-white/5 rounded-full transition-colors text-muted-foreground hover:text-foreground"
@@ -52,8 +56,8 @@ export const AddTaskModalContent = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6 relative">
                     {/* Vertical Divider Border */}
                     <div className="hidden md:block absolute left-1/2 top-4 bottom-4 w-px bg-border/50 dark:border-white/5 -translate-x-1/2" />
-                    
-                    <AddTaskForm showTags={showTags} />
+
+                    <AddTaskForm showTags={showTags} attachmentUploader={attachmentUploader} />
                 </div>
             </div>
 

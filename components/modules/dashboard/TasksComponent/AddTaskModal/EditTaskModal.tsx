@@ -13,6 +13,8 @@ import { AddTaskModalContent } from "./AddTaskModalContent"
 import { updateTask } from "@/lib/task/api"
 import { TaskConflict } from "@/lib/task/types"
 import type { Task, TaskUpdatePayload } from "@/lib/task/types"
+import { attachAttachments } from "@/lib/attachment/api"
+import { useAttachmentUpload } from "@/hooks/useAttachmentUpload"
 
 interface EditTaskModalProps {
     task: Task;
@@ -43,13 +45,17 @@ const buildDefaults = (task: Task) => {
 
 export const EditTaskModal = ({ task, open, onOpenChange, onSaved }: EditTaskModalProps) => {
     const [submitting, setSubmitting] = useState(false)
+    const attachmentUploader = useAttachmentUpload()
 
     const methods = useForm({ defaultValues: buildDefaults(task) })
 
     // Re-seed the form whenever the modal opens or the task identity changes,
     // so it always reflects the latest server values.
     useEffect(() => {
-        if (open) methods.reset(buildDefaults(task))
+        if (open) {
+            methods.reset(buildDefaults(task))
+            attachmentUploader.reset()
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, task.id, task.updatedAt])
 
@@ -95,6 +101,16 @@ export const EditTaskModal = ({ task, open, onOpenChange, onSaved }: EditTaskMod
         setSubmitting(true);
         try {
             await updateTask(task.id, updates, task.updatedAt);
+
+            // Link any files uploaded while the user edited the form.
+            const attachmentIds = attachmentUploader.attachmentIds;
+            if (attachmentIds.length > 0) {
+                await attachAttachments(attachmentIds, "task", task.id, "doc").catch(() => {
+                    toast.error("Task saved, but some attachments could not be linked. Retry from the task detail.");
+                });
+                attachmentUploader.reset();
+            }
+
             toast.success("Task updated.");
             onOpenChange(false);
             onSaved?.();
@@ -129,6 +145,7 @@ export const EditTaskModal = ({ task, open, onOpenChange, onSaved }: EditTaskMod
                             submitLabel="Save Changes"
                             submittingLabel="Saving…"
                             showTags={false}
+                            attachmentUploader={attachmentUploader}
                         />
                     </form>
                 </FormProvider>
