@@ -9,11 +9,21 @@ import { X } from "lucide-react"
 type TAddTaskModalContentProps = {
     onClose: () => void;
     submitting?: boolean;
+    heading?: string;
+    subheading?: string;
+    submitLabel?: string;
+    submittingLabel?: string;
+    showTags?: boolean;
 }
 
 export const AddTaskModalContent = ({
     onClose,
     submitting = false,
+    heading = "Add New Task",
+    subheading = "Create a new task with AI-powered suggestions for assignment and scheduling.",
+    submitLabel = "Create Task",
+    submittingLabel = "Creating…",
+    showTags = true,
 }: TAddTaskModalContentProps) => {
     return (
         <div className="flex flex-col h-full max-h-[90vh]">
@@ -24,8 +34,8 @@ export const AddTaskModalContent = ({
                          <TasksList className="w-6 h-6 text-foreground dark:text-white" />
                     </div>
                     <div>
-                        <h2 className="text-2xl font-bold text-foreground dark:text-white leading-tight font-sans">Add New Task</h2>
-                        <p className="text-sm text-muted-foreground mt-1 font-medium">Create a new task with AI-powered suggestions for assignment and scheduling.</p>
+                        <h2 className="text-2xl font-bold text-foreground dark:text-white leading-tight font-sans">{heading}</h2>
+                        <p className="text-sm text-muted-foreground mt-1 font-medium">{subheading}</p>
                     </div>
                 </div>
                 <button 
@@ -43,7 +53,7 @@ export const AddTaskModalContent = ({
                     {/* Vertical Divider Border */}
                     <div className="hidden md:block absolute left-1/2 top-4 bottom-4 w-px bg-border/50 dark:border-white/5 -translate-x-1/2" />
                     
-                    <AddTaskForm />
+                    <AddTaskForm showTags={showTags} />
                 </div>
             </div>
 
@@ -62,7 +72,7 @@ export const AddTaskModalContent = ({
                     disabled={submitting}
                     className="px-10 h-11 bg-[#2b2b2b] dark:bg-white/10 hover:bg-black dark:hover:bg-white/15 text-white font-semibold rounded-lg disabled:opacity-60"
                 >
-                    {submitting ? "Creating…" : "Create Task"}
+                    {submitting ? submittingLabel : submitLabel}
                 </Button>
             </div>
         </div>

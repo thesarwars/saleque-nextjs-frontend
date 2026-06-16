@@ -32,6 +32,8 @@ export interface TaskApiResponse {
   created_at: string;
   /** ISO datetime string — used as the ETag value for If-Match */
   updated_at: string;
+  /** ISO datetime string — start of the caller's running timer, null if none */
+  running_timer_started_at: string | null;
   tags: TaskTagApi[];
 }
 
@@ -67,6 +69,8 @@ export interface Task {
   lastUpdate: string;
   createdAt: string;
   updatedAt: string;
+  /** ISO datetime string — start of the caller's running timer, null if none */
+  runningTimerStartedAt: string | null;
   /** Tag names (display) */
   tags: string[];
   /** Tag ids (used for filtering by tag) */
@@ -107,6 +111,7 @@ export function toTaskUI(r: TaskApiResponse): Task {
     lastUpdate: _fmtDate(r.updated_at),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    runningTimerStartedAt: r.running_timer_started_at ?? null,
     tags: r.tags?.map((t) => t.name) ?? [],
     tagIds: r.tags?.map((t) => t.id) ?? [],
   };

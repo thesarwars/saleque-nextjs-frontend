@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/task/types";
 import { formatSeconds } from "../TasksTableRow";
+import EstimateEditor from "./EstimateEditor";
+import TaskActionsDropdown from "./TaskActionsDropdown";
 
 import { CheckCircle2 } from "lucide-react";
-import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import Tracker from "@/public/assets/saleque-icons/Tracker";
 import PlayCircle from "@/public/assets/saleque-icons/PlayCircle";
 import StopCircle from "@/public/assets/saleque-icons/StopCircle";
@@ -19,6 +20,8 @@ interface TaskDetailsHeaderProps {
   formatTime: (seconds: number | null) => string;
   onComplete: () => void;
   isCompleted: boolean;
+  onSaveEstimate: (seconds: number | null) => Promise<void>;
+  onRefresh?: () => void;
 }
 
 const getPriorityColor = (priority: string) => {
@@ -38,9 +41,9 @@ const TaskDetailsHeader = ({
   formatTime,
   onComplete,
   isCompleted,
+  onSaveEstimate,
+  onRefresh,
 }: TaskDetailsHeaderProps) => {
-  const [showOptions, setShowOptions] = useState(false);
-
   return (
     <div className="border-b border-border/50 dark:border-white/10 px-8 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 bg-white dark:bg-[#000000]">
       <div className="flex flex-col md:flex-row items-start md:items-center gap-6 md:gap-14 flex-1">
@@ -64,7 +67,11 @@ const TaskDetailsHeader = ({
           <div className="flex flex-wrap items-center gap-y-1 gap-x-2 text-xs font-medium text-muted-foreground">
             <span>Spent: {formatSeconds(task.spentSeconds)}</span>
             <span className="opacity-30">•</span>
-            <span>Estimate: {formatSeconds(task.estimateSeconds)}</span>
+            <EstimateEditor
+              seconds={task.estimateSeconds}
+              onSave={onSaveEstimate}
+              readOnly={isCompleted}
+            />
             <span className="opacity-30">•</span>
             <span>Due: {task.dueDisplay || "—"}</span>
           </div>
@@ -112,23 +119,7 @@ const TaskDetailsHeader = ({
           </button>
         )}
 
-        <div className="relative">
-          <button
-            onClick={() => setShowOptions((s) => !s)}
-            className="p-2.5 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-white/5 border border-border/50 dark:border-white/20 rounded-lg transition-colors"
-            aria-label="Task options"
-          >
-            <DotsThreeVertical width={18} height={18} color="currentColor" />
-          </button>
-          {showOptions && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setShowOptions(false)} />
-              <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-[#111111] border border-border/50 dark:border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden p-3 text-xs text-muted-foreground">
-                More actions coming soon.
-              </div>
-            </>
-          )}
-        </div>
+        <TaskActionsDropdown task={task} onRefresh={onRefresh} />
       </div>
     </div>
   );

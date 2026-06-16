@@ -42,9 +42,14 @@ const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) =>
   // ── Server-authoritative timer ───────────────────────────────────────────────
   // baseSpent = committed seconds; while running we add live client elapsed (a
   // display hint only — the server recomputes the real total on stop).
+  // Rehydrate a timer that was started before this mount (e.g. page refresh):
+  // the API reports running_timer_started_at when the caller has a live timer.
+  const initialStartedAtMs = task.runningTimerStartedAt
+    ? Date.parse(task.runningTimerStartedAt)
+    : null;
   const [baseSpent, setBaseSpent] = useState(task.spentSeconds);
-  const [running, setRunning] = useState(false);
-  const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
+  const [running, setRunning] = useState(initialStartedAtMs !== null);
+  const [startedAtMs, setStartedAtMs] = useState<number | null>(initialStartedAtMs);
   // `nowMs` is the clock source; only updated inside effects/handlers (never read
   // from Date.now() during render — keeps the component render-pure).
   const [nowMs, setNowMs] = useState(0);
@@ -108,6 +113,24 @@ const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) =>
       }
     }
   }, [task.id, task.updatedAt, onRefresh]);
+
+  const handleSaveEstimate = useCallback(
+    async (estimateSeconds: number | null) => {
+      try {
+        await updateTask(task.id, { estimate_seconds: estimateSeconds }, task.updatedAt);
+        toast.success("Estimate updated.");
+        onRefresh?.();
+      } catch (err) {
+        if (err instanceof TaskConflict) {
+          toast.error("This task changed elsewhere — refresh and try again.");
+        } else {
+          toast.error(err instanceof Error ? err.message : "Failed to update estimate.");
+        }
+        throw err; // keep the inline editor open so the user can retry
+      }
+    },
+    [task.id, task.updatedAt, onRefresh]
+  );
 
   const handleSaveDescription = useCallback(
     async (newDescription: string) => {
@@ -179,6 +202,8 @@ const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) =>
         formatTime={formatSeconds}
         onComplete={handleComplete}
         isCompleted={isCompleted}
+        onSaveEstimate={handleSaveEstimate}
+        onRefresh={onRefresh}
       />
 
       <DetailsTabs

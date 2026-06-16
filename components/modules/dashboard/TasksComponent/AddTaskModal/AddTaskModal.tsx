@@ -35,6 +35,8 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
             description: "",
             assignTo: "",
             dueDate: "",
+            estimateHours: "",
+            estimateMinutes: "",
             priority: defaultPriority || "Medium",
             relatedTo: "",
             tags: [],
@@ -73,6 +75,10 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
             const description = String(data.description ?? "").trim();
             if (description) payload.description = description;
             if (data.dueDate) payload.due_at = new Date(data.dueDate).toISOString();
+            // Estimate entered as hours + minutes; stored as total seconds.
+            const estimateSeconds =
+                (Number(data.estimateHours) || 0) * 3600 + (Number(data.estimateMinutes) || 0) * 60;
+            if (estimateSeconds > 0) payload.estimate_seconds = estimateSeconds;
             // assignTo/relatedTo come from demo option lists (non-UUID); only send
             // them when they are real ids.
             if (typeof data.assignTo === "string" && UUID_RE.test(data.assignTo)) {

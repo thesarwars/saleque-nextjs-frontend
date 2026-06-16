@@ -1,12 +1,12 @@
 "use client";
 
 import React, { memo } from "react";
-import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import ClockNew from "@/public/assets/saleque-icons/ClockNew";
 import Tracker from "@/public/assets/saleque-icons/Tracker";
 import type { Task } from "@/lib/task/types";
 import { formatSeconds } from "./TasksTableRow";
 import { cn } from "@/lib/utils";
+import TaskActionsDropdown from "./TaskDetails/TaskActionsDropdown";
 
 interface TasksCardContentProps {
   task: Task;
@@ -40,9 +40,19 @@ const TasksCardContentComponent = ({ task }: TasksCardContentProps) => {
             </p>
           )}
         </div>
-        <button className="text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors p-1 shrink-0">
-          <DotsThreeVertical width={20} height={20} color="currentColor" />
-        </button>
+        {/* Stop click/drag from reaching the wrapping Link + dnd-kit listeners. */}
+        <div
+          className="shrink-0"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <TaskActionsDropdown
+            task={task}
+            redirectOnDelete={false}
+            triggerClassName="text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors p-1 rounded-md"
+            iconSize={20}
+          />
+        </div>
       </div>
 
       <div className="border-b border-gray-200/60 dark:border-white/5 -mx-4" />
