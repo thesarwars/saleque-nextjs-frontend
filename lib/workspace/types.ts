@@ -77,3 +77,8 @@ export type RoleItem = {
   display_name: string;
   description?: string;
 };
+
+export type ForwardingAddressResponse = {
+  forwarding_address: string;
+  workspace_id: string;
+};

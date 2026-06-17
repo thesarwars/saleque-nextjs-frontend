@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile";
 import { listWorkspaces, updateWorkspace } from "@/lib/workspace/api";
 import type { WorkspaceItem } from "@/lib/workspace/types";
+import ForwardingAddressSection from "@/components/modules/dashboard/SettingsComponent/General/ForwardingAddressSection";
 
 const TIMEZONES = [
   { label: "UTC", value: "UTC" },
@@ -212,6 +213,8 @@ const SettingsGeneralComponent = () => {
           </Button>
         </div>
       </ReuseableForm>
+
+      <ForwardingAddressSection />
     </div>
   );
 };

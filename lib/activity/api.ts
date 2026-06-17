@@ -194,3 +194,46 @@ export async function listActivities(
     total: data.total,
   };
 }
+
+/**
+ * Shape for an item in the unmatched-email triage queue.
+ * Extends the base ActivityUI fields with email-specific payload fields
+ * surfaced directly for easy rendering without payload casting.
+ */
+export interface UnmatchedActivityUI extends ActivityUI {
+  from: string | null;
+  messageId: string | null;
+}
+
+function toUnmatchedActivityUI(r: ActivityApiResponse): UnmatchedActivityUI {
+  const base = toActivityUI(r);
+  const payload = (r.payload ?? {}) as Record<string, unknown>;
+  return {
+    ...base,
+    from: typeof payload.from === "string" ? payload.from : null,
+    messageId: typeof payload.message_id === "string" ? payload.message_id : null,
+  };
+}
+
+/**
+ * GET /activities/unmatched?cursor=<opt>&limit=<opt>
+ *
+ * Returns inbound emails that matched no record in the workspace —
+ * the "triage queue" shown on the /inbox page.
+ */
+export async function listUnmatchedActivities(
+  params: { cursor?: string; limit?: number } = {}
+): Promise<{ items: UnmatchedActivityUI[]; nextCursor: string | null; total: number }> {
+  const qs = new URLSearchParams();
+  if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.limit) qs.set("limit", String(params.limit));
+  const query = qs.toString();
+  const data = await apiFetch<ActivityListResponse>(
+    `/activities/unmatched${query ? `?${query}` : ""}`
+  );
+  return {
+    items: data.items.map(toUnmatchedActivityUI),
+    nextCursor: data.next_cursor,
+    total: data.total,
+  };
+}

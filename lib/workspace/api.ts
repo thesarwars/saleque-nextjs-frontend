@@ -1,6 +1,7 @@
 import { API_PROXY_PREFIX } from "@/lib/api/config";
 import type {
   AcceptInviteResponse,
+  ForwardingAddressResponse,
   InviteCreatePayload,
   InvitePreview,
   MemberListResponse,
@@ -189,4 +190,12 @@ export async function acceptInvite(
   token: string
 ): Promise<AcceptInviteResponse> {
   return apiFetch(`/invites/${token}/accept`, { method: "POST" });
+}
+
+// ── Email forwarding ──────────────────────────────────────────────────────────
+
+export async function getForwardingAddress(
+  workspaceId: string
+): Promise<ForwardingAddressResponse> {
+  return apiFetch(`/workspaces/${workspaceId}/forwarding-address`);
 }

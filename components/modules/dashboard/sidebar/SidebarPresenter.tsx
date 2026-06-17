@@ -12,6 +12,7 @@ import ToggleColSpan from "@/public/assets/saleque-icons/ToggleColSpan";
 import ArrowDown from "@/public/assets/saleque-icons/ArrowDown";
 import Search from "@/public/assets/saleque-icons/Search";
 import Inbox from "@/public/assets/saleque-icons/Inbox";
+import Email from "@/public/assets/saleque-icons/Email";
 import CalendarNew from "@/public/assets/saleque-icons/CalendarNew";
 import Analytics from "@/public/assets/saleque-icons/Analytics";
 import LeadChart from "@/public/assets/saleque-icons/LeadChart";
@@ -233,6 +234,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
           </button>
           <MenuItem icon={<HomeIcon />} label="Home" href="/" isOpen={isOpen} isActive={pathname === "/"} />
           <MenuItem icon={<Inbox />} label="Mailbox" href="/mail/inbox" isOpen={isOpen} isActive={pathname.startsWith("/mail")} />
+          <MenuItem icon={<Email />} label="Inbox" href="/inbox" isOpen={isOpen} isActive={pathname === "/inbox"} />
           <MenuItem icon={<CalendarNew />} label="Calendar" href="/calendar" isOpen={isOpen} isActive={pathname.startsWith("/calendar")} />
           <MenuItem icon={<Analytics />} label="Analytics" href="/analytics" isOpen={isOpen} isActive={pathname.startsWith("/analytics")} />
         </div>
