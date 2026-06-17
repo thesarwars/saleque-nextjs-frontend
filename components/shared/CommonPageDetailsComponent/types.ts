@@ -2,13 +2,44 @@
 
 import React from "react";
 
+/**
+ * Canonical activity UI kinds. Mirrors the backend `kind` set; "unknown" is the
+ * generic fallback used when the backend introduces a kind the client doesn't yet
+ * render — we must never silently coerce an unrecognised kind to "notes".
+ */
+export type ActivityUIType =
+  | "notes"
+  | "Email"
+  | "Call"
+  | "Meeting"
+  | "task_completed"
+  | "status_change"
+  | "Form"
+  | "webinar"
+  | "system"
+  | "unknown";
+
+export interface ActivityActor {
+  /** null for inbound / system-generated activities (e.g. an inbound email). */
+  id: string | null;
+  name: string;
+  /** Optional avatar URL; falls back to initials/system avatar when absent. */
+  avatarUrl?: string | null;
+}
+
 export interface Activity {
   id: string;
-  type: "webinar" | "Email" | "Form" | "Meeting" | "Call" | "notes";
+  type: ActivityUIType;
   title: string;
   date: string;
   time?: string;
   description: string;
+  /** ISO timestamp the activity occurred at (UTC) — drives day grouping. */
+  occurredAt?: string;
+  /** Who performed the activity; null actor → inbound/system. */
+  actor?: ActivityActor | null;
+  /** Whether this row may be edited/deleted inline (notes only, by convention). */
+  editable?: boolean;
 }
 
 export interface Insight {

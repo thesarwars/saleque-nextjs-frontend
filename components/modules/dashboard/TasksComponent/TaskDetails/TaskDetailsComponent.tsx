@@ -200,7 +200,10 @@ const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) =>
         return (
           <div className="flex flex-col gap-10">
             <TaskDescription description={task.description ?? ""} onSave={handleSaveDescription} />
-            <ActivityTimeline timeline={[]} />
+            <ActivityTimeline
+              parentKind="task"
+              parentId={task.id}
+            />
           </div>
         );
       case "AI Insights":

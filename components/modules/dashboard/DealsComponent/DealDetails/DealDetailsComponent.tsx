@@ -43,8 +43,7 @@ import KanbanView from "@/public/assets/saleque-icons/KanbanView";
 import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 
 // Types
-import type { Activity as ActivityUI, Insight } from "@/components/shared/CommonPageDetailsComponent/types";
-import { listActivities } from "@/lib/activity/api";
+import type { Insight } from "@/components/shared/CommonPageDetailsComponent/types";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -223,15 +222,11 @@ const InlineEditDrawer = ({ deal, field, onClose, onSaved }: InlineEditDrawerPro
 interface TabContentRendererProps {
   activeTab: TabName;
   deal: Deal;
-  activities: ActivityUI[];
-  onActivityAdded: () => void;
 }
 
 const TabContentRenderer = ({
   activeTab,
   deal,
-  activities,
-  onActivityAdded,
 }: TabContentRendererProps) => {
   const insights = toInsights(deal.aiInsights);
 
@@ -239,10 +234,8 @@ const TabContentRenderer = ({
     case "Overview":
       return (
         <ActivityTimeline
-          timeline={activities}
           parentKind="deal"
           parentId={deal.id}
-          onActivityAdded={onActivityAdded}
         />
       );
     case "AI Insights":
@@ -299,8 +292,6 @@ const DealDetailsComponent = ({
   );
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [editField, setEditField] = useState<EditField | null>(null);
-  const [activities, setActivities] = useState<ActivityUI[]>([]);
-  const [activitiesVersion, setActivitiesVersion] = useState(0);
   // Win/Lose modal state (T10 / STORY-031)
   const [winLoseMode, setWinLoseMode] = useState<WinLoseMode | null>(null);
   // Deal pipeline stages keyed by id — used to render the human-readable
@@ -327,13 +318,6 @@ const DealDetailsComponent = ({
 
   // A deal is in a terminal stage once closedAt is set (set by backend on win/lose).
   const isTerminal = deal.closedAt !== null;
-
-  // Load activities for this deal
-  useEffect(() => {
-    listActivities("deal", deal.id)
-      .then((res) => setActivities(res.items))
-      .catch(() => {});
-  }, [deal.id, activitiesVersion]);
 
   const handleSaved = (updated: Deal) => {
     setEditedDeal(updated);
@@ -515,8 +499,6 @@ const DealDetailsComponent = ({
           <TabContentRenderer
             activeTab={activeTab}
             deal={deal}
-            activities={activities}
-            onActivityAdded={() => setActivitiesVersion((v) => v + 1)}
           />
         </div>
 

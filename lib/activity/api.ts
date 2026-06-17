@@ -1,12 +1,27 @@
 import { API_PROXY_PREFIX } from "@/lib/api/config";
 import { getClientAccessToken } from "@/lib/auth/userProfile";
 import { getNewAccessToken } from "@/services/authServices";
-import type { Activity as ActivityUI } from "@/components/shared/CommonPageDetailsComponent/types";
+import type {
+  Activity as ActivityUI,
+  ActivityUIType,
+} from "@/components/shared/CommonPageDetailsComponent/types";
+
+/** Actor info the API may embed alongside an activity (shape is best-effort). */
+export interface ActivityActorApi {
+  id?: string | null;
+  user_id?: string | null;
+  full_name?: string | null;
+  name?: string | null;
+  email?: string | null;
+  avatar_url?: string | null;
+}
 
 export interface ActivityApiResponse {
   id: string;
   workspace_id: string;
   actor_user_id: string | null;
+  /** Optional embedded actor record; absent on older/leaner responses. */
+  actor?: ActivityActorApi | null;
   parent_kind: string;
   parent_id: string | null;
   kind: string;
@@ -63,20 +78,49 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   return text ? (JSON.parse(text) as T) : ({} as T);
 }
 
-const KIND_TO_UI: Record<string, ActivityUI["type"]> = {
+/**
+ * Maps every backend `kind` to a UI type. An unknown kind MUST map to "unknown"
+ * (a generic fallback) — never silently to "notes", which would let it be edited
+ * /deleted as a note. Keep this in sync with the backend activity kind set.
+ */
+export const KIND_TO_UI: Record<string, ActivityUIType> = {
   note: "notes",
   email: "Email",
   call: "Call",
   meeting: "Meeting",
+  task_completed: "task_completed",
+  status_change: "status_change",
+  form: "Form",
+  webinar: "webinar",
+  system: "system",
 };
+
+function actorFromResponse(r: ActivityApiResponse): ActivityUI["actor"] {
+  // Inbound / system-generated activities have no actor user.
+  if (!r.actor && !r.actor_user_id) return null;
+  const a = r.actor ?? {};
+  const id = a.id ?? a.user_id ?? r.actor_user_id ?? null;
+  if (!id) return null;
+  const name =
+    a.full_name ||
+    a.name ||
+    a.email ||
+    `User ${id.slice(0, 8)}`;
+  return { id, name, avatarUrl: a.avatar_url ?? null };
+}
 
 export function toActivityUI(r: ActivityApiResponse): ActivityUI {
   const occurred = new Date(r.occurred_at);
+  const type: ActivityUIType = KIND_TO_UI[r.kind] ?? "unknown";
   return {
     id: r.id,
-    type: KIND_TO_UI[r.kind] ?? "notes",
-    title: r.subject || r.kind.replace("_", " "),
+    type,
+    title: r.subject || r.kind.replace(/_/g, " "),
     description: r.body ?? "",
+    occurredAt: r.occurred_at,
+    actor: actorFromResponse(r),
+    // Only notes are user-authored content we allow editing/soft-deleting.
+    editable: type === "notes",
     date: occurred.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
     time: occurred.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
   };
@@ -89,6 +133,16 @@ export interface CreateActivityPayload {
   subject?: string;
   body?: string;
   occurred_at?: string;
+  /**
+   * Email local-parts (the part before "@") of @-mentioned workspace members,
+   * e.g. ["alice", "bob"].
+   *
+   * NOTE: the backend currently derives mentions by scanning @local-part tokens
+   * in `body` via regex (`@([\w.\-]+)` matched against email local-parts). This
+   * field is sent for forward-compatibility but is presently ignored server-side.
+   * The authoritative mention signal is the @local-part tokens embedded in `body`.
+   */
+  mentions?: string[];
 }
 
 export async function createActivity(payload: CreateActivityPayload): Promise<ActivityUI> {
@@ -97,6 +151,32 @@ export async function createActivity(payload: CreateActivityPayload): Promise<Ac
     body: JSON.stringify(payload),
   });
   return toActivityUI(data);
+}
+
+/**
+ * Backend `ActivityUpdateIn` schema: `{ body: str }` only (required, min_length=1).
+ * `subject` and `mentions` are NOT accepted by the server — omit them.
+ */
+export interface EditActivityPayload {
+  /** New note body (HTML/text). Notes only — other kinds are immutable. Required by the backend. */
+  body: string;
+}
+
+/** PATCH /activities/{id} — edit a note's body. */
+export async function editActivity(
+  id: string,
+  payload: EditActivityPayload
+): Promise<ActivityUI> {
+  const data = await apiFetch<ActivityApiResponse>(`/activities/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+  return toActivityUI(data);
+}
+
+/** DELETE /activities/{id} — soft-deletes the activity server-side. */
+export async function deleteActivity(id: string): Promise<void> {
+  await apiFetch<void>(`/activities/${id}`, { method: "DELETE" });
 }
 
 export async function listActivities(

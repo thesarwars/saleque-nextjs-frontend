@@ -6,11 +6,9 @@ import { toast } from "sonner";
 import type { Account } from "@/lib/account/types";
 import type { Lead } from "@/lib/lead/types";
 import type { Deal } from "@/lib/deal/types";
-import type { Activity } from "@/components/shared/CommonPageDetailsComponent/types";
 import type { CustomFieldValue } from "@/lib/custom-field/types";
 import { deleteAccount, getAccountContacts, getAccountDeals } from "@/lib/account/api";
 import { getCustomFieldValues } from "@/lib/custom-field/api";
-import { listActivities } from "@/lib/activity/api";
 import { EditAccountModal } from "../EditAccountModal/EditAccountModal";
 import DeleteConfirmationModal from "@/components/shared/CommonPageComponent/DeleteConfirmationModal";
 import { usePermission } from "@/lib/permissions/usePermission";
@@ -73,9 +71,7 @@ interface TabContentRendererProps {
   account: Account;
   contacts: Lead[];
   deals: Deal[];
-  activities: Activity[];
   onContactsChanged: () => void;
-  onActivityAdded: () => void;
   onDealsChanged: () => void;
 }
 
@@ -84,9 +80,7 @@ const TabContentRenderer = ({
   account,
   contacts,
   deals,
-  activities,
   onContactsChanged,
-  onActivityAdded,
   onDealsChanged,
 }: TabContentRendererProps) => {
   // Normalize tab name for comparison (strip counts like "(2)")
@@ -96,10 +90,8 @@ const TabContentRenderer = ({
     case "Overview":
       return (
         <ActivityTimeline
-          timeline={activities}
           parentKind="account"
           parentId={account.id}
-          onActivityAdded={onActivityAdded}
         />
       );
     case "AI Insights":
@@ -142,11 +134,9 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
   const router = useRouter();
   const [contacts, setContacts] = useState<Lead[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
-  const [activities, setActivities] = useState<Activity[]>([]);
   const [customFieldValues, setCustomFieldValues] = useState<CustomFieldValue[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [contactsVersion, setContactsVersion] = useState(0);
-  const [activitiesVersion, setActivitiesVersion] = useState(0);
   const [dealsVersion, setDealsVersion] = useState(0);
   const [addDealOpen, setAddDealOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -166,12 +156,6 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
       .then((res) => setDeals(res.items))
       .catch(() => {});
   }, [account.id, dealsVersion]);
-
-  useEffect(() => {
-    listActivities("account", account.id)
-      .then((res) => setActivities(res.items))
-      .catch(() => {});
-  }, [account.id, activitiesVersion]);
 
   useEffect(() => {
     getCustomFieldValues("account", account.id)
@@ -312,9 +296,7 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
             account={account}
             contacts={contacts}
             deals={deals}
-            activities={activities}
             onContactsChanged={() => setContactsVersion((v) => v + 1)}
-            onActivityAdded={() => setActivitiesVersion((v) => v + 1)}
             onDealsChanged={handleDealsChanged}
           />
         </div>
