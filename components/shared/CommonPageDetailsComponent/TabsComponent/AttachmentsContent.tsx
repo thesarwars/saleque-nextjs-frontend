@@ -33,12 +33,15 @@ interface AttachmentRowProps {
 const AttachmentRow = React.memo(({ attachment, onDelete }: AttachmentRowProps) => {
   const isImage = attachment.mimeType.startsWith("image/");
   const downloadUrl = resolveAttachmentUrl(attachment);
+  // Fall back to the file-type icon if the image fails to load (e.g. the
+  // underlying storage object is missing — orphaned row, expired URL).
+  const [imgError, setImgError] = useState(false);
 
   return (
     <div className="flex items-center gap-4 px-5 py-3.5 group hover:bg-muted/40 dark:hover:bg-white/5 transition-colors">
       {/* Thumbnail or file icon */}
       <div className="w-10 h-10 rounded-lg border border-border/50 dark:border-white/10 bg-muted/30 dark:bg-white/5 flex items-center justify-center shrink-0 overflow-hidden">
-        {isImage ? (
+        {isImage && !imgError ? (
           // Plain <img>: presigned S3 URLs (arbitrary host + query sig) don't fit
           // next/image's hostname allowlist.
           // eslint-disable-next-line @next/next/no-img-element
@@ -48,6 +51,7 @@ const AttachmentRow = React.memo(({ attachment, onDelete }: AttachmentRowProps) 
             width={40}
             height={40}
             className="w-full h-full object-cover"
+            onError={() => setImgError(true)}
           />
         ) : (
           <span className="text-muted-foreground">

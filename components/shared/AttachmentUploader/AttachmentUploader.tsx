@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { Paperclip, X, FileText, File, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { UploadedFile } from "@/hooks/useAttachmentUpload";
@@ -32,6 +32,8 @@ const AttachmentChip = React.memo(({ file, onRemove }: ChipProps) => {
   const isImage = file.mimeType.startsWith("image/");
   const isDone = file.status === "done";
   const isError = file.status === "error";
+  // Fall back to the file-type icon if the thumbnail fails to load.
+  const [imgError, setImgError] = useState(false);
 
   return (
     <div
@@ -44,7 +46,7 @@ const AttachmentChip = React.memo(({ file, onRemove }: ChipProps) => {
       {/* Thumbnail / icon / spinner */}
       {file.status === "uploading" ? (
         <Loader2 className="w-4 h-4 shrink-0 animate-spin text-muted-foreground" />
-      ) : isImage && isDone && file.url ? (
+      ) : isImage && isDone && file.url && !imgError ? (
         // Plain <img>: presigned S3 URLs use arbitrary hosts + query sigs that
         // next/image's hostname allowlist can't easily accommodate.
         // eslint-disable-next-line @next/next/no-img-element
@@ -54,6 +56,7 @@ const AttachmentChip = React.memo(({ file, onRemove }: ChipProps) => {
           width={32}
           height={32}
           className="w-8 h-8 rounded object-cover shrink-0"
+          onError={() => setImgError(true)}
         />
       ) : (
         <span className={cn("shrink-0", isError ? "text-red-400" : "text-muted-foreground")}>

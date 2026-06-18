@@ -8,12 +8,15 @@ import {
   Loader2,
   Upload,
   AlertCircle,
+  Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
   listAttachments,
   uploadAttachment,
+  deleteAttachment,
   resolveAttachmentUrl,
 } from "@/lib/attachment/api";
 import type { Attachment } from "@/lib/attachment/types";
@@ -48,47 +51,85 @@ interface MediaCardProps {
   attachment: Attachment;
   selected: boolean;
   uploading?: boolean;
+  deleting?: boolean;
   onToggle: (id: string) => void;
+  onView: (att: Attachment) => void;
+  onDelete: (att: Attachment) => void;
 }
 
 const MediaCard = React.memo(
-  ({ attachment, selected, uploading = false, onToggle }: MediaCardProps) => {
+  ({
+    attachment,
+    selected,
+    uploading = false,
+    deleting = false,
+    onToggle,
+    onView,
+    onDelete,
+  }: MediaCardProps) => {
     const isImage = attachment.mimeType.startsWith("image/");
     const url = resolveAttachmentUrl(attachment);
+    // Fall back to the file-type icon when the image object can't be loaded.
+    const [imgError, setImgError] = useState(false);
+    // Two-step delete confirm so a single mis-click can't destroy a file.
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const canPreview = isImage && !imgError;
+
+    const handleThumbClick = () => {
+      if (uploading || deleting) return;
+      // Clicking the image opens the full-screen viewer; other files toggle
+      // selection (there's nothing to preview).
+      if (canPreview) onView(attachment);
+      else onToggle(attachment.id);
+    };
+
+    const handleDeleteClick = (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (deleting) return;
+      if (!confirmDelete) {
+        setConfirmDelete(true);
+        setTimeout(() => setConfirmDelete(false), 3000);
+        return;
+      }
+      setConfirmDelete(false);
+      onDelete(attachment);
+    };
 
     return (
-      <button
-        type="button"
-        onClick={() => !uploading && onToggle(attachment.id)}
-        disabled={uploading}
-        aria-pressed={selected}
-        aria-label={attachment.name}
+      <div
         className={cn(
-          "relative flex flex-col overflow-hidden rounded-lg border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "relative flex flex-col overflow-hidden rounded-lg border transition-all group",
           "bg-muted/30 dark:bg-white/5",
           selected
             ? "border-primary ring-2 ring-primary/40"
             : "border-border/50 dark:border-white/10 hover:border-border dark:hover:border-white/30",
-          uploading && "opacity-60 cursor-wait"
+          (uploading || deleting) && "opacity-60"
         )}
       >
-        {/* Thumbnail area */}
-        <div className="aspect-square w-full flex items-center justify-center overflow-hidden bg-muted/40 dark:bg-white/5">
-          {uploading ? (
+        {/* Thumbnail area (click → view image / select file) */}
+        <button
+          type="button"
+          onClick={handleThumbClick}
+          disabled={uploading || deleting}
+          aria-label={canPreview ? `Preview ${attachment.name}` : attachment.name}
+          className="aspect-square w-full flex items-center justify-center overflow-hidden bg-muted/40 dark:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-wait"
+        >
+          {uploading || deleting ? (
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-          ) : isImage ? (
+          ) : canPreview ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={url}
               alt={attachment.name}
               className="w-full h-full object-cover"
+              onError={() => setImgError(true)}
             />
           ) : (
             <span className="text-muted-foreground">
               <NonImageIcon mimeType={attachment.mimeType} />
             </span>
           )}
-        </div>
+        </button>
 
         {/* Name + size */}
         <div className="px-2 py-1.5 flex flex-col min-w-0">
@@ -99,17 +140,54 @@ const MediaCard = React.memo(
             {attachment.name}
           </span>
           <span className="text-[10px] text-muted-foreground leading-none mt-0.5">
-            {uploading ? "Uploading…" : formatBytes(attachment.sizeBytes)}
+            {uploading
+              ? "Uploading…"
+              : deleting
+                ? "Deleting…"
+                : formatBytes(attachment.sizeBytes)}
           </span>
         </div>
 
-        {/* Selection badge */}
-        {selected && (
-          <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-primary flex items-center justify-center shadow">
-            <Check className="w-3 h-3 text-primary-foreground" />
-          </span>
+        {/* Selection checkbox (top-left) */}
+        {!uploading && !deleting && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle(attachment.id);
+            }}
+            aria-pressed={selected}
+            aria-label={selected ? "Deselect file" : "Select file"}
+            className={cn(
+              "absolute top-1.5 left-1.5 w-5 h-5 rounded-full flex items-center justify-center shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              selected
+                ? "bg-primary text-primary-foreground"
+                : "bg-black/40 text-white/90 opacity-0 group-hover:opacity-100 hover:bg-black/60"
+            )}
+          >
+            {selected && <Check className="w-3 h-3" />}
+          </button>
         )}
-      </button>
+
+        {/* Delete (top-right) — two-step confirm */}
+        {!uploading && (
+          <button
+            type="button"
+            onClick={handleDeleteClick}
+            disabled={deleting}
+            aria-label={confirmDelete ? `Confirm delete ${attachment.name}` : `Delete ${attachment.name}`}
+            title={confirmDelete ? "Click again to delete" : "Delete file"}
+            className={cn(
+              "absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center shadow transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500",
+              confirmDelete
+                ? "bg-red-600 text-white opacity-100 scale-110"
+                : "bg-black/40 text-white/90 opacity-0 group-hover:opacity-100 hover:bg-red-600 hover:text-white"
+            )}
+          >
+            <Trash2 className="w-3 h-3" />
+          </button>
+        )}
+      </div>
     );
   }
 );
@@ -190,6 +268,10 @@ export const AttachmentPickerModal = ({
   // Multi-select
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
+  // Full-screen image viewer + in-flight deletes
+  const [viewer, setViewer] = useState<Attachment | null>(null);
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
+
   // ── Load workspace library on open ──────────────────────────────────────────
   const loadLibrary = useCallback(() => {
     setLibraryLoading(true);
@@ -220,6 +302,8 @@ export const AttachmentPickerModal = ({
       setPending([]);
       setLibrary([]);
       setLibraryError(null);
+      setViewer(null);
+      setDeletingIds(new Set());
     }
   }, [open, loadLibrary]);
 
@@ -234,6 +318,40 @@ export const AttachmentPickerModal = ({
       }
       return next;
     });
+  }, []);
+
+  // ── Open the full-screen viewer ────────────────────────────────────────────────
+  const handleView = useCallback((att: Attachment) => {
+    setViewer(att);
+  }, []);
+
+  // ── Delete (soft) from the workspace library ────────────────────────────────────
+  const handleDelete = useCallback((att: Attachment) => {
+    setDeletingIds((prev) => new Set(prev).add(att.id));
+    deleteAttachment(att.id)
+      .then(() => {
+        setLibrary((prev) => prev.filter((a) => a.id !== att.id));
+        setSelectedIds((prev) => {
+          if (!prev.has(att.id)) return prev;
+          const next = new Set(prev);
+          next.delete(att.id);
+          return next;
+        });
+        setViewer((cur) => (cur?.id === att.id ? null : cur));
+        toast.success(`Deleted "${att.name}".`);
+      })
+      .catch((err: unknown) => {
+        toast.error(
+          err instanceof Error ? err.message : `Failed to delete "${att.name}".`
+        );
+      })
+      .finally(() => {
+        setDeletingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(att.id);
+          return next;
+        });
+      });
   }, []);
 
   // ── Upload from device ────────────────────────────────────────────────────────
@@ -293,6 +411,7 @@ export const AttachmentPickerModal = ({
   const selectedCount = selectedIds.size;
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         overlayClassName="bg-black/40 backdrop-blur-sm"
@@ -378,7 +497,10 @@ export const AttachmentPickerModal = ({
                   key={att.id}
                   attachment={att}
                   selected={selectedIds.has(att.id)}
+                  deleting={deletingIds.has(att.id)}
                   onToggle={handleToggle}
+                  onView={handleView}
+                  onDelete={handleDelete}
                 />
               ))}
               {/* In-progress upload placeholders (before server id arrives) */}
@@ -417,5 +539,49 @@ export const AttachmentPickerModal = ({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    {/* Full-screen image viewer */}
+    <Dialog
+      open={!!viewer}
+      onOpenChange={(o) => {
+        if (!o) setViewer(null);
+      }}
+    >
+      <DialogContent
+        overlayClassName="bg-black/80 backdrop-blur-sm"
+        className="flex flex-col items-center justify-center w-[calc(100vw-2rem)] max-w-5xl max-h-[92vh] p-0 overflow-hidden bg-transparent border-0 shadow-none"
+        showCloseButton={false}
+      >
+        <DialogHeader className="sr-only">
+          <DialogTitle>{viewer?.name ?? "Image preview"}</DialogTitle>
+          <DialogDescription>Full-screen attachment preview.</DialogDescription>
+        </DialogHeader>
+        {viewer && (
+          <>
+            <button
+              type="button"
+              onClick={() => setViewer(null)}
+              aria-label="Close preview"
+              className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={resolveAttachmentUrl(viewer)}
+              alt={viewer.name}
+              className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl"
+            />
+            <div className="mt-3 px-4 py-2 rounded-lg bg-black/60 text-white text-sm font-medium max-w-full truncate">
+              {viewer.name}
+              <span className="text-white/60 ml-2 text-xs">
+                {formatBytes(viewer.sizeBytes)}
+              </span>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+    </>
   );
 };
