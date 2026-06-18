@@ -58,32 +58,3 @@ export const FIELD_TYPES: TFieldType[] = [
     icon: 'M',
   },
 ];
-
-export const initialCustomFields: TCustomField[] = [
-  { 
-    id: 'industry-1', 
-    name: 'Primary Industry', 
-    type: 'single-select', 
-    isRequired: true, 
-    options: [
-      { label: 'Technology', value: 'tech' }, 
-      { label: 'Healthcare', value: 'healthcare' },
-      { label: 'Finance', value: 'finance' }
-    ] 
-  },
-  { 
-    id: 'tech-stack-1', 
-    name: 'Technology Stack', 
-    type: 'multi-select', 
-    isRequired: false, 
-    options: [
-      { label: 'React', value: 'react' }, 
-      { label: 'Node.js', value: 'node' },
-      { label: 'PostgreSQL', value: 'postgres' }
-    ] 
-  },
-  { id: 'followup-date-1', name: 'Next Follow-up', type: 'date', isRequired: false },
-  { id: 'decision-maker-1', name: 'Is Decision Maker', type: 'boolean', isRequired: false },
-  { id: 'linkedin-1', name: 'LinkedIn Profile', type: 'text', isRequired: false },
-  { id: 'budget-1', name: 'Budget Range', type: 'number', isRequired: false },
-];

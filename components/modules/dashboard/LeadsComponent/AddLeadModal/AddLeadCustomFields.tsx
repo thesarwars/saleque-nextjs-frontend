@@ -18,27 +18,26 @@ import { toast } from "sonner"
 const PAGE_SIZE = 10
 
 const FIELD_TYPES = [
-    { value: "text",         label: "Text" },
-    { value: "number",       label: "Number" },
-    { value: "boolean",      label: "Boolean" },
-    { value: "date",         label: "Date" },
-    { value: "select",       label: "Select" },
-    { value: "multi_select", label: "Multi Select" },
-    { value: "url",          label: "URL" },
+    { value: "text",          label: "Text" },
+    { value: "number",        label: "Number" },
+    { value: "boolean",       label: "Boolean" },
+    { value: "date",          label: "Date" },
+    { value: "single_select", label: "Single Select" },
+    { value: "multi_select",  label: "Multi Select" },
 ] as const
 
 type FieldTypeValue = typeof FIELD_TYPES[number]["value"]
 
 const TYPE_LABEL: Record<string, string> = {
     text: "TEXT", number: "NUMBER", boolean: "BOOLEAN",
-    date: "DATE", select: "SELECT", multi_select: "MULTI", url: "URL",
+    date: "DATE", single_select: "SELECT", multi_select: "MULTI",
 }
 
 export function toTCustomField(cf: CustomField): TCustomField {
     return {
         id: cf.id,
         name: cf.name,
-        type: (cf.fieldType === "multi_select" || cf.fieldType === "url" ? "text" : cf.fieldType) as TCustomField["type"],
+        type: (cf.fieldType === "multi_select" ? "text" : cf.fieldType) as TCustomField["type"],
         isRequired: cf.isRequired,
         options: cf.options ? cf.options.map(o => ({ label: o, value: o.toLowerCase() })) : undefined,
     }
@@ -74,9 +73,9 @@ export const AddLeadCustomFields = ({ dynamicFields, setDynamicFields }: Props) 
     const [editingField, setEditingField] = useState<CustomField | null>(null)
     const [deletingId, setDeletingId] = useState<string | null>(null)
 
-    const needsOptions = formType === "select" || formType === "multi_select"
+    const needsOptions = formType === "single_select" || formType === "multi_select"
     const editNeedsOptions = editingField
-        ? editingField.fieldType === "select" || editingField.fieldType === "multi_select"
+        ? editingField.fieldType === "single_select" || editingField.fieldType === "multi_select"
         : false
 
     const fetchFields = useCallback(async (q: string, off: number, append: boolean) => {
@@ -164,11 +163,23 @@ export const AddLeadCustomFields = ({ dynamicFields, setDynamicFields }: Props) 
         if (editNeedsOptions && formOptions.length === 0) { toast.error("Add at least one option"); return }
         setSaving(true)
         try {
-            const updated = await updateCustomField(editingField.id, {
+            const payload = {
                 name,
                 is_required: formRequired,
                 options: editNeedsOptions ? formOptions : undefined,
-            })
+            }
+            let updated: CustomField
+            try {
+                updated = await updateCustomField(editingField.id, payload)
+            } catch (e) {
+                // Removing a select option needs confirmation (backend 409s).
+                const msg = e instanceof Error ? e.message : ""
+                if (!/confirm/i.test(msg)) throw e
+                if (!window.confirm(`${msg}\n\nExisting values using the removed option(s) will be cleared. Continue?`)) {
+                    setSaving(false); return
+                }
+                updated = await updateCustomField(editingField.id, { ...payload, confirm_option_removal: true })
+            }
             toast.success(`"${updated.name}" updated`)
             setAllFields(prev => prev.map(f => f.id === updated.id ? updated : f))
             // also update in dynamic fields if already added

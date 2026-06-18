@@ -10,6 +10,7 @@ import {
   updateCustomField,
   deleteCustomField,
 } from "@/lib/custom-field/api";
+import type { CustomField } from "@/lib/custom-field/types";
 import {
   toTCustomField,
   toCreatePayload,
@@ -108,7 +109,21 @@ const CustomFieldsComponent = () => {
   const handleSaveEdit = useCallback(async (updated: TCustomField): Promise<boolean> => {
     setSaving(true);
     try {
-      const res = await updateCustomField(updated.id, toUpdatePayload(updated));
+      const payload = toUpdatePayload(updated);
+      let res: CustomField;
+      try {
+        res = await updateCustomField(updated.id, payload);
+      } catch (err) {
+        // Removing a select option needs explicit confirmation: the backend
+        // 409s, then we re-send with confirm_option_removal to null the values.
+        const msg = err instanceof Error ? err.message : "";
+        if (!/confirm/i.test(msg)) throw err;
+        const proceed = window.confirm(
+          `${msg}\n\nExisting values using the removed option(s) will be cleared. Continue?`
+        );
+        if (!proceed) return false;
+        res = await updateCustomField(updated.id, { ...payload, confirm_option_removal: true });
+      }
       toast.success(`"${res.name}" updated`);
       const ui = toTCustomField(res);
       setFields((prev) => prev.map((f) => (f.id === ui.id ? ui : f)));

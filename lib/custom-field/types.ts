@@ -2,7 +2,7 @@ export interface CustomFieldApiResponse {
   id: string;
   workspace_id: string;
   name: string;
-  field_type: "text" | "number" | "boolean" | "date" | "select" | "multi_select" | "url";
+  field_type: "text" | "number" | "boolean" | "date" | "single_select" | "multi_select";
   is_required: boolean;
   applies_to: string[];
   // backend stores select options as { choices: [...] }; older data may be a flat array
@@ -42,8 +42,12 @@ export interface CustomFieldCreatePayload {
 
 export interface CustomFieldUpdatePayload {
   name?: string;
+  field_type?: CustomFieldApiResponse["field_type"];
   is_required?: boolean;
   options?: string[];
+  // Opt-in to nulling existing values when removing a select option (backend
+  // returns 409 without it). See STORY-040.
+  confirm_option_removal?: boolean;
 }
 
 export interface CustomFieldValueApiResponse {

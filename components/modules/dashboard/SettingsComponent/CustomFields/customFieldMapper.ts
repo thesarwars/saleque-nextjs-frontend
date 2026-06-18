@@ -13,9 +13,8 @@ const API_TO_UI_TYPE: Record<CustomField["fieldType"], TCustomFieldType> = {
   number: "number",
   date: "date",
   boolean: "boolean",
-  select: "single-select",
+  single_select: "single-select",
   multi_select: "multi-select",
-  url: "text", // no dedicated UI type — surface as text
 };
 
 const UI_TO_API_TYPE: Record<TCustomFieldType, CustomField["fieldType"]> = {
@@ -23,7 +22,7 @@ const UI_TO_API_TYPE: Record<TCustomFieldType, CustomField["fieldType"]> = {
   number: "number",
   date: "date",
   boolean: "boolean",
-  "single-select": "select",
+  "single-select": "single_select",
   "multi-select": "multi_select",
 };
 
