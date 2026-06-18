@@ -90,9 +90,19 @@ export const AddLeadCustomFields = ({ dynamicFields, setDynamicFields }: Props) 
         }
     }, [])
 
+    // Reset list state when the dialog opens — a render-time guard rather than an
+    // effect, which avoids react-hooks/set-state-in-effect cascading renders.
+    const [prevOpen, setPrevOpen] = useState(open)
+    if (open !== prevOpen) {
+        setPrevOpen(open)
+        if (open) { setSearch(""); setOffset(0); setAllFields([]) }
+    }
+
     useEffect(() => {
         if (!open) return
-        setSearch(""); setOffset(0); setAllFields([])
+        // Fetching when the dialog opens is a legitimate effect (syncing with an
+        // external system); the loading setState inside fetchFields is expected.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchFields("", 0, false)
     }, [open, fetchFields])
 

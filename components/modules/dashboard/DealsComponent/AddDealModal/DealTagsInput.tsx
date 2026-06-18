@@ -6,11 +6,14 @@ import { X, Plus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { toast } from "sonner"
 import { listTags } from "@/lib/tag/api"
 import type { Tag } from "@/lib/tag/types"
+import { usePermission } from "@/lib/permissions/usePermission"
 
 export const DealTagsInput = () => {
     const { setValue, control } = useFormContext()
+    const canCreateTag = usePermission("create:tag:workspace")
     const tags: string[] = useWatch({ control, name: "tags" }) || []
     const [inputValue, setInputValue] = useState("")
     const [available, setAvailable] = useState<Tag[]>([])
@@ -33,8 +36,16 @@ export const DealTagsInput = () => {
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter" && inputValue.trim()) {
             e.preventDefault()
-            if (!tags.includes(inputValue.trim())) {
-                setValue("tags", [...tags, inputValue.trim()])
+            const name = inputValue.trim()
+            // A typed name that isn't an existing workspace tag would be
+            // inline-created server-side, which needs create:tag:workspace.
+            const isExisting = available.some(t => t.name.toLowerCase() === name.toLowerCase())
+            if (!isExisting && !canCreateTag) {
+                toast.error("You don't have permission to create new tags")
+                return
+            }
+            if (!tags.includes(name)) {
+                setValue("tags", [...tags, name])
             }
             setInputValue("")
         }
@@ -72,7 +83,7 @@ export const DealTagsInput = () => {
                         value={inputValue}
                         onChange={(e) => setInputValue(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder="Add a tag..."
+                        placeholder={canCreateTag ? "Add a tag..." : "Select a tag..."}
                         className="border-none shadow-none focus-visible:ring-0 p-0 h-7 bg-transparent dark:bg-transparent text-sm placeholder:text-muted-foreground/60"
                     />
                     <Plus className="w-4 h-4 text-muted-foreground ml-2 opacity-60" />

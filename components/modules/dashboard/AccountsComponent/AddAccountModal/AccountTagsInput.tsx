@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
+import { toast } from "sonner"
+import { usePermission } from "@/lib/permissions/usePermission"
 
 interface AccountTagsInputProps {
     name: string;
@@ -22,6 +24,7 @@ export const AccountTagsInput = React.memo(({
     suggestions = []
 }: AccountTagsInputProps) => {
     const { control, setValue } = useFormContext()
+    const canCreateTag = usePermission("create:tag:workspace")
     const tags: string[] = useWatch({ control, name }) || []
     const [inputValue, setInputValue] = useState("")
 
@@ -40,6 +43,14 @@ export const AccountTagsInput = React.memo(({
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter" && inputValue.trim()) {
             e.preventDefault()
+            const value = inputValue.trim()
+            // Typed values that aren't a known suggestion are inline-created as
+            // tags on submit, which needs create:tag:workspace.
+            const isSuggested = suggestions.some(s => s.toLowerCase() === value.toLowerCase())
+            if (!isSuggested && !canCreateTag) {
+                toast.error("You don't have permission to create new tags")
+                return
+            }
             addTag(inputValue)
         }
     }

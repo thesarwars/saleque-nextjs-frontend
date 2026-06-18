@@ -6,13 +6,16 @@ import { X, Plus, Loader2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { toast } from "sonner"
 import { createTag, listTags } from "@/lib/tag/api"
 import type { Tag } from "@/lib/tag/types"
+import { usePermission } from "@/lib/permissions/usePermission"
 
 const PAGE_SIZE = 10
 
 export const LeadTagsInput = () => {
     const { setValue, control } = useFormContext()
+    const canCreateTag = usePermission("create:tag:workspace")
     const tags: string[] = useWatch({ control, name: "tags" }) || []
     const [inputValue, setInputValue] = useState("")
     const [suggestedTags, setSuggestedTags] = useState<Tag[]>([])
@@ -62,6 +65,13 @@ export const LeadTagsInput = () => {
             return
         }
 
+        // Inline-creating a new tag requires create:tag:workspace (backend 403s
+        // otherwise); without it, only existing tags can be attached.
+        if (!canCreateTag) {
+            toast.error("You don't have permission to create new tags")
+            return
+        }
+
         setCreating(true)
         try {
             const newTag = await createTag({ name })
@@ -86,6 +96,11 @@ export const LeadTagsInput = () => {
     const removeTag = (tagToRemove: string) => {
         setValue("tags", tags.filter(t => t !== tagToRemove))
     }
+
+    const trimmed = inputValue.trim()
+    const inputIsExisting = suggestedTags.some(t => t.name.toLowerCase() === trimmed.toLowerCase())
+    // Disable add for a brand-new name when the user can't create tags.
+    const addDisabled = !trimmed || creating || (!inputIsExisting && !canCreateTag)
 
     return (
         <div className="space-y-3">
@@ -115,13 +130,13 @@ export const LeadTagsInput = () => {
                         value={inputValue}
                         onChange={(e) => setInputValue(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder="Add a tag..."
+                        placeholder={canCreateTag ? "Add a tag..." : "Select a tag..."}
                         className="border-none shadow-none focus-visible:ring-0 p-0 h-7 bg-transparent dark:bg-transparent text-sm placeholder:text-muted-foreground/60"
                     />
                     <button
                         type="button"
                         onClick={handleAddTag}
-                        disabled={!inputValue.trim() || creating}
+                        disabled={addDisabled}
                         className="ml-2 text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                         title="Add tag"
                     >
