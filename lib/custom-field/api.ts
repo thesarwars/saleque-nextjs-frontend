@@ -36,7 +36,13 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body?.detail?.message ?? body?.detail ?? "Request failed");
+    // Backend AppError shape is { error: { code, message } }; pydantic uses detail.
+    throw new Error(
+      body?.error?.message ??
+        body?.detail?.message ??
+        (typeof body?.detail === "string" ? body.detail : undefined) ??
+        "Request failed"
+    );
   }
   const text = await res.text();
   return text ? (JSON.parse(text) as T) : ({} as T);
