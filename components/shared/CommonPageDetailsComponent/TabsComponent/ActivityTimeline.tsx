@@ -12,6 +12,8 @@ import type { Activity } from "../types";
 import ActivityItem from "./ActivityItem";
 import AddActivityModal from "../AddActivityModal";
 import { listActivities } from "@/lib/activity/api";
+import { listMembers } from "@/lib/workspace/api";
+import { getActiveWorkspaceId, getUserProfile } from "@/lib/auth/userProfile";
 
 interface ActivityTimelineProps {
   timeline?: Activity[];
@@ -110,6 +112,44 @@ const ActivityTimelineInner = ({
   onActivityAdded,
 }: ActivityTimelineProps) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Workspace members → map of email local-part → { name, email }, so @mentions
+  // in activity bodies render as names (email on hover) rather than the stored
+  // @local-part text.
+  const [mentionNames, setMentionNames] = useState<
+    Record<string, { name: string; email: string }>
+  >({});
+  useEffect(() => {
+    const workspaceId = getActiveWorkspaceId();
+    if (!workspaceId) return;
+    let cancelled = false;
+    listMembers(workspaceId)
+      .then((res) => {
+        if (cancelled) return;
+        const map: Record<string, { name: string; email: string }> = {};
+        for (const m of res.members) {
+          const localPart = m.email.split("@")[0];
+          if (localPart && m.full_name) {
+            map[localPart] = { name: m.full_name, email: m.email };
+          }
+        }
+        setMentionNames(map);
+      })
+      .catch(() => {
+        // Non-fatal — mentions just fall back to the @local-part text.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Current user id — used to show Edit/Delete only on the user's own activities.
+  const [currentUserId, setCurrentUserId] = useState<string | undefined>();
+  useEffect(() => {
+    // Read after mount (localStorage is client-only) so SSR markup matches.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCurrentUserId(getUserProfile()?.id);
+  }, []);
 
   // When we have a parent context, we own pagination fully.
   const hasPaginationContext = Boolean(parentKind && parentId);
@@ -284,6 +324,8 @@ const ActivityTimelineInner = ({
                       <ActivityItem
                         item={item}
                         isLast={isLast}
+                        mentionNames={mentionNames}
+                        currentUserId={currentUserId}
                         tabIndex={
                           // roving tabindex: first item is 0 if none focused,
                           // else the focused item is 0

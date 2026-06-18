@@ -103,6 +103,8 @@ export function sanitizeNoteHtml(html: string): string {
       // TipTap Mention chip attributes
       "data-type", "data-id", "data-label",
       "class",
+      // `title` carries the mentioned member's email for the hover tooltip.
+      "title",
     ],
   });
 }
@@ -205,8 +207,17 @@ const MentionPopup: React.FC<MentionPopupProps> = ({ state, listRef }) => {
 
   return ReactDOM.createPortal(
     <div
-      style={{ position: "absolute", top, left, zIndex: 9999 }}
+      // `pointerEvents: auto` is required: the composer is often rendered inside
+      // a Radix modal Dialog (Add Activity), which sets `pointer-events: none`
+      // on <body> while open. This popup is portaled to <body>, so without
+      // re-enabling pointer events here the member list shows but clicks on it
+      // are swallowed and the mention never inserts.
+      style={{ position: "absolute", top, left, zIndex: 9999, pointerEvents: "auto" }}
+      // Stop the pointerdown from reaching Radix's DismissableLayer (which would
+      // treat it as an outside click) and keep the editor focused so the insert
+      // completes.
       onMouseDown={(e) => e.preventDefault()}
+      onPointerDownCapture={(e) => e.stopPropagation()}
     >
       <MentionList
         ref={listRef}
