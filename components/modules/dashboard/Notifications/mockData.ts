@@ -1,119 +1,117 @@
-export interface Notification {
-  id: string;
-  actor: {
-    name: string;
-    avatar?: string;
-  };
-  title: string;
-  preview: string;
-  createdAt: string; // ISO string
-  isUnread: boolean;
-}
+/**
+ * Mock notification data for the /notifications full-page view (STORY-046).
+ * Uses the real Notification type from lib/notification/types so that
+ * NotificationList / NotificationItem can be shared without type gymnastics.
+ *
+ * NOTE: Do NOT use this in the dropdown — the dropdown is wired to the live API
+ * via useNotificationPolling (STORY-044).
+ */
+import type { Notification } from "@/lib/notification/types";
+
+export type { Notification };
 
 export const mockNotifications: Notification[] = [
   {
     id: "1",
-    actor: {
-      name: "eleantitlts",
-      avatar: "/assets/RoundProfile.png",
-    },
-    title: "Task name",
-    preview: "eleantitlts assigned this task to you",
-    createdAt: new Date(Date.now() - 60000).toISOString(), // 1 min ago
+    eventKind: "task.assigned",
+    payload: { actor_name: "eleantitlts", title: "Task name" },
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: null,
+    createdAt: new Date(Date.now() - 60000).toISOString(),
     isUnread: true,
   },
   {
     id: "2",
-    actor: {
-      name: "John Doe",
-    },
-    title: "New Lead Assigned",
-    preview: "John Doe assigned a new high-priority lead: Acme Corp",
-    createdAt: new Date(Date.now() - 300000).toISOString(), // 5 min ago
+    eventKind: "lead.assigned",
+    payload: { actor_name: "John Doe", name: "Acme Corp" },
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: null,
+    createdAt: new Date(Date.now() - 300000).toISOString(),
     isUnread: true,
   },
   {
     id: "3",
-    actor: {
-      name: "Sarah Connor",
-      avatar: "/assets/RoundProfile.png",
-    },
-    title: "Deal Closed",
-    preview: "Sarah Connor marked the deal 'Enterprise Upgrade' as Won 🎉",
-    createdAt: new Date(Date.now() - 3600000).toISOString(), // 1 hour ago
+    eventKind: "deal.won",
+    payload: { actor_name: "Sarah Connor", name: "Enterprise Upgrade" },
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: new Date(Date.now() - 3600000).toISOString(),
+    createdAt: new Date(Date.now() - 3600000).toISOString(),
     isUnread: false,
   },
   {
     id: "4",
-    actor: {
-      name: "eleantitlts",
+    eventKind: "task.comment",
+    payload: {
+      actor_name: "eleantitlts",
+      title: "Task name",
     },
-    title: "Comment on Task",
-    preview: "eleantitlts left a comment: 'Please check the latest design requirements.'",
-    createdAt: new Date(Date.now() - 7200000).toISOString(), // 2 hours ago
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: new Date(Date.now() - 7200000).toISOString(),
+    createdAt: new Date(Date.now() - 7200000).toISOString(),
     isUnread: false,
   },
   {
     id: "5",
-    actor: {
-      name: "Alex Mercer",
-      avatar: "/assets/RoundProfile.png",
-    },
-    title: "Meeting Scheduled",
-    preview: "Alex Mercer scheduled a call for tomorrow at 10:00 AM",
-    createdAt: new Date(Date.now() - 14400000).toISOString(), // 4 hours ago
+    eventKind: "activity.reminder",
+    payload: { actor_name: "Alex Mercer", title: "Call scheduled for tomorrow at 10:00 AM" },
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: null,
+    createdAt: new Date(Date.now() - 14400000).toISOString(),
     isUnread: true,
   },
   {
     id: "6",
-    actor: {
-      name: "Emma Watson",
-    },
-    title: "Workspace Updated",
-    preview: "Emma Watson updated the workspace settings for Sales HQ",
-    createdAt: new Date(Date.now() - 86400000).toISOString(), // 1 day ago
+    eventKind: "workspace.updated",
+    payload: { actor_name: "Emma Watson", name: "Sales HQ" },
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: new Date(Date.now() - 86400000).toISOString(),
+    createdAt: new Date(Date.now() - 86400000).toISOString(),
     isUnread: false,
   },
   {
     id: "7",
-    actor: {
-      name: "Bruce Wayne",
-      avatar: "/assets/RoundProfile.png",
-    },
-    title: "Security Alert",
-    preview: "A new login was detected from a Chrome browser on Windows",
-    createdAt: new Date(Date.now() - 172800000).toISOString(), // 2 days ago
+    eventKind: "security.alert",
+    payload: { actor_name: "System", title: "New login from Chrome on Windows" },
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: new Date(Date.now() - 172800000).toISOString(),
+    createdAt: new Date(Date.now() - 172800000).toISOString(),
     isUnread: false,
   },
   {
     id: "8",
-    actor: {
-      name: "Peter Parker",
-    },
-    title: "Task Completed",
-    preview: "Peter Parker completed the task: 'Prepare API Integration Schema'",
-    createdAt: new Date(Date.now() - 259200000).toISOString(), // 3 days ago
+    eventKind: "task.completed",
+    payload: { actor_name: "Peter Parker", title: "Prepare API Integration Schema" },
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: new Date(Date.now() - 259200000).toISOString(),
+    createdAt: new Date(Date.now() - 259200000).toISOString(),
     isUnread: false,
   },
   {
     id: "9",
-    actor: {
-      name: "Tony Stark",
-      avatar: "/assets/RoundProfile.png",
-    },
-    title: "Invoice Generated",
-    preview: "Invoice #INV-2026-004 has been generated and sent to the client",
-    createdAt: new Date(Date.now() - 604800000).toISOString(), // 7 days ago
+    eventKind: "invoice.generated",
+    payload: { actor_name: "System", title: "Invoice #INV-2026-004" },
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: new Date(Date.now() - 604800000).toISOString(),
+    createdAt: new Date(Date.now() - 604800000).toISOString(),
     isUnread: false,
   },
   {
     id: "10",
-    actor: {
-      name: "Clark Kent",
-    },
-    title: "Lead Status Changed",
-    preview: "Clark Kent moved lead 'Daily Planet' to 'Proposal Sent'",
-    createdAt: new Date(Date.now() - 1209600000).toISOString(), // 14 days ago
+    eventKind: "lead.assigned",
+    payload: { actor_name: "Clark Kent", name: "Daily Planet" },
+    channels: ["in_app"],
+    deepLink: null,
+    readAt: new Date(Date.now() - 1209600000).toISOString(),
+    createdAt: new Date(Date.now() - 1209600000).toISOString(),
     isUnread: false,
   },
 ];

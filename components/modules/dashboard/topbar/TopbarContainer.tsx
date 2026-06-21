@@ -1,15 +1,19 @@
 "use client";
 
-import  { useState } from "react";
-
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { TopbarPresenter } from "./TopbarPresenter";
+import { useNotificationPolling } from "@/hooks/useNotificationPolling";
 
 export const TopbarContainer = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const { setTheme, resolvedTheme } = useTheme();
+  const router = useRouter();
+
+  const { unreadCount, recent, refetch, markRead } = useNotificationPolling();
 
   const toggleProfile = () => {
     setIsProfileOpen(!isProfileOpen);
@@ -45,6 +49,16 @@ export const TopbarContainer = () => {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
   };
 
+  const handleNotificationClick = async (id: string) => {
+    const notification = recent.find((n) => n.id === id);
+    await markRead(id);
+    refetch();
+    if (notification?.deepLink) {
+      router.push(notification.deepLink);
+    }
+    closeNotifications();
+  };
+
   return (
     <TopbarPresenter
       isProfileOpen={isProfileOpen}
@@ -57,6 +71,9 @@ export const TopbarContainer = () => {
       onToggleReminders={toggleReminders}
       onCloseReminders={closeReminders}
       onToggleTheme={toggleTheme}
+      unreadCount={unreadCount}
+      notifications={recent}
+      onNotificationClick={handleNotificationClick}
     />
   );
 };

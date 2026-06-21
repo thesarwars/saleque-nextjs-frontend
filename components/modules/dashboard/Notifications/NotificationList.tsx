@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Notification } from "./mockData";
+import type { Notification } from "@/lib/notification/types";
 import { NotificationItem } from "./NotificationItem";
 
 interface NotificationListProps {

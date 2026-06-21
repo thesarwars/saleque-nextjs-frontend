@@ -3,15 +3,22 @@
 import React from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
-import { mockNotifications } from "./mockData";
 import { NotificationList } from "./NotificationList";
+import type { Notification } from "@/lib/notification/types";
 
 interface NotificationDropdownProps {
   isOpen: boolean;
   onClose: () => void;
+  notifications: Notification[];
+  onItemClick: (id: string) => void;
 }
 
-export const NotificationDropdown = ({ isOpen, onClose }: NotificationDropdownProps) => {
+export const NotificationDropdown = ({
+  isOpen,
+  onClose,
+  notifications,
+  onItemClick,
+}: NotificationDropdownProps) => {
   if (!isOpen) return null;
 
   return (
@@ -36,9 +43,9 @@ export const NotificationDropdown = ({ isOpen, onClose }: NotificationDropdownPr
         {/* Scrollable List Container with fixed height */}
         <div className="max-h-[350px] overflow-y-auto scrollbar-thin">
           <NotificationList
-            notifications={mockNotifications}
+            notifications={notifications}
             maxItems={5}
-            onItemClick={(id) => console.log("Clicked notification in dropdown:", id)}
+            onItemClick={onItemClick}
           />
         </div>
 

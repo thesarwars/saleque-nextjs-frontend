@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import moment from "moment";
-import { Notification } from "./mockData";
+import type { Notification } from "@/lib/notification/types";
+import { notificationLabel } from "@/lib/notification/types";
 
 interface NotificationItemProps {
   notification: Notification;
@@ -15,14 +15,10 @@ export const NotificationItem = ({ notification, onItemClick }: NotificationItem
     return moment(isoString).fromNow();
   };
 
-  const getInitials = (name: string) => {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .substring(0, 2);
-  };
+  const { title, preview } = notificationLabel(notification);
+
+  // Derive a display initial from the event kind (e.g. "task.assigned" → "T")
+  const kindInitial = notification.eventKind.charAt(0).toUpperCase();
 
   return (
     <div
@@ -31,31 +27,20 @@ export const NotificationItem = ({ notification, onItemClick }: NotificationItem
         notification.isUnread ? "bg-muted/10 dark:bg-white/[0.01]" : ""
       }`}
     >
-      {/* Actor Avatar */}
+      {/* Actor Avatar placeholder (event-kind based) */}
       <div className="shrink-0">
-        {notification.actor.avatar ? (
-          <div className="relative w-10 h-10 rounded-full overflow-hidden border border-border/80">
-            <Image
-              src={notification.actor.avatar}
-              alt={notification.actor.name}
-              fill
-              className="object-cover"
-            />
-          </div>
-        ) : (
-          <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#FF5E15] to-[#F42AA4] flex items-center justify-center text-white font-bold text-sm shadow-sm">
-            {getInitials(notification.actor.name)}
-          </div>
-        )}
+        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#576BFF] to-[#F42AA4] flex items-center justify-center text-white font-bold text-sm shadow-sm">
+          {kindInitial}
+        </div>
       </div>
 
       {/* Content */}
       <div className="flex-1 min-w-0 pr-8">
         <h4 className="font-semibold text-sm text-foreground dark:text-white truncate">
-          {notification.title}
+          {title}
         </h4>
         <p className="text-xs text-muted-foreground mt-0.5 break-words line-clamp-2">
-          {notification.preview}
+          {preview}
         </p>
       </div>
 

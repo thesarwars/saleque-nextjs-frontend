@@ -3,7 +3,6 @@
 
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { cn } from "@/lib/utils";
-import Image from "next/image";
 import PlusCircle from "@/public/assets/saleque-icons/PlusCircle";
 import Coin from "@/public/assets/saleque-icons/Coin";
 import AIChatAAssitance from "@/public/assets/saleque-icons/AIChatAAssitance";
@@ -12,7 +11,8 @@ import Alarm from "@/public/assets/saleque-icons/Alarm";
 import { ProfileDropdown } from "./ProfileDropdown";
 import { NotificationDropdown } from "@/components/modules/dashboard/Notifications/NotificationDropdown";
 import { ReminderDropdown } from "@/components/modules/dashboard/Reminder/ReminderDropdown";
-import { Sun, Moon } from "lucide-react"; // Fallback if no specific icon provided
+import { Sun, Moon } from "lucide-react";
+import type { Notification } from "@/lib/notification/types";
 
 interface TopbarPresenterProps {
   isProfileOpen: boolean;
@@ -26,6 +26,12 @@ interface TopbarPresenterProps {
   onCloseReminders: () => void;
   theme?: string;
   onToggleTheme: () => void;
+  /** Number of unread notifications; badge is hidden when 0 */
+  unreadCount?: number;
+  /** Recent notifications to show in the dropdown */
+  notifications?: Notification[];
+  /** Called when the user clicks a notification item */
+  onNotificationClick?: (id: string) => void;
 }
 
 export const TopbarPresenter = ({
@@ -39,7 +45,10 @@ export const TopbarPresenter = ({
   onToggleReminders,
   onCloseReminders,
   onToggleTheme,
-}:TopbarPresenterProps) => {
+  unreadCount = 0,
+  notifications = [],
+  onNotificationClick,
+}: TopbarPresenterProps) => {
   return (
     <header className="h-20 bg-(--topbar-bg) border-b px-4 hidden lg:flex items-center justify-between sticky top-0 z-30 transition-colors">
       <div className="flex items-center gap-4">
@@ -57,7 +66,6 @@ export const TopbarPresenter = ({
           <div className="flex items-center gap-1.5 font-semibold text-sm">
             <span>138</span>
             <span>|</span>
-            {/* <span className="w-pw h-3 bg-muted rotate-12 mx-0.5" /> */}
             <span className="text-sm">Upgrade</span>
           </div>
         </button>
@@ -84,9 +92,16 @@ export const TopbarPresenter = ({
             )}
           >
             <NotificationBell className="w-6 h-6 text-muted-foreground hover:text-foreground" />
-            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#576BFF] ring-1 ring-white dark:ring-[#040404]" />
+            {unreadCount > 0 && (
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#576BFF] ring-1 ring-white dark:ring-[#040404]" />
+            )}
           </button>
-          <NotificationDropdown isOpen={isNotificationsOpen} onClose={onCloseNotifications} />
+          <NotificationDropdown
+            isOpen={isNotificationsOpen}
+            onClose={onCloseNotifications}
+            notifications={notifications}
+            onItemClick={onNotificationClick ?? (() => {})}
+          />
         </div>
 
         <div className="relative">
@@ -113,7 +128,7 @@ export const TopbarPresenter = ({
           >
             <UserAvatar useCachedProfile size="md" fillContainer />
           </button>
-          
+
           <ProfileDropdown isOpen={isProfileOpen} onClose={onCloseProfile} />
         </div>
       </div>
