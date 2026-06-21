@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Download, Trash2, FileText, File, Loader2, AlertCircle, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { listAttachments, deleteAttachment, resolveAttachmentUrl, attachAttachments } from "@/lib/attachment/api";
+import { listAttachments, detachAttachment, resolveAttachmentUrl, attachAttachments } from "@/lib/attachment/api";
 import { AttachmentPickerModal } from "@/components/shared/AttachmentUploader";
 import type { Attachment } from "@/lib/attachment/types";
 
@@ -161,18 +161,18 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
     [parentKind, parentId, reload]
   );
 
-  // ── Delete ───────────────────────────────────────────────────────────────────
+  // ── Detach from this record (keeps the universal workspace file) ─────────────
   const handleDelete = useCallback(
     async (id: string) => {
       try {
-        await deleteAttachment(id);
-        toast.success("Attachment removed.");
+        await detachAttachment(id, parentKind, parentId);
+        toast.success("Attachment removed from this record.");
         reload();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to delete attachment.");
+        toast.error(err instanceof Error ? err.message : "Failed to remove attachment.");
       }
     },
-    [reload]
+    [parentKind, parentId, reload]
   );
 
   // ── Render ───────────────────────────────────────────────────────────────────

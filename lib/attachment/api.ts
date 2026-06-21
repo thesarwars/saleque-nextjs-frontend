@@ -169,11 +169,35 @@ export async function listAttachments(
 }
 
 /**
- * Soft-delete an attachment.
+ * Soft-delete an attachment from the whole workspace library.
  * DELETE /attachments/{id}  (204 No Content)
+ *
+ * This removes the universal file everywhere. To remove a file from a single
+ * record only, use `detachAttachment` instead.
  */
 export async function deleteAttachment(id: string): Promise<void> {
   await apiFetch(`/attachments/${id}`, { method: "DELETE" });
+}
+
+/**
+ * Detach an attachment from a single parent record, leaving the universal
+ * workspace file intact.
+ * DELETE /attachments/{id}/links?parent_kind=&parent_id=[&usage=]  (204)
+ */
+export async function detachAttachment(
+  attachmentId: string,
+  parentKind: string,
+  parentId: string,
+  usage?: string
+): Promise<void> {
+  const qs = new URLSearchParams({
+    parent_kind: parentKind,
+    parent_id: parentId,
+  });
+  if (usage !== undefined) qs.set("usage", usage);
+  await apiFetch(`/attachments/${attachmentId}/links?${qs.toString()}`, {
+    method: "DELETE",
+  });
 }
 
 /**
