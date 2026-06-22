@@ -1,3 +1,21 @@
+// ─── Feed filter (STORY-046) ─────────────────────────────────────────────────
+
+export type NotificationFilter = "all" | "assignments" | "mentions" | "system";
+
+// ─── Paginated feed API response (snake_case — wire) ─────────────────────────
+
+export interface NotificationPageApiResponse {
+  items: NotificationApiResponse[];
+  next_cursor: string | null;
+}
+
+// ─── Paginated feed UI type (camelCase) ──────────────────────────────────────
+
+export interface NotificationPage {
+  items: Notification[];
+  nextCursor: string | null;
+}
+
 // ─── Notification Preference types (STORY-045 / T9) ─────────────────────────
 
 /** Raw API shape (snake_case) — mirrors PreferenceOut from backend. */

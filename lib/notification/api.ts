@@ -5,6 +5,9 @@ import type {
   Notification,
   NotificationApiResponse,
   NotificationFeedApiResponse,
+  NotificationFilter,
+  NotificationPage,
+  NotificationPageApiResponse,
   NotificationPreference,
   PreferenceMatrix,
   PreferenceMatrixApiResponse,
@@ -106,6 +109,40 @@ export async function getRecentNotifications(limit = 10): Promise<Notification[]
  */
 export async function markNotificationRead(id: string): Promise<void> {
   await apiFetch(`/notifications/${id}/read`, { method: "POST" });
+}
+
+/**
+ * GET /notifications?filter=<filter>&cursor=<cursor>&limit=<limit>
+ * Returns a paginated page of notifications for the current user.
+ * Pass `cursor` from the previous response's `nextCursor` for subsequent pages.
+ * `nextCursor === null` means the last page has been reached.
+ */
+export async function getNotificationFeed(
+  filter: NotificationFilter = "all",
+  cursor?: string,
+  limit = 20
+): Promise<NotificationPage> {
+  const params = new URLSearchParams({ filter, limit: String(limit) });
+  if (cursor) params.set("cursor", cursor);
+  const data = await apiFetch<NotificationPageApiResponse>(
+    `/notifications?${params.toString()}`
+  );
+  return {
+    items: data.items.map(toNotificationUI),
+    nextCursor: data.next_cursor,
+  };
+}
+
+/**
+ * POST /notifications/read-all
+ * Marks all notifications as read for the current user.
+ * Returns the number of updated notifications.
+ */
+export async function markAllNotificationsRead(): Promise<number> {
+  const data = await apiFetch<{ updated: number }>("/notifications/read-all", {
+    method: "POST",
+  });
+  return data.updated;
 }
 
 // ─── Preference fetch helper (surfaces backend error.code as AppApiError) ────

@@ -75,6 +75,19 @@ export function useNotificationPolling(): NotificationPollingResult {
     };
   }, [fetchAll, startPolling, stopPolling]);
 
+  // data-refresh: fired by inbox/notifications pages after mark-read actions
+  // so the bell count + recent list stay consistent without waiting for the
+  // next 30-second poll tick.
+  useEffect(() => {
+    const handleDataRefresh = () => {
+      void fetchAll();
+    };
+    window.addEventListener("data-refresh", handleDataRefresh);
+    return () => {
+      window.removeEventListener("data-refresh", handleDataRefresh);
+    };
+  }, [fetchAll]);
+
   // Initial fetch + start polling on mount; cleanup on unmount
   useEffect(() => {
     mountedRef.current = true;
