@@ -6,8 +6,39 @@ import type {
   AttachmentApiResponse,
   AttachmentListApiResponse,
   ListAttachmentsParams,
+  StorageUsage,
+  StorageUsageApiResponse,
 } from "@/lib/attachment/types";
-import { toAttachmentUI } from "@/lib/attachment/types";
+import { toAttachmentUI, toStorageUsageUI } from "@/lib/attachment/types";
+
+// ─── Typed API error (carries the backend error.code) ────────────────────────
+
+export class AttachmentApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+  constructor(message: string, code: string, status: number) {
+    super(message);
+    this.name = "AttachmentApiError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+/** Build an AttachmentApiError from a non-ok response body. */
+function _errorFrom(
+  status: number,
+  body: {
+    error?: { code?: string; message?: string };
+    detail?: string | { message?: string };
+  }
+): AttachmentApiError {
+  const code = body?.error?.code ?? "E_UNKNOWN";
+  const message =
+    body?.error?.message ??
+    (typeof body?.detail === "string" ? body.detail : body?.detail?.message) ??
+    "Request failed";
+  return new AttachmentApiError(message, code, status);
+}
 
 // ─── Internal fetch helpers (mirrors lib/task/api.ts) ────────────────────────
 
@@ -50,8 +81,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   let res = await doFetch(path, options);
   res = await _retryOn401(path, options, res);
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body?.detail?.message ?? body?.detail ?? "Request failed");
+    throw _errorFrom(res.status, await res.json().catch(() => ({})));
   }
   const text = await res.text();
   return text ? (JSON.parse(text) as T) : ({} as T);
@@ -93,8 +123,7 @@ async function apiFetchMultipart<T>(
     }
   }
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body?.detail?.message ?? body?.detail ?? "Request failed");
+    throw _errorFrom(res.status, await res.json().catch(() => ({})));
   }
   const text = await res.text();
   return text ? (JSON.parse(text) as T) : ({} as T);
@@ -116,6 +145,15 @@ export async function uploadAttachment(file: File): Promise<Attachment> {
     body: form,
   });
   return toAttachmentUI(data);
+}
+
+/**
+ * GET /attachments/usage
+ * Current workspace storage usage (bytes used) against the quota (limit bytes).
+ */
+export async function getStorageUsage(): Promise<StorageUsage> {
+  const data = await apiFetch<StorageUsageApiResponse>("/attachments/usage");
+  return toStorageUsageUI(data);
 }
 
 /**

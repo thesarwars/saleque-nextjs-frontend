@@ -18,8 +18,10 @@ import {
   uploadAttachment,
   deleteAttachment,
   resolveAttachmentUrl,
+  getStorageUsage,
+  AttachmentApiError,
 } from "@/lib/attachment/api";
-import type { Attachment } from "@/lib/attachment/types";
+import type { Attachment, StorageUsage } from "@/lib/attachment/types";
 import {
   Dialog,
   DialogContent,
@@ -272,6 +274,17 @@ export const AttachmentPickerModal = ({
   const [viewer, setViewer] = useState<Attachment | null>(null);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
 
+  // Workspace storage quota usage (used / limit bytes)
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
+
+  const refreshUsage = useCallback(() => {
+    getStorageUsage()
+      .then(setUsage)
+      .catch(() => {
+        // Non-fatal: the bar just stays at its last known value.
+      });
+  }, []);
+
   // ── Load workspace library on open ──────────────────────────────────────────
   const loadLibrary = useCallback(() => {
     setLibraryLoading(true);
@@ -296,6 +309,7 @@ export const AttachmentPickerModal = ({
     if (open) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       loadLibrary();
+      refreshUsage();
     } else {
       // Reset all local state when the modal is dismissed
       setSelectedIds(new Set());
@@ -304,8 +318,9 @@ export const AttachmentPickerModal = ({
       setLibraryError(null);
       setViewer(null);
       setDeletingIds(new Set());
+      setUsage(null);
     }
-  }, [open, loadLibrary]);
+  }, [open, loadLibrary, refreshUsage]);
 
   // ── Toggle selection ─────────────────────────────────────────────────────────
   const handleToggle = useCallback((id: string) => {
@@ -338,6 +353,7 @@ export const AttachmentPickerModal = ({
           return next;
         });
         setViewer((cur) => (cur?.id === att.id ? null : cur));
+        refreshUsage();
         toast.success(`Deleted "${att.name}".`);
       })
       .catch((err: unknown) => {
@@ -352,7 +368,7 @@ export const AttachmentPickerModal = ({
           return next;
         });
       });
-  }, []);
+  }, [refreshUsage]);
 
   // ── Upload from device ────────────────────────────────────────────────────────
   const handleFileInputChange = useCallback(
@@ -362,7 +378,28 @@ export const AttachmentPickerModal = ({
       // Reset so the same file can be re-selected later
       e.target.value = "";
 
-      const placeholders: PendingUpload[] = files.map((f) => ({
+      // Client-side quota pre-check: reject the batch up-front if the running
+      // total would blow the workspace limit. The backend enforces this too
+      // (E_STORAGE_QUOTA_EXCEEDED) — this is just instant feedback.
+      const accepted: File[] = [];
+      if (usage) {
+        let projected = usage.usedBytes;
+        for (const file of files) {
+          if (projected + file.size > usage.limitBytes) {
+            toast.error(
+              `"${file.name}" exceeds the remaining workspace storage. Free up space or remove other files.`
+            );
+            continue;
+          }
+          projected += file.size;
+          accepted.push(file);
+        }
+      } else {
+        accepted.push(...files);
+      }
+      if (accepted.length === 0) return;
+
+      const placeholders: PendingUpload[] = accepted.map((f) => ({
         key: nextKey(),
         name: f.name,
         attachment: null,
@@ -371,7 +408,7 @@ export const AttachmentPickerModal = ({
 
       setPending((prev) => [...prev, ...placeholders]);
 
-      files.forEach((file, idx) => {
+      accepted.forEach((file, idx) => {
         const key = placeholders[idx].key;
         uploadAttachment(file)
           .then((att) => {
@@ -384,11 +421,17 @@ export const AttachmentPickerModal = ({
             // auto-select it.
             setLibrary((prev) => [att, ...prev]);
             setSelectedIds((prev) => new Set([...prev, att.id]));
+            refreshUsage();
           })
           .catch((err: unknown) => {
-            toast.error(
-              `Failed to upload "${file.name}": ${err instanceof Error ? err.message : "Unknown error"}`
-            );
+            const msg =
+              err instanceof AttachmentApiError &&
+              err.code === "E_STORAGE_QUOTA_EXCEEDED"
+                ? `"${file.name}" would exceed the workspace storage limit.`
+                : `Failed to upload "${file.name}": ${err instanceof Error ? err.message : "Unknown error"}`;
+            toast.error(msg);
+            // The server rejected it — re-sync the bar with the true usage.
+            refreshUsage();
             setPending((prev) =>
               prev.map((p) =>
                 p.key === key ? { ...p, status: "error" } : p
@@ -397,7 +440,7 @@ export const AttachmentPickerModal = ({
           });
       });
     },
-    []
+    [usage, refreshUsage]
   );
 
   // ── Confirm ───────────────────────────────────────────────────────────────────
@@ -409,6 +452,17 @@ export const AttachmentPickerModal = ({
   // ── Derived ───────────────────────────────────────────────────────────────────
   const anyUploading = pending.some((p) => p.status === "uploading");
   const selectedCount = selectedIds.size;
+
+  // Storage usage bar (clamped 0–100%). Turns amber ≥75% and red ≥90%.
+  const usagePct = usage
+    ? Math.min(100, (usage.usedBytes / Math.max(1, usage.limitBytes)) * 100)
+    : 0;
+  const usageBarColor =
+    usagePct >= 90
+      ? "bg-red-500"
+      : usagePct >= 75
+        ? "bg-amber-500"
+        : "bg-[#576BFF]";
 
   return (
     <>
@@ -514,28 +568,53 @@ export const AttachmentPickerModal = ({
         </div>
 
         {/* Footer */}
-        <DialogFooter className="px-6 py-4 border-t border-border/50 dark:border-white/5 shrink-0">
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            className="rounded-xl border-border dark:border-white/10"
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={handleConfirm}
-            disabled={selectedCount === 0 || anyUploading}
-            className={cn(
-              "rounded-xl px-5",
-              "bg-[#2b2b2b] dark:bg-white/10 text-white",
-              "hover:bg-black dark:hover:bg-white/15",
-              "disabled:opacity-50 disabled:cursor-not-allowed"
-            )}
-          >
-            {selectedCount === 0
-              ? "Attach files"
-              : `Attach ${selectedCount} file${selectedCount !== 1 ? "s" : ""}`}
-          </Button>
+        <DialogFooter className="flex-col sm:flex-col gap-3 px-6 py-4 border-t border-border/50 dark:border-white/5 shrink-0">
+          {/* Workspace storage usage */}
+          <div className="w-full flex items-center gap-3">
+            <div
+              className="flex-1 h-1.5 rounded-full bg-muted dark:bg-white/10 overflow-hidden"
+              role="progressbar"
+              aria-label="Workspace storage used"
+              aria-valuemin={0}
+              aria-valuemax={usage?.limitBytes ?? 0}
+              aria-valuenow={usage?.usedBytes ?? 0}
+            >
+              <div
+                className={cn("h-full rounded-full transition-all duration-300", usageBarColor)}
+                style={{ width: `${usagePct}%` }}
+              />
+            </div>
+            <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap tabular-nums">
+              {usage
+                ? `${formatBytes(usage.usedBytes)} / ${formatBytes(usage.limitBytes)} used`
+                : "Storage usage…"}
+            </span>
+          </div>
+
+          {/* Actions */}
+          <div className="w-full flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="rounded-xl border-border dark:border-white/10"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleConfirm}
+              disabled={selectedCount === 0 || anyUploading}
+              className={cn(
+                "rounded-xl px-5",
+                "bg-[#2b2b2b] dark:bg-white/10 text-white",
+                "hover:bg-black dark:hover:bg-white/15",
+                "disabled:opacity-50 disabled:cursor-not-allowed"
+              )}
+            >
+              {selectedCount === 0
+                ? "Attach files"
+                : `Attach ${selectedCount} file${selectedCount !== 1 ? "s" : ""}`}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

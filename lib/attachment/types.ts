@@ -64,6 +64,23 @@ export function toAttachmentUI(r: AttachmentApiResponse): Attachment {
   };
 }
 
+// ─── Storage usage (mirrors StorageUsageOut from backend schemas.py) ──────────
+
+export interface StorageUsageApiResponse {
+  used_bytes: number;
+  limit_bytes: number;
+}
+
+/** Per-workspace storage usage against the quota (camelCase UI shape). */
+export interface StorageUsage {
+  usedBytes: number;
+  limitBytes: number;
+}
+
+export function toStorageUsageUI(r: StorageUsageApiResponse): StorageUsage {
+  return { usedBytes: r.used_bytes, limitBytes: r.limit_bytes };
+}
+
 // ─── Query params for listAttachments ────────────────────────────────────────
 
 export interface ListAttachmentsParams {
