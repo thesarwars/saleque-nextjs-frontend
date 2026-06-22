@@ -122,7 +122,7 @@ const EMPTY_RESULTS: SearchResults = {
 };
 
 /**
- * GET /internal/search?q=<str>&kind=<kind>&limit=<n>
+ * GET /search?q=<str>&kind=<kind>&limit=<n>  (proxied to backend /api/internal/search)
  *
  * Searches the workspace across all (or a single) record kind.
  *
@@ -152,7 +152,7 @@ export async function searchWorkspace(
   }
 
   const raw = await apiFetch<SearchResultsApiResponse>(
-    `/internal/search?${params.toString()}`
+    `/search?${params.toString()}`
   );
   return mapResults(raw);
 }
