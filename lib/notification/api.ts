@@ -5,9 +5,27 @@ import type {
   Notification,
   NotificationApiResponse,
   NotificationFeedApiResponse,
+  NotificationPreference,
+  PreferenceMatrix,
+  PreferenceMatrixApiResponse,
+  PreferenceApiResponse,
+  PreferenceUpdate,
   UnreadCountApiResponse,
 } from "@/lib/notification/types";
-import { toNotificationUI } from "@/lib/notification/types";
+import { toNotificationUI, toPreferenceUI } from "@/lib/notification/types";
+
+// ─── Typed API error (exposes backend error.code) ────────────────────────────
+
+export class AppApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+  constructor(message: string, code: string, status: number) {
+    super(message);
+    this.name = "AppApiError";
+    this.code = code;
+    this.status = status;
+  }
+}
 
 // ─── Internal fetch helpers (mirrors lib/task/api.ts) ────────────────────────
 
@@ -88,4 +106,80 @@ export async function getRecentNotifications(limit = 10): Promise<Notification[]
  */
 export async function markNotificationRead(id: string): Promise<void> {
   await apiFetch(`/notifications/${id}/read`, { method: "POST" });
+}
+
+// ─── Preference fetch helper (surfaces backend error.code as AppApiError) ────
+
+async function apiFetchPref<T>(path: string, options?: RequestInit): Promise<T> {
+  let res = await doFetch(path, options);
+  res = await _retryOn401(path, options, res);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({})) as {
+      error?: { code?: string; message?: string };
+      detail?: string | { message?: string };
+    };
+    const code = body?.error?.code ?? "E_UNKNOWN";
+    const message =
+      body?.error?.message ??
+      (typeof body?.detail === "string" ? body.detail : body?.detail?.message) ??
+      "Request failed";
+    throw new AppApiError(message, code, res.status);
+  }
+  const text = await res.text();
+  return text ? (JSON.parse(text) as T) : ({} as T);
+}
+
+// ─── Notification Preferences API (STORY-045 / T9) ───────────────────────────
+
+/**
+ * GET /notification-preferences
+ * Returns the full preference matrix for the current user.
+ */
+export async function getPreferences(): Promise<PreferenceMatrix> {
+  const data = await apiFetchPref<PreferenceMatrixApiResponse>("/notification-preferences");
+  return {
+    items: data.items.map((r: PreferenceApiResponse) => toPreferenceUI(r)),
+    smsOptIn: data.sms_opt_in,
+  };
+}
+
+/**
+ * PATCH /notification-preferences/{event_kind}
+ * Updates a single event-kind preference.
+ */
+export async function updatePreference(
+  eventKind: string,
+  patch: PreferenceUpdate
+): Promise<NotificationPreference> {
+  // Convert camelCase patch to snake_case for the wire
+  const body: Record<string, unknown> = {};
+  if (patch.inApp !== undefined) body.in_app = patch.inApp;
+  if (patch.email !== undefined) body.email = patch.email;
+  if (patch.sms !== undefined) body.sms = patch.sms;
+  if (patch.push !== undefined) body.push = patch.push;
+  if ("quietHoursStart" in patch) body.quiet_hours_start = patch.quietHoursStart ?? null;
+  if ("quietHoursEnd" in patch) body.quiet_hours_end = patch.quietHoursEnd ?? null;
+  if (patch.timezone !== undefined) body.timezone = patch.timezone;
+
+  const data = await apiFetchPref<PreferenceApiResponse>(
+    `/notification-preferences/${encodeURIComponent(eventKind)}`,
+    { method: "PATCH", body: JSON.stringify(body) }
+  );
+  return toPreferenceUI(data);
+}
+
+/**
+ * POST /auth/me/sms/opt-in
+ * Records TCPA SMS opt-in for the current user.
+ */
+export async function smsOptIn(): Promise<void> {
+  await apiFetchPref<{ sms_opt_in: boolean }>("/auth/me/sms/opt-in", { method: "POST" });
+}
+
+/**
+ * POST /auth/me/sms/opt-out
+ * Revokes TCPA SMS opt-in for the current user.
+ */
+export async function smsOptOut(): Promise<void> {
+  await apiFetchPref<{ sms_opt_in: boolean }>("/auth/me/sms/opt-out", { method: "POST" });
 }

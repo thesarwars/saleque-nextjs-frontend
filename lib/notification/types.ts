@@ -1,3 +1,72 @@
+// ─── Notification Preference types (STORY-045 / T9) ─────────────────────────
+
+/** Raw API shape (snake_case) — mirrors PreferenceOut from backend. */
+export interface PreferenceApiResponse {
+  event_kind: string;
+  label: string;
+  in_app: boolean;
+  email: boolean;
+  sms: boolean;
+  push: boolean;
+  quiet_hours_start: string | null;
+  quiet_hours_end: string | null;
+  timezone: string;
+  produces_notifications: boolean;
+  push_available: boolean;
+}
+
+export interface PreferenceMatrixApiResponse {
+  items: PreferenceApiResponse[];
+  sms_opt_in: boolean;
+}
+
+/** UI type (camelCase). */
+export interface NotificationPreference {
+  eventKind: string;
+  label: string;
+  inApp: boolean;
+  email: boolean;
+  sms: boolean;
+  push: boolean;
+  quietHoursStart: string | null;
+  quietHoursEnd: string | null;
+  timezone: string;
+  producesNotifications: boolean;
+  pushAvailable: boolean;
+}
+
+export interface PreferenceMatrix {
+  items: NotificationPreference[];
+  smsOptIn: boolean;
+}
+
+/** Partial update payload (camelCase) — serialised to snake_case before sending. */
+export type PreferenceUpdate = Partial<{
+  inApp: boolean;
+  email: boolean;
+  sms: boolean;
+  push: boolean;
+  quietHoursStart: string | null;
+  quietHoursEnd: string | null;
+  timezone: string;
+}>;
+
+export function toPreferenceUI(r: PreferenceApiResponse): NotificationPreference {
+  return {
+    eventKind: r.event_kind,
+    label: r.label,
+    inApp: r.in_app,
+    email: r.email,
+    sms: r.sms,
+    push: r.push,
+    quietHoursStart: r.quiet_hours_start,
+    quietHoursEnd: r.quiet_hours_end,
+    timezone: r.timezone,
+    producesNotifications: r.produces_notifications,
+    pushAvailable: r.push_available,
+  };
+}
+
 // ─── API response (snake_case — mirrors NotificationOut from backend schemas.py) ─
 
 export interface NotificationApiResponse {
