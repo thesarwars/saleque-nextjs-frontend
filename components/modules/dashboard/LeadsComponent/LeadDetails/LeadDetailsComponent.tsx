@@ -95,6 +95,7 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!lead.accountId) { setAccount(null); return; }
     getAccount(lead.accountId).then(setAccount).catch(() => {});
   }, [lead.accountId]);
