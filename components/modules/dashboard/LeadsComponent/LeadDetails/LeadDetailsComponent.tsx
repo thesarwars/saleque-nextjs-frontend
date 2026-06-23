@@ -70,7 +70,7 @@ const TabContentRenderer = ({ activeTab, lead }: TabContentRendererProps) => {
     case "AI Insights": return <AiInsightContent insights={lead.aiInsights} />;
     case "Email": return <EmailContent emails={lead.emails} />;
     case "Media": return <AttachmentsContent parentKind="lead" parentId={lead.id} />;
-    case "Notes": return <NotesContent notes={lead.notes} />;
+    case "Notes": return <NotesContent parentKind="lead" parentId={lead.id} />;
     default:
       return (
         <div className="flex flex-col gap-6 h-full text-center py-20">

@@ -112,7 +112,7 @@ const TabContentRenderer = ({
         />
       );
     case "Notes":
-      return <NotesContent notes={[]} />;
+      return <NotesContent parentKind="account" parentId={account.id} />;
     case "Media":
       return <AttachmentsContent parentKind="account" parentId={account.id} />;
     default:

@@ -210,7 +210,7 @@ const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) =>
         // SEAM(EPIC-12): AI insights for tasks deferred — stored-only, none yet.
         return <AiInsightContent insights={[]} />;
       case "Notes":
-        return <NotesContent notes={[]} />;
+        return <NotesContent parentKind="task" parentId={task.id} />;
       case "Attachments":
         return <AttachmentsContent parentKind="task" parentId={task.id} />;
       default:

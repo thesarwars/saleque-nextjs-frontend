@@ -241,7 +241,7 @@ const TabContentRenderer = ({
     case "AI Insights":
       return <AiInsightContent insights={insights} />;
     case "Notes":
-      return <NotesContent notes={[]} />;
+      return <NotesContent parentKind="deal" parentId={deal.id} />;
     case "Media":
       return <AttachmentsContent parentKind="deal" parentId={deal.id} />;
     case "Tasks":
