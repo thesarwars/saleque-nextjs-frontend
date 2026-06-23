@@ -13,7 +13,7 @@ import { DetailsPageHeaderActions } from "../../../../shared/CommonPageDetailsCo
 import { PanelRightOpen } from "lucide-react";
 
 import EmailContent from "./EmailContent";
-import MediaContent from "./MediaContent";
+import { AttachmentsContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AttachmentsContent";
 
 import Email from "@/public/assets/saleque-icons/Email";
 import Call from "@/public/assets/saleque-icons/Call";
@@ -69,7 +69,7 @@ const TabContentRenderer = ({ activeTab, lead }: TabContentRendererProps) => {
       );
     case "AI Insights": return <AiInsightContent insights={lead.aiInsights} />;
     case "Email": return <EmailContent emails={lead.emails} />;
-    case "Media": return <MediaContent media={lead.media} />;
+    case "Media": return <AttachmentsContent parentKind="lead" parentId={lead.id} />;
     case "Notes": return <NotesContent notes={lead.notes} />;
     default:
       return (

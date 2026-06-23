@@ -42,7 +42,7 @@ import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent
 import { NotesContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/NotesContent";
 import { DealsContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/DealsContent";
 import { AccountContactsContent } from "./AccountContactsContent";
-import { MediaContent } from "../../LeadsComponent/LeadDetails/MediaContent";
+import { AttachmentsContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AttachmentsContent";
 import ManagerCard from "./ManagerCard";
 import KeyContactsCard from "./KeyContactsCard";
 import { ContactFieldData } from "@/components/shared/CommonPageDetailsComponent/types";
@@ -114,7 +114,7 @@ const TabContentRenderer = ({
     case "Notes":
       return <NotesContent notes={[]} />;
     case "Media":
-      return <MediaContent media={[]} />;
+      return <AttachmentsContent parentKind="account" parentId={account.id} />;
     default:
       return (
         <div className="flex flex-col gap-6 h-full text-center py-20">
