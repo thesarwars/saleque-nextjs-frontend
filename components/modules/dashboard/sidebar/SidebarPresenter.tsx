@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { listOrganizations } from "@/lib/workspace/api";
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile";
 import { MenuItem } from "@/components/shared/MenuItem";
+import { Can } from "@/components/shared/Can";
 import ToggleColSpan from "@/public/assets/saleque-icons/ToggleColSpan";
 import ArrowDown from "@/public/assets/saleque-icons/ArrowDown";
 import Search from "@/public/assets/saleque-icons/Search";
@@ -238,7 +239,9 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
           <MenuItem icon={<NotificationBell />} label="Inbox" href="/inbox" isOpen={isOpen} isActive={pathname === "/inbox"} />
           <MenuItem icon={<Email />} label="Unmatched" href="/mail/unmatched" isOpen={isOpen} isActive={pathname === "/mail/unmatched"} />
           <MenuItem icon={<CalendarNew />} label="Calendar" href="/calendar" isOpen={isOpen} isActive={pathname.startsWith("/calendar")} />
-          <MenuItem icon={<Analytics />} label="Analytics" href="/analytics" isOpen={isOpen} isActive={pathname.startsWith("/analytics")} />
+          <Can perm="read:analytics:org">
+            <MenuItem icon={<Analytics />} label="Analytics" href="/analytics" isOpen={isOpen} isActive={pathname.startsWith("/analytics")} />
+          </Can>
         </div>
 
         {/* Core Section */}
