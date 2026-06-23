@@ -1,9 +1,3 @@
-export const assigneeOptions = [
-    { label: "David Thompson", value: "david-thompson", profileImage: "/assets/avatar.jpeg" },
-    { label: "Sarah Johnson", value: "sarah-johnson", profileImage: "/assets/avatar.jpeg" },
-    { label: "Michael Chen", value: "michael-chen", profileImage: "/assets/avatar.jpeg" },
-];
-
 export const priorityOptions = [
     { label: "High", value: "High" },
     { label: "Medium", value: "Medium" },

@@ -7,7 +7,8 @@ import ReuseableShadcnSelect from "@/components/shared/Form/ReuseableShadcnSelec
 import ReuseableShadcnDatePicker from "@/components/shared/Form/ReuseableShadcnDatePicker"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { assigneeOptions, priorityOptions, relatedToOptions } from "./AddTaskData"
+import { priorityOptions, relatedToOptions } from "./AddTaskData"
+import { useWorkspaceMemberOptions } from "@/lib/workspace/useWorkspaceMemberOptions"
 import { TaskTagsInput } from "./TaskTagsInput"
 import { RichTextEditor } from "./RichTextEditor"
 import { AttachmentUploader } from "@/components/shared/AttachmentUploader"
@@ -22,6 +23,7 @@ interface AddTaskFormProps {
 
 export const AddTaskForm = ({ showTags = true, attachmentUploader }: AddTaskFormProps) => {
     const { control } = useFormContext()
+    const { options: assigneeOptions, loading: assigneeLoading } = useWorkspaceMemberOptions()
 
     return (
         <>
@@ -52,11 +54,12 @@ export const AddTaskForm = ({ showTags = true, attachmentUploader }: AddTaskForm
 
             {/* Right Column */}
             <div className="space-y-6">
-                <ReuseableShadcnSelect 
-                    name="assignTo" 
-                    label="Assign To" 
-                    placeholder="Select Deal Owner" 
+                <ReuseableShadcnSelect
+                    name="assignTo"
+                    label="Assign To"
+                    placeholder={assigneeLoading ? "Loading members…" : "Select team member"}
                     options={assigneeOptions}
+                    disabled={assigneeLoading}
                     labelClassName="text-sm font-semibold text-foreground dark:text-white"
                 />
                 <ReuseableShadcnDatePicker
