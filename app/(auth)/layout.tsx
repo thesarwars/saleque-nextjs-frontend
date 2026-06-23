@@ -1,4 +1,5 @@
 import React from "react";
+import Link from "next/link";
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -56,6 +57,20 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
              </h2>
           </div>
           {children}
+
+          {/* Legal links footer — Spec wanted MDX /legal/*; per LOCKED DECISION Q6 we keep
+              existing TSX /terms + /privacy and provide /legal/* redirects. No @next/mdx. */}
+          <p className="mt-8 text-center text-[11px] text-muted-foreground/60">
+            By signing in you agree to our{" "}
+            <Link href="/terms" className="hover:text-muted-foreground underline underline-offset-2 transition-colors">
+              Terms of Service
+            </Link>
+            {" "}and{" "}
+            <Link href="/privacy" className="hover:text-muted-foreground underline underline-offset-2 transition-colors">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       </div>
     </div>

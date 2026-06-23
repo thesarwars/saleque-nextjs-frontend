@@ -1,5 +1,8 @@
 "use client";
 
+// Spec wanted MDX /legal/*; per LOCKED DECISION Q6 we keep existing TSX /terms + /privacy
+// and provide /legal/* redirects. No @next/mdx.
+
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -67,10 +70,10 @@ const SettingsSidebar = ({ className }: { className?: string }) => {
                       : "text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-white/5"
                   )}
                 >
-                  <Icon 
-                    width={18} height={18} 
-                    color="currentColor" 
-                    className={cn(isActive ? "text-blue-500 dark:text-white" : "opacity-40 group-hover:opacity-100 transition-opacity")} 
+                  <Icon
+                    width={18} height={18}
+                    color="currentColor"
+                    className={cn(isActive ? "text-blue-500 dark:text-white" : "opacity-40 group-hover:opacity-100 transition-opacity")}
                   />
                   <span className="text-sm font-medium tracking-tight">
                     {item.name}
@@ -81,6 +84,22 @@ const SettingsSidebar = ({ className }: { className?: string }) => {
           </div>
         </div>
       ))}
+
+      {/* Legal links — kept in sidebar footer for quick access from settings */}
+      <div className="mt-auto pt-4 border-t border-border/40 dark:border-white/5 flex flex-col gap-0.5 px-2">
+        <Link
+          href="/terms"
+          className="flex items-center px-2 py-1.5 rounded-lg text-[11px] text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors hover:bg-white/5"
+        >
+          Terms of Service
+        </Link>
+        <Link
+          href="/privacy"
+          className="flex items-center px-2 py-1.5 rounded-lg text-[11px] text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors hover:bg-white/5"
+        >
+          Privacy Policy
+        </Link>
+      </div>
     </aside>
   );
 };
