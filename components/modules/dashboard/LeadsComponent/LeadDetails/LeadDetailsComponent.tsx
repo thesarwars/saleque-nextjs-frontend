@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import type { Lead } from "@/lib/lead/types";
 
 import { DetailsHeader } from "../../../../shared/CommonPageDetailsComponent/DetailsHeader";
@@ -39,6 +40,9 @@ import type { Account } from "@/lib/account/types";
 import { getCustomFieldValues } from "@/lib/custom-field/api";
 import type { CustomFieldValue } from "@/lib/custom-field/types";
 import CustomFieldValuesCard from "@/components/shared/CommonPageDetailsComponent/SidebarCard/CustomFieldValuesCard";
+import { convertToDeal } from "@/lib/lead/api";
+import { AddDealModal, type DealPrefill } from "@/components/modules/dashboard/DealsComponent/AddDealModal/AddDealModal";
+import { usePermission } from "@/lib/permissions/usePermission";
 
 const TAB_NAMES = ["Overview", "AI Insights", "Email", "Media", "Notes"];
 
@@ -93,6 +97,36 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
   const [account, setAccount] = useState<Account | null>(null);
   const [customFieldValues, setCustomFieldValues] = useState<CustomFieldValue[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [dealModalOpen, setDealModalOpen] = useState(false);
+  const [dealPrefill, setDealPrefill] = useState<DealPrefill | null>(null);
+  const [makingDeal, setMakingDeal] = useState(false);
+  const canCreateDeal = usePermission("create:deal");
+
+  const handleMakeDeal = useCallback(async () => {
+    if (makingDeal) return;
+    setMakingDeal(true);
+    try {
+      const prefillRaw = await convertToDeal(lead.id);
+      const prefill: DealPrefill = {
+        // Use full_name as both the deal name and the contact name
+        name: typeof prefillRaw.full_name === "string" ? prefillRaw.full_name : undefined,
+        contactName: typeof prefillRaw.full_name === "string" ? prefillRaw.full_name : undefined,
+        contactEmail: typeof prefillRaw.email === "string" ? prefillRaw.email : undefined,
+        // deal_potential_cents → dollars string for the amount field
+        amount: typeof prefillRaw.deal_potential_cents === "number" && prefillRaw.deal_potential_cents > 0
+          ? String(prefillRaw.deal_potential_cents / 100)
+          : undefined,
+        // lead.accountId carries over to the deal
+        accountId: lead.accountId ?? undefined,
+      };
+      setDealPrefill(prefill);
+      setDealModalOpen(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to prepare deal");
+    } finally {
+      setMakingDeal(false);
+    }
+  }, [lead.id, lead.accountId, makingDeal]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -125,11 +159,16 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
 
   const headerActions = (
     <div className="flex items-center gap-3">
-      <DetailsPageHeaderActions
-        actions={[
-          { label: "Make Deal", onClick: () => console.log("Make Deal clicked") },
-        ]}
-      />
+      {canCreateDeal && (
+        <DetailsPageHeaderActions
+          actions={[
+            {
+              label: makingDeal ? "Preparing…" : "Make Deal",
+              onClick: handleMakeDeal,
+            },
+          ]}
+        />
+      )}
       <LeadActionsDropdown
         lead={lead}
         onEdit={setEditingLead}
@@ -217,6 +256,27 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
           window.location.reload();
         }}
       />
+
+      {canCreateDeal && (
+        <AddDealModal
+          controlledOpen={dealModalOpen}
+          onControlledOpenChange={(open) => {
+            setDealModalOpen(open);
+            if (!open) setDealPrefill(null);
+          }}
+          prefill={dealPrefill}
+          showDropdown={false}
+          onSuccess={(dealId) => {
+            toast.success("Deal created");
+            setDealModalOpen(false);
+            setDealPrefill(null);
+            router.push(`/deals/${dealId}`);
+          }}
+        >
+          {/* Hidden trigger — modal is opened programmatically via controlledOpen */}
+          <span aria-hidden="true" />
+        </AddDealModal>
+      )}
     </div>
   );
 };

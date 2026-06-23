@@ -18,12 +18,28 @@ import { listPipelines } from "@/lib/pipeline/api"
 import { usePermission } from "@/lib/permissions/usePermission"
 import type { Pipeline } from "@/lib/pipeline/types"
 
+/** Prefill values seeded from convert-to-deal (all fields optional). */
+export interface DealPrefill {
+    /** Deal title — maps from lead full_name */
+    name?: string;
+    /** Contact's full name — maps from lead full_name */
+    contactName?: string;
+    /** Contact email — maps from lead email */
+    contactEmail?: string;
+    /** Deal value in dollars (prefill provides cents — caller converts) */
+    amount?: string;
+    /** Source string — maps from lead source */
+    source?: string;
+    /** Account id to pre-link — maps from lead account_id */
+    accountId?: string | null;
+}
+
 interface AddDealModalProps {
     children?: React.ReactNode;
     defaultStage?: string;
     /** Pre-fill and lock the account_id (used from account detail "Add Deal" CTA) */
     defaultAccountId?: string | null;
-    onSuccess?: () => void;
+    onSuccess?: (dealId: string) => void;
     /** Button label override */
     label?: string;
     /** Hide the dropdown arrow */
@@ -31,6 +47,8 @@ interface AddDealModalProps {
     /** Fully-controlled open state (optional — omit to let the modal self-manage) */
     controlledOpen?: boolean;
     onControlledOpenChange?: (open: boolean) => void;
+    /** Pre-fill form values (from convert-to-deal flow) */
+    prefill?: DealPrefill | null;
 }
 
 export const AddDealModal = ({
@@ -42,6 +60,7 @@ export const AddDealModal = ({
     showDropdown = true,
     controlledOpen,
     onControlledOpenChange,
+    prefill,
 }: AddDealModalProps) => {
     const [internalOpen, setInternalOpen] = useState(false)
     const open = controlledOpen !== undefined ? controlledOpen : internalOpen
@@ -109,9 +128,10 @@ export const AddDealModal = ({
 
     // When the modal opens, default the pipeline (and stage) to the board's
     // currently-selected pipeline so it matches what the user was looking at.
+    // Also seed any prefill values supplied by the convert-to-deal flow.
     useEffect(() => {
         if (!open) return
-        methods.setValue("accountId", defaultAccountId)
+        methods.setValue("accountId", prefill?.accountId !== undefined ? (prefill.accountId ?? null) : defaultAccountId)
         if (defaultPipeline) {
             methods.setValue("pipelineId", defaultPipeline.id)
         }
@@ -120,7 +140,15 @@ export const AddDealModal = ({
         } else if (defaultStageId) {
             methods.setValue("stageId", defaultStageId)
         }
-    }, [open, defaultAccountId, defaultStage, defaultStageId, defaultPipeline, methods])
+        // Seed prefill fields (convert-to-deal flow)
+        if (prefill) {
+            if (prefill.name) methods.setValue("name", prefill.name)
+            if (prefill.contactName) methods.setValue("contactName", prefill.contactName)
+            if (prefill.contactEmail) methods.setValue("contactEmail", prefill.contactEmail)
+            if (prefill.amount) methods.setValue("amount", prefill.amount)
+            if (prefill.source) methods.setValue("source", prefill.source)
+        }
+    }, [open, defaultAccountId, defaultStage, defaultStageId, defaultPipeline, prefill, methods])
 
     const onSubmit = async (data: FieldValues) => {
         const pipelineId: string = data.pipelineId || defaultPipeline?.id || ""
@@ -157,7 +185,7 @@ export const AddDealModal = ({
 
             toast.success("Deal created successfully")
             handleClose()
-            onSuccess?.()
+            onSuccess?.(deal.id)
             window.dispatchEvent(new Event("data-refresh"))
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to create deal")
