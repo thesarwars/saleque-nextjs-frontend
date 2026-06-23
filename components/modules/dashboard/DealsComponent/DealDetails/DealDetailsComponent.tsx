@@ -245,10 +245,7 @@ const TabContentRenderer = ({
     case "Media":
       return <AttachmentsContent parentKind="deal" parentId={deal.id} />;
     case "Tasks":
-      // lib/task does not exist yet — render empty state per STORY-030 guidance.
-      // TODO (T-task): wire to listTasks({ parent_kind: 'deal', parent_id: deal.id })
-      // once lib/task/api.ts is available.
-      return <TasksContent tasks={[]} />;
+      return <TasksContent parentKind="deal" parentId={deal.id} />;
     default:
       return (
         <div className="flex flex-col gap-6 h-full text-center py-20">

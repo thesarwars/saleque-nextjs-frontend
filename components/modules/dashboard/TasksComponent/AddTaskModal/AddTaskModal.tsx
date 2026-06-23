@@ -23,11 +23,14 @@ import { useAttachmentUpload } from "@/hooks/useAttachmentUpload"
 interface AddTaskModalProps {
     children?: React.ReactNode;
     defaultPriority?: string;
+    /** When provided, the created task is pre-linked to this parent record. */
+    parentKind?: string;
+    parentId?: string;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) => {
+export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }: AddTaskModalProps) => {
     const [open, setOpen] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const attachmentUploader = useAttachmentUpload()
@@ -75,6 +78,9 @@ export const AddTaskModal = ({ children, defaultPriority }: AddTaskModalProps) =
                 stage_id: firstStage.id,
                 name,
                 priority: data.priority || "Medium",
+                ...(parentKind && parentId
+                    ? { parent_kind: parentKind, parent_id: parentId }
+                    : {}),
             };
             const description = String(data.description ?? "").trim();
             if (description) payload.description = description;
