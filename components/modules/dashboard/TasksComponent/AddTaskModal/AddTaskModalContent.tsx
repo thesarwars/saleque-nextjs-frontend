@@ -17,6 +17,8 @@ type TAddTaskModalContentProps = {
     showTags?: boolean;
     /** Uploader instance from useAttachmentUpload(). When provided, shows the attachment field. */
     attachmentUploader?: UseAttachmentUploadReturn;
+    /** When true, hides the Related To select (the parent is already pre-linked via modal props). */
+    hideRelatedTo?: boolean;
 }
 
 export const AddTaskModalContent = ({
@@ -28,6 +30,7 @@ export const AddTaskModalContent = ({
     submittingLabel = "Creating…",
     showTags = true,
     attachmentUploader,
+    hideRelatedTo = false,
 }: TAddTaskModalContentProps) => {
     return (
         <div className="flex flex-col h-full max-h-[90vh]">
@@ -57,7 +60,7 @@ export const AddTaskModalContent = ({
                     {/* Vertical Divider Border */}
                     <div className="hidden md:block absolute left-1/2 top-4 bottom-4 w-px bg-border/50 dark:border-white/5 -translate-x-1/2" />
 
-                    <AddTaskForm showTags={showTags} attachmentUploader={attachmentUploader} />
+                    <AddTaskForm showTags={showTags} attachmentUploader={attachmentUploader} hideRelatedTo={hideRelatedTo} />
                 </div>
             </div>
 

@@ -7,8 +7,9 @@ import ReuseableShadcnSelect from "@/components/shared/Form/ReuseableShadcnSelec
 import ReuseableShadcnDatePicker from "@/components/shared/Form/ReuseableShadcnDatePicker"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { priorityOptions, relatedToOptions } from "./AddTaskData"
+import { priorityOptions } from "./AddTaskData"
 import { useWorkspaceMemberOptions } from "@/lib/workspace/useWorkspaceMemberOptions"
+import { useRelatedRecordOptions } from "@/lib/task/useRelatedRecordOptions"
 import { TaskTagsInput } from "./TaskTagsInput"
 import { RichTextEditor } from "./RichTextEditor"
 import { AttachmentUploader } from "@/components/shared/AttachmentUploader"
@@ -19,11 +20,18 @@ interface AddTaskFormProps {
     showTags?: boolean;
     /** Uploader instance — when provided, renders the Attachments field below tags. */
     attachmentUploader?: UseAttachmentUploadReturn;
+    /**
+     * When true the "Related To" select is hidden because the task is being
+     * pre-linked to a specific parent record via explicit parentKind/parentId
+     * props on the modal — the select would be ignored on submit anyway.
+     */
+    hideRelatedTo?: boolean;
 }
 
-export const AddTaskForm = ({ showTags = true, attachmentUploader }: AddTaskFormProps) => {
+export const AddTaskForm = ({ showTags = true, attachmentUploader, hideRelatedTo = false }: AddTaskFormProps) => {
     const { control } = useFormContext()
     const { options: assigneeOptions, loading: assigneeLoading } = useWorkspaceMemberOptions()
+    const { options: relatedToOptions, loading: relatedToLoading } = useRelatedRecordOptions()
 
     return (
         <>
@@ -115,13 +123,16 @@ export const AddTaskForm = ({ showTags = true, attachmentUploader }: AddTaskForm
                     options={priorityOptions}
                     labelClassName="text-sm font-semibold text-foreground dark:text-white"
                 />
-                <ReuseableShadcnSelect 
-                    name="relatedTo" 
-                    label="Related to" 
-                    placeholder="Select Related items" 
-                    options={relatedToOptions}
-                    labelClassName="text-sm font-semibold text-foreground dark:text-white"
-                />
+                {!hideRelatedTo && (
+                    <ReuseableShadcnSelect
+                        name="relatedTo"
+                        label="Related To"
+                        placeholder={relatedToLoading ? "Loading records…" : "Link to a record"}
+                        options={relatedToOptions}
+                        disabled={relatedToLoading}
+                        labelClassName="text-sm font-semibold text-foreground dark:text-white"
+                    />
+                )}
                 
                 {showTags && <TaskTagsInput />}
 

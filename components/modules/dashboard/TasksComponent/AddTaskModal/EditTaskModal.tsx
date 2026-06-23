@@ -25,9 +25,17 @@ interface EditTaskModalProps {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Matches the encoded "kind:uuid" value produced by useRelatedRecordOptions.
+const REL_RE = /^(lead|account|deal):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 const buildDefaults = (task: Task) => {
     const sec = task.estimateSeconds ?? 0;
+    // Seed relatedTo from the task's current parent so the dropdown shows the
+    // existing linked record when the edit modal opens.
+    const relatedTo =
+        task.parentKind && task.parentId
+            ? `${task.parentKind}:${task.parentId}`
+            : "";
     return {
         title: task.name,
         description: task.description ?? "",
@@ -38,7 +46,7 @@ const buildDefaults = (task: Task) => {
             ? String(Math.floor((sec % 3600) / 60))
             : "",
         priority: task.priority || "Medium",
-        relatedTo: "",
+        relatedTo,
         tags: [],
     };
 };
@@ -83,13 +91,35 @@ export const EditTaskModal = ({ task, open, onOpenChange, onSaved }: EditTaskMod
         const newEstimate = estimateSeconds > 0 ? estimateSeconds : null;
         if (newEstimate !== (task.estimateSeconds ?? null)) updates.estimate_seconds = newEstimate;
 
-        // assignTo comes from a demo option list; only persist a real changed UUID.
+        // assignTo: only persist a real changed UUID.
         if (
             typeof data.assignTo === "string" &&
             UUID_RE.test(data.assignTo) &&
             data.assignTo !== task.assigneeUserId
         ) {
             updates.assignee_user_id = data.assignTo;
+        }
+
+        // relatedTo: TaskUpdatePayload supports parent_kind / parent_id, so we
+        // send them when the selected record differs from the current parent.
+        if (typeof data.relatedTo === "string") {
+            const currentEncoded =
+                task.parentKind && task.parentId
+                    ? `${task.parentKind}:${task.parentId}`
+                    : "";
+            if (data.relatedTo !== currentEncoded) {
+                if (data.relatedTo === "") {
+                    // User cleared the selection — unlink the parent.
+                    updates.parent_kind = null;
+                    updates.parent_id = null;
+                } else {
+                    const relMatch = REL_RE.exec(data.relatedTo);
+                    if (relMatch) {
+                        updates.parent_kind = relMatch[1].toLowerCase();
+                        updates.parent_id = relMatch[2].toLowerCase();
+                    }
+                }
+            }
         }
 
         if (Object.keys(updates).length === 0) {

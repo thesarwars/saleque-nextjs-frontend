@@ -4,12 +4,6 @@ export const priorityOptions = [
     { label: "Low", value: "Low" },
 ];
 
-export const relatedToOptions = [
-    { label: "Enterprise License Upgrade", value: "deal-1" },
-    { label: "Standard License Renewal", value: "deal-2" },
-    { label: "Consulting Package", value: "deal-3" },
-];
-
 export const defaultTaskTags = [
     { label: "Tag 1", value: "tag-1" },
     { label: "Tag 2", value: "tag-2" },

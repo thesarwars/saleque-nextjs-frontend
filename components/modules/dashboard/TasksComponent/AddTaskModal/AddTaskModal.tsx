@@ -29,6 +29,8 @@ interface AddTaskModalProps {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Matches the encoded "kind:uuid" value produced by useRelatedRecordOptions.
+const REL_RE = /^(lead|account|deal):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }: AddTaskModalProps) => {
     const [open, setOpen] = useState(false)
@@ -73,13 +75,28 @@ export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }
                 return;
             }
 
+            // Resolve parent_kind / parent_id: explicit prelink props take
+            // priority; fall back to the form's relatedTo field otherwise.
+            let resolvedParentKind: string | undefined;
+            let resolvedParentId: string | undefined;
+            if (parentKind && parentId) {
+                resolvedParentKind = parentKind;
+                resolvedParentId = parentId;
+            } else if (typeof data.relatedTo === "string") {
+                const relMatch = REL_RE.exec(data.relatedTo);
+                if (relMatch) {
+                    resolvedParentKind = relMatch[1].toLowerCase();
+                    resolvedParentId = relMatch[2].toLowerCase();
+                }
+            }
+
             const payload: TaskCreatePayload = {
                 pipeline_id: pipeline.id,
                 stage_id: firstStage.id,
                 name,
                 priority: data.priority || "Medium",
-                ...(parentKind && parentId
-                    ? { parent_kind: parentKind, parent_id: parentId }
+                ...(resolvedParentKind && resolvedParentId
+                    ? { parent_kind: resolvedParentKind, parent_id: resolvedParentId }
                     : {}),
             };
             const description = String(data.description ?? "").trim();
@@ -154,6 +171,7 @@ export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }
                             onClose={handleClose}
                             submitting={submitting}
                             attachmentUploader={attachmentUploader}
+                            hideRelatedTo={Boolean(parentKind && parentId)}
                         />
                     </form>
                 </FormProvider>
