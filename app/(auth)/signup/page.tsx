@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 
 import SignupComponent from "@/components/modules/auth/SignupComponent";
 
@@ -7,7 +8,11 @@ export const metadata = {
 };
 
 const SignupPage = () => {
-  return <SignupComponent />;
+  return (
+    <Suspense fallback={<p className="text-muted-foreground font-medium">Loading…</p>}>
+      <SignupComponent />
+    </Suspense>
+  );
 };
 
 export default SignupPage;
