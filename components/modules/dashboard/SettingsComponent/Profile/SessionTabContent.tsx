@@ -86,7 +86,8 @@ const SessionTabContent = () => {
         )}
       </div>
 
-      <div className="rounded-xl border border-border/50 dark:border-white/5 bg-white dark:bg-[#10100f] overflow-hidden flex flex-col min-h-[200px]">
+      {/* Desktop / Tablet: Table layout (md+) */}
+      <div className="hidden md:flex rounded-xl border border-border/50 dark:border-white/5 bg-white dark:bg-[#10100f] overflow-hidden flex-col min-h-[200px]">
         <div className="flex w-full border-b border-border/50 dark:border-white/5">
           <div className="flex-1 py-4 px-2 text-center text-[13px] font-medium text-muted-foreground/80">
             Device
@@ -123,6 +124,47 @@ const SessionTabContent = () => {
               </div>
               <div className="flex-1 py-6 px-4 text-center text-sm text-foreground dark:text-white/90">
                 {session.is_current ? "Current session" : "Active"}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Mobile: Stacked card layout (below md) */}
+      <div className="md:hidden space-y-4">
+        {loading ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">Loading sessions…</p>
+        ) : sessions.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">No sessions found.</p>
+        ) : (
+          sessions.map((session) => (
+            <div
+              key={session.id}
+              className="rounded-xl border border-border/50 dark:border-white/5 bg-white dark:bg-[#10100f] divide-y divide-border/50 dark:divide-white/5"
+            >
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <span className="text-[13px] font-medium text-muted-foreground/80">Device</span>
+                <span className="text-sm text-foreground dark:text-white/90 text-right wrap-break-word">
+                  {formatUserAgent(session.user_agent)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <span className="text-[13px] font-medium text-muted-foreground/80">IP</span>
+                <span className="text-sm text-foreground dark:text-white/90 text-right wrap-break-word">
+                  {session.ip_address ?? "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <span className="text-[13px] font-medium text-muted-foreground/80">Started</span>
+                <span className="text-sm text-foreground dark:text-white/90 text-right wrap-break-word">
+                  {formatWhen(session.created_at)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <span className="text-[13px] font-medium text-muted-foreground/80">Status</span>
+                <span className="text-sm font-medium text-foreground dark:text-white/90 text-right wrap-break-word">
+                  {session.is_current ? "Current session" : "Active"}
+                </span>
               </div>
             </div>
           ))

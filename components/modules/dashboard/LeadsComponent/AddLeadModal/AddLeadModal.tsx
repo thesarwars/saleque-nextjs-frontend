@@ -22,15 +22,29 @@ import { createLead } from "@/lib/lead/api"
 import { tagRecord } from "@/lib/tag/api"
 import { setCustomFieldValue } from "@/lib/custom-field/api"
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
+import { usePermission } from "@/lib/permissions/usePermission"
 
 interface AddLeadModalProps {
     onSuccess?: () => void;
     onImportSuccess?: () => void;
+    /** Button text — e.g. "Add Contact" when used from an account page */
+    label?: string;
+    /** Pre-select an account (account detail "Add Contact" CTA) */
+    defaultAccountId?: string | null;
+    /** Hide the CSV import dropdown arrow */
+    showImport?: boolean;
 }
 
-export const AddLeadModal = ({ onSuccess, onImportSuccess }: AddLeadModalProps) => {
+export const AddLeadModal = ({
+    onSuccess,
+    onImportSuccess,
+    label = "Add Lead",
+    defaultAccountId = null,
+    showImport = true,
+}: AddLeadModalProps) => {
     const [open, setOpen] = useState(false)
     const [importOpen, setImportOpen] = useState(false)
+    const canCreate = usePermission("create:lead")
     const [submitting, setSubmitting] = useState(false)
     const [imagePreview, setImagePreview] = useState<string | null>(null)
     const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([])
@@ -46,7 +60,7 @@ export const AddLeadModal = ({ onSuccess, onImportSuccess }: AddLeadModalProps) 
             dealPotential: "",
             status: "",
             source: "",
-            accountId: null as string | null,
+            accountId: defaultAccountId,
             tags: [],
             notes: "",
         }
@@ -107,6 +121,9 @@ export const AddLeadModal = ({ onSuccess, onImportSuccess }: AddLeadModalProps) 
         setDynamicFields([])
     }
 
+    // Requires create permission to add leads/contacts.
+    if (!canCreate) return null
+
     return (
         <>
             <div className="flex items-center bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white rounded-lg border border-border dark:border-white/10 overflow-hidden shadow-sm shadow-black/5 dark:shadow-black/20 group transition-all">
@@ -115,9 +132,9 @@ export const AddLeadModal = ({ onSuccess, onImportSuccess }: AddLeadModalProps) 
                     isOpen={open}
                     onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}
                     trigger={
-                        <button className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm border-r border-border dark:border-white/10 cursor-pointer">
+                        <button className={`flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm cursor-pointer ${showImport ? "border-r border-border dark:border-white/10" : ""}`}>
                             <Plus width={16} height={16} color="currentColor" />
-                            Add Lead
+                            {label}
                         </button>
                     }
                     maxWidth="1200px"
@@ -141,6 +158,7 @@ export const AddLeadModal = ({ onSuccess, onImportSuccess }: AddLeadModalProps) 
                 </ReuseableModal>
 
                 {/* Dropdown arrow — opens import menu */}
+                {showImport && (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <button className="px-3 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all cursor-pointer outline-none">
@@ -157,6 +175,7 @@ export const AddLeadModal = ({ onSuccess, onImportSuccess }: AddLeadModalProps) 
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
+                )}
             </div>
 
             <ImportLeadsModal

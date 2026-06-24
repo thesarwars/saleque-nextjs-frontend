@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 import { deleteLead } from "@/lib/lead/api";
 import type { Lead } from "@/lib/lead/types";
+import { usePermission } from "@/lib/permissions/usePermission";
 
 interface LeadActionsDropdownProps {
   lead: Lead;
@@ -32,6 +33,11 @@ interface LeadActionsDropdownProps {
 export function LeadActionsDropdown({ lead, onEdit, onDeleted, triggerClassName }: LeadActionsDropdownProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const canEdit = usePermission("update:lead:workspace");
+  const canDelete = usePermission("delete:lead:workspace");
+
+  // No edit/delete permission → no actions menu at all.
+  if (!canEdit && !canDelete) return null;
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -56,18 +62,22 @@ export function LeadActionsDropdown({ lead, onEdit, onDeleted, triggerClassName 
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-36">
-          <DropdownMenuItem onClick={() => onEdit(lead)}>
-            <Pencil className="w-4 h-4 mr-2" />
-            Edit
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={(e) => { e.preventDefault(); setConfirmOpen(true); }}
-            className="text-destructive focus:text-destructive"
-          >
-            <Trash2 className="w-4 h-4 mr-2" />
-            Delete
-          </DropdownMenuItem>
+          {canEdit && (
+            <DropdownMenuItem onClick={() => onEdit(lead)}>
+              <Pencil className="w-4 h-4 mr-2" />
+              Edit
+            </DropdownMenuItem>
+          )}
+          {canEdit && canDelete && <DropdownMenuSeparator />}
+          {canDelete && (
+            <DropdownMenuItem
+              onSelect={(e) => { e.preventDefault(); setConfirmOpen(true); }}
+              className="text-destructive focus:text-destructive"
+            >
+              <Trash2 className="w-4 h-4 mr-2" />
+              Delete
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

@@ -65,13 +65,13 @@ const InviteMemberModal = ({
       title="Add New Member"
       maxWidth="500px"
     >
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <ReuseableForm
           key={defaultRoleId}
           onSubmit={handleSubmit}
           defaultValues={{ role_id: defaultRoleId }}
         >
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5 sm:gap-6">
             <ReuseableShadcnInput
               name="email"
               label="Email"
@@ -93,11 +93,11 @@ const InviteMemberModal = ({
               contentClassName="bg-white dark:bg-[#1a1a1a] border-border dark:border-white/10 text-foreground dark:text-white"
             />
 
-            <div className="flex justify-end mt-4">
+            <div className="flex justify-end mt-2 sm:mt-4">
               <Button
                 type="submit"
                 disabled={submitting || roles.length === 0}
-                className="bg-[#1c1c1b] dark:bg-white/10 hover:bg-[#1c1c1b]/90 dark:hover:bg-white/15 text-white px-10 py-6 rounded-xl text-md font-semibold transition-all shadow-lg active:scale-95"
+                className="w-full sm:w-auto bg-[#1c1c1b] dark:bg-white/10 hover:bg-[#1c1c1b]/90 dark:hover:bg-white/15 text-white px-10 py-6 rounded-xl text-md font-semibold transition-all shadow-lg active:scale-95"
               >
                 {submitting ? "Sending…" : "Send Invite"}
               </Button>

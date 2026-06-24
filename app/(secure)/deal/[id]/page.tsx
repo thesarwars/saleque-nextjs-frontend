@@ -1,37 +1,67 @@
 "use client";
 
-import React from "react";
-import { useParams } from "next/navigation";
-import { dealsData } from "@/components/modules/dashboard/DealsComponent/DealsDemoData";
-import DealDetailsComponent from "@/components/modules/dashboard/DealsComponent/DealDetails/DealDetailsComponent";
+import React, { use, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
+import { getDeal } from "@/lib/deal/api";
+import { useAsyncData } from "@/hooks/useAsyncData";
+import type { Deal } from "@/lib/deal/types";
+import DealDetailsComponent from "@/components/modules/dashboard/DealsComponent/DealDetails/DealDetailsComponent";
 import CaretLeft from "@/public/assets/saleque-icons/CaretLeft";
 
-const DealDetailsPage = () => {
-    const params = useParams();
-    const id = params.id as string;
-    
-    const deal = dealsData.find((d) => d.id === id);
+interface DealPageProps {
+  params: Promise<{ id: string }>;
+}
 
-    if (!deal) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 p-8 bg-[#000000] text-white">
-                <h2 className="text-2xl font-bold text-white">Deal not found</h2>
-                <p className="text-muted-foreground italic">The deal with ID &quot;{id}&quot; does not exist in our database.</p>
-                <Link 
-                    href="/deals"
-                    className="flex items-center gap-2 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-all font-bold mt-4"
-                >
-                    <CaretLeft width={14} height={14} color="currentColor" />
-                    Back to Deals
-                </Link>
-            </div>
-        );
-    }
+const DealDetailsPage = ({ params }: DealPageProps) => {
+  const { id } = use(params);
 
+  // Allow the detail component to push a refreshed deal upward so the header
+  // stats update immediately after an inline edit without a full refetch.
+  const [localDeal, setLocalDeal] = useState<Deal | null>(null);
+
+  const { data: fetchedDeal, loading } = useAsyncData(
+    () => getDeal(id),
+    id,
+    (err) =>
+      toast.error(err instanceof Error ? err.message : "Failed to load deal")
+  );
+
+  // Prefer locally updated deal over the last fetched version
+  const deal = localDeal ?? fetchedDeal;
+
+  if (loading) {
     return (
-        <DealDetailsComponent deal={deal} />
+      <div className="flex items-center justify-center min-h-screen text-muted-foreground text-sm">
+        Loading deal…
+      </div>
     );
+  }
+
+  if (!deal) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 p-8 bg-white dark:bg-[#000000] text-foreground dark:text-white">
+        <h2 className="text-2xl font-bold">Deal not found</h2>
+        <p className="text-muted-foreground italic">
+          The deal with ID &quot;{id}&quot; does not exist or you do not have access.
+        </p>
+        <Link
+          href="/deals"
+          className="flex items-center gap-2 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-all font-bold mt-4"
+        >
+          <CaretLeft width={14} height={14} color="currentColor" />
+          Back to Deals
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <DealDetailsComponent
+      deal={deal}
+      onDealUpdated={(updated) => setLocalDeal(updated)}
+    />
+  );
 };
 
 export default DealDetailsPage;

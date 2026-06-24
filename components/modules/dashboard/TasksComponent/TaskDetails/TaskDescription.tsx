@@ -1,9 +1,9 @@
 "use client";
 
-import  { useState } from "react";
+import { useState } from "react";
 
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "../AddTaskModal/RichTextEditor";
 
 interface TaskDescriptionProps {
   description?: string;
@@ -13,7 +13,6 @@ interface TaskDescriptionProps {
 const TaskDescription = ({ description = "", onSave }: TaskDescriptionProps) => {
   const [isEditing, setIsEditing] = useState(!description);
   const [tempDescription, setTempDescription] = useState(description);
-  const TRUNCATION_LIMIT = 150;
 
   const handleSave = () => {
     onSave?.(tempDescription);
@@ -28,27 +27,25 @@ const TaskDescription = ({ description = "", onSave }: TaskDescriptionProps) => 
   };
 
   if (!isEditing) {
-    const isLong = description.length > TRUNCATION_LIMIT;
-    const displayDescription = isLong 
-      ? `${description.substring(0, TRUNCATION_LIMIT)}...` 
-      : description;
-
     return (
       <div className="space-y-3">
         <Label className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest leading-none">
           Description
         </Label>
-        <div 
-          className="text-sm text-foreground dark:text-white/80 leading-relaxed cursor-pointer group"
+        <div
+          className="text-sm text-foreground dark:text-white/80 leading-relaxed cursor-pointer [&_ul]:list-disc [&_ul]:ml-6 [&_ol]:list-decimal [&_ol]:ml-6 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-bold [&_p]:mb-2 [&_a]:text-blue-600 [&_a]:underline line-clamp-6"
           onClick={() => setIsEditing(true)}
+          // description is HTML produced by TipTap and stored in our own backend —
+          // no user-supplied arbitrary HTML from untrusted external sources enters here.
+          dangerouslySetInnerHTML={{ __html: description }}
+        />
+        <button
+          type="button"
+          onClick={() => setIsEditing(true)}
+          className="text-xs text-blue-500 font-medium hover:underline mt-1"
         >
-          {displayDescription}
-          {isLong && (
-            <span className="text-blue-500 font-bold ml-1 hover:underline">
-              more...
-            </span>
-          )}
-        </div>
+          Edit description
+        </button>
       </div>
     );
   }
@@ -59,11 +56,10 @@ const TaskDescription = ({ description = "", onSave }: TaskDescriptionProps) => 
         <Label className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest leading-none">
           Description
         </Label>
-        <Textarea
+        <RichTextEditor
           value={tempDescription}
-          onChange={(e) => setTempDescription(e.target.value)}
+          onChange={setTempDescription}
           placeholder="Write task description..."
-          className="min-h-[120px] bg-white dark:bg-[#111111] border-border/50 dark:border-white/10 focus:border-blue-500 focus:ring-blue-500/20 rounded-xl transition-all resize-none p-4 text-sm"
         />
       </div>
 

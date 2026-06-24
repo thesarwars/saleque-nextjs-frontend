@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { DealsKanbanTab } from "@/components/modules/dashboard/DealsComponent/DealsKanbanTab";
-import { DealsFilterDropdownItems } from "@/components/modules/dashboard/DealsComponent/DealsFilterDropdown";
+import {
+  DealsFilterDropdownItems,
+  type DealsFilterState,
+  type DealsFilterKey,
+} from "@/components/modules/dashboard/DealsComponent/DealsFilterDropdown";
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
@@ -16,30 +20,51 @@ const dealTabs: TabOption<"grid" | "list">[] = [
   { id: "list", label: "List", icon: <ListIcon /> },
 ];
 
+const EMPTY_FILTERS: DealsFilterState = {
+  stage: "",
+  pipeline: "",
+  owner: "",
+  priority: "",
+  source: "",
+  tag: "",
+  closeDateFrom: "",
+  closeDateTo: "",
+};
+
 const DealsGridPage = () => {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilters, setActiveFilters] = useState({
-    stage: "",
-    priority: "",
-    source: "",
-    tag: "",
-  });
+  const [activeFilters, setActiveFilters] = useState<DealsFilterState>(EMPTY_FILTERS);
 
-  const handleFilterChange = (type: "stage" | "priority" | "source" | "tag", value: string) => {
-    setActiveFilters((prev) => ({ ...prev, [type]: value }));
-  };
+  const handleFilterChange = useCallback((key: DealsFilterKey, value: string) => {
+    setActiveFilters((prev) => ({ ...prev, [key]: value }));
+  }, []);
 
-  const handleFilterRemove = (key: string) => {
+  const handleFilterRemove = useCallback((key: string) => {
     setActiveFilters((prev) => ({ ...prev, [key]: "" }));
-  };
+  }, []);
 
-  const activeFilterTags = [
-    { key: "stage",    label: activeFilters.stage },
-    { key: "priority", label: activeFilters.priority },
-    { key: "source",   label: activeFilters.source },
-    { key: "tag",      label: activeFilters.tag },
-  ].filter((f) => f.label);
+  const activeFilterTags = useMemo(
+    () =>
+      [
+        { key: "stage",    label: activeFilters.stage    ? `Stage: ${activeFilters.stage.slice(0, 6)}…` : "" },
+        { key: "priority", label: activeFilters.priority ? `Priority: ${activeFilters.priority}` : "" },
+        { key: "source",   label: activeFilters.source   ? `Source: ${activeFilters.source}` : "" },
+        { key: "tag",      label: activeFilters.tag      ? "Tag" : "" },
+      ].filter((f) => f.label),
+    [activeFilters]
+  );
+
+  // Narrow to the shape DealsKanbanTab expects
+  const kanbanFilters = useMemo(
+    () => ({
+      stage: activeFilters.stage,
+      priority: activeFilters.priority,
+      source: activeFilters.source,
+      tag: activeFilters.tag,
+    }),
+    [activeFilters.stage, activeFilters.priority, activeFilters.source, activeFilters.tag]
+  );
 
   return (
     <div className="h-full flex flex-col overflow-hidden p-4 lg:p-6">
@@ -56,7 +81,7 @@ const DealsGridPage = () => {
           onSearchChange={setSearchQuery}
           onRefresh={() => {
             setSearchQuery("");
-            setActiveFilters({ stage: "", priority: "", source: "", tag: "" });
+            setActiveFilters(EMPTY_FILTERS);
           }}
           filterTags={activeFilterTags.map((f) => (
             <FilterTag
@@ -75,8 +100,8 @@ const DealsGridPage = () => {
       </div>
 
       {/* Kanban area */}
-      <div className="flex-1 min-h-0 ">
-        <DealsKanbanTab searchQuery={searchQuery} activeFilters={activeFilters} />
+      <div className="flex-1 min-h-0">
+        <DealsKanbanTab searchQuery={searchQuery} activeFilters={kanbanFilters} />
       </div>
     </div>
   );

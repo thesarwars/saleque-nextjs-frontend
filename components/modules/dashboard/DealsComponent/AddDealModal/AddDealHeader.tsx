@@ -17,8 +17,7 @@ export const AddDealHeader = ({
 }: TAddDealHeaderProps) => {
     const { control } = useFormContext()
     const name = useWatch({ control, name: "name" })
-    const company = useWatch({ control, name: "company" })
-    const primaryContact = useWatch({ control, name: "primaryContact" })
+    const contactName = useWatch({ control, name: "contactName" })
     const fileInputRef = useRef<HTMLInputElement>(null)
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -95,9 +94,7 @@ export const AddDealHeader = ({
                     {name || "Deal Name"}
                 </h3>
                 <p className="text-sm font-medium text-muted-foreground/80">
-                    {company && primaryContact 
-                        ? `${company} • ${primaryContact}` 
-                        : company || primaryContact || "Company • Contact • Position"}
+                    {contactName || "Contact Name"}
                 </p>
             </div>
         </div>

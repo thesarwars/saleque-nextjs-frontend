@@ -7,6 +7,7 @@ import NewPipelineStatusInput from "./NewPipelineStatusInput";
 import { Pipeline, PipelineStatus } from "./PipelinesDemoData";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Can } from "@/components/shared/Can";
 
 interface CategoryContentProps {
   pipelines: Pipeline[];
@@ -40,7 +41,7 @@ const CategoryContent = ({
   onCancel,
 }: CategoryContentProps) => {
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-[#10100f] border border-border/50 dark:border-white/5 rounded-2xl p-8 shadow-sm relative overflow-hidden">
+    <div className="flex flex-col h-full bg-white dark:bg-[#10100f] border border-border/50 dark:border-white/5 rounded-2xl p-4 sm:p-8 shadow-sm relative overflow-hidden">
       <PipelinesManagement
         pipelines={pipelines}
         activePipelineId={activePipelineId}
@@ -59,29 +60,31 @@ const CategoryContent = ({
       </div>
 
       {/* Footer Actions - Fixed at bottom of container */}
-      <div className="flex justify-end gap-3 pt-6 border-t border-border dark:border-white/10 bg-white dark:bg-[#10100f] z-10 w-full">
-        <Button
-          variant="outline"
-          onClick={onCancel}
-          disabled={!hasChanges}
-          className={cn(
-            "px-10 py-6 rounded-xl text-md font-semibold transition-all border-border dark:border-white/10",
-            !hasChanges && "opacity-50 grayscale"
-          )}
-        >
-          Cancel
-        </Button>
-        <Button
-          onClick={onSave}
-          disabled={!hasChanges}
-          className={cn(
-            "bg-[#f8a982] hover:bg-[#f8a982]/90 text-black px-10 py-6 rounded-xl text-md font-semibold transition-all shadow-lg active:scale-95 border-none",
-            !hasChanges && "opacity-50 grayscale cursor-not-allowed"
-          )}
-        >
-          Update
-        </Button>
-      </div>
+      <Can perm="manage:pipeline:workspace">
+        <div className="flex justify-end gap-3 pt-6 border-t border-border dark:border-white/10 bg-white dark:bg-[#10100f] z-10 w-full">
+          <Button
+            variant="outline"
+            onClick={onCancel}
+            disabled={!hasChanges}
+            className={cn(
+              "flex-1 sm:flex-none justify-center px-6 sm:px-10 py-4 sm:py-6 rounded-xl text-md font-semibold transition-all border-border dark:border-white/10",
+              !hasChanges && "opacity-50 grayscale"
+            )}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={onSave}
+            disabled={!hasChanges}
+            className={cn(
+              "flex-1 sm:flex-none justify-center bg-[#f8a982] hover:bg-[#f8a982]/90 text-black px-6 sm:px-10 py-4 sm:py-6 rounded-xl text-md font-semibold transition-all shadow-lg active:scale-95 border-none",
+              !hasChanges && "opacity-50 grayscale cursor-not-allowed"
+            )}
+          >
+            Update
+          </Button>
+        </div>
+      </Can>
     </div>
   );
 };

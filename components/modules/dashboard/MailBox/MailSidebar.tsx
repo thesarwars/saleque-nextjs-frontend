@@ -39,7 +39,7 @@ export const MailSidebar = ({
   unreadCounts,
 }: MailSidebarProps) => {
   return (
-    <div className="w-full md:w-60 shrink-0 flex flex-col gap-4 p-4 md:border-r border-border/60 dark:border-border/40 bg-white dark:bg-[#111111] transition-colors duration-200 h-full overflow-y-auto scrollbar-thin">
+    <div className="w-full shrink-0 flex flex-col gap-4 p-4 bg-white dark:bg-[#111111] transition-colors duration-200 h-full overflow-y-auto scrollbar-thin">
       {/* Compose Button */}
       <button
         onClick={onComposeClick}
@@ -50,7 +50,7 @@ export const MailSidebar = ({
       </button>
 
       {/* Navigation Folder List */}
-      <nav className="flex flex-row md:flex-col gap-1 overflow-x-auto md:overflow-x-visible pb-2 md:pb-0 scrollbar-none">
+      <nav className="flex flex-col gap-1">
         {SIDEBAR_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = currentFolder === item.id;
@@ -61,7 +61,7 @@ export const MailSidebar = ({
               key={item.id}
               onClick={() => onFolderChange(item.id)}
               className={cn(
-                "flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer whitespace-nowrap md:w-full",
+                "flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer w-full",
                 isActive
                   ? "bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 font-semibold"
                   : "text-muted-foreground hover:bg-muted/50 dark:hover:bg-muted/20 hover:text-foreground"

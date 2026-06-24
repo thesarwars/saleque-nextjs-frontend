@@ -8,6 +8,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AuthApiError, oauthGoogleStart, signup } from "@/lib/auth/api";
+import { isPasswordPolicyMet } from "@/components/shared/Form/PasswordStrengthIndicator";
 import { authErrorMessage } from "@/lib/auth/messages";
 import { saveActiveWorkspaceId, saveUserProfile, getUserProfile } from "@/lib/auth/userProfile";
 import { setTokenInCookies } from "@/services/authServices";
@@ -28,6 +29,10 @@ const SignupComponent = () => {
   const handleSignup = async (data: any) => {
     if (data.password !== data.confirmPassword) {
       toast.error("Passwords do not match.");
+      return;
+    }
+    if (!isPasswordPolicyMet(data.password ?? "")) {
+      toast.error("Password must be at least 10 characters and include a letter and a digit.");
       return;
     }
 
@@ -74,7 +79,8 @@ const SignupComponent = () => {
         toast.success("Account created.");
       }
 
-      router.push(next && next.startsWith("/") ? next : "/");
+      // Email must be verified before onboarding/dashboard — the guard enforces this too
+      router.push(`/verify-email?pending=1&email=${encodeURIComponent(data.email)}`);
     } catch (error) {
       toast.error(authErrorMessage(error));
     } finally {

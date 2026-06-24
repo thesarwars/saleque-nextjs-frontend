@@ -129,6 +129,37 @@ export function resendVerification(email: string) {
   });
 }
 
+export type OnboardingStep = "workspace" | "team" | "personalization";
+
+export function updateOnboarding(
+  accessToken: string,
+  status: "completed" | "skipped",
+  skippedSteps: OnboardingStep[] = []
+) {
+  return authFetchWithBearer<{ onboarding_status: string; skipped_steps: string[] }>(
+    "/me/onboarding",
+    accessToken,
+    {
+      method: "POST",
+      body: JSON.stringify({ status, skipped_steps: skippedSteps }),
+    }
+  );
+}
+
+export function deleteAccount(accessToken: string, password?: string) {
+  return authFetchWithBearer<{ message: string }>("/me/delete", accessToken, {
+    method: "POST",
+    body: JSON.stringify({ password: password || null }),
+  });
+}
+
+export function changePassword(accessToken: string, currentPassword: string, newPassword: string) {
+  return authFetchWithBearer<{ message: string }>("/password/change", accessToken, {
+    method: "POST",
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+}
+
 export function oauthGoogleStart() {
   return authFetch<OAuthStartResponse>("/oauth/google/start", { method: "POST" });
 }

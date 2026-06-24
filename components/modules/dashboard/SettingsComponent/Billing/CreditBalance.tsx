@@ -22,7 +22,7 @@ const CreditBalance = ({ balance, onBuyCredits }: CreditBalanceProps) => {
   });
 
   return (
-    <div className="p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
+    <div className="p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-border dark:border-white/10">
         <h4 className="text-xl font-bold text-foreground dark:text-white">
           Credit Balance
@@ -30,7 +30,7 @@ const CreditBalance = ({ balance, onBuyCredits }: CreditBalanceProps) => {
         <Button
           onClick={onBuyCredits}
           style={{ background: 'linear-gradient(90deg, #FF5E15 0%, #F42AA4 50%, #576BFF 100%)' }}
-          className="text-white rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all shadow-lg active:scale-95 border-none hover:opacity-90"
+          className="w-full sm:w-auto justify-center text-white rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all shadow-lg active:scale-95 border-none hover:opacity-90"
         >
           Buy More Credits
         </Button>

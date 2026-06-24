@@ -2,6 +2,7 @@
 
 import React, { useState } from "react"
 import { FormProvider, useForm, FieldValues } from "react-hook-form"
+import { toast } from "sonner"
 import {
     Dialog,
     DialogContent,
@@ -10,13 +11,23 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog"
 import Plus from "@/public/assets/saleque-icons/Plus"
-import DropdownSVGComponent from "@/public/assets/saleque-icons/Dropdown"
 
 import { TCustomField } from "./AddAccountDemoData"
 import { AddAccountModalContent } from "./AddAccountModalContent"
+import { createAccount } from "@/lib/account/api"
+import { tagRecord } from "@/lib/tag/api"
+import { setCustomFieldValue } from "@/lib/custom-field/api"
+import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
+import { usePermission } from "@/lib/permissions/usePermission"
 
-export const AddAccountModal = () => {
+interface AddAccountModalProps {
+    onSuccess?: () => void;
+}
+
+export const AddAccountModal = ({ onSuccess }: AddAccountModalProps) => {
+    const canCreate = usePermission("create:account")
     const [open, setOpen] = useState(false)
+    const [submitting, setSubmitting] = useState(false)
     const [imagePreview, setImagePreview] = useState<string | null>(null)
     const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([])
 
@@ -27,7 +38,7 @@ export const AddAccountModal = () => {
             website: "",
             phone: "",
             email: "",
-            employees: "250",
+            employees: "",
             address: "",
             revenue: "",
             region: "",
@@ -38,31 +49,52 @@ export const AddAccountModal = () => {
         }
     })
 
-    const onSubmit = (data: FieldValues) => {
-        const formData = new FormData()
-        Object.keys(data).forEach(key => {
-            if ((key === 'tags' || key === 'marketSegments') && Array.isArray(data[key])) {
-                formData.append(key, JSON.stringify(data[key]))
-            } else {
-                formData.append(key, data[key])
-            }
-        })
-        
-        // Add dynamic fields
-        dynamicFields.forEach(field => {
-            formData.append(`custom_${field.id}`, data[`custom_${field.id}`])
-        })
-
-        if (imagePreview) {
-            formData.append("logo", "image_data_here")
+    const onSubmit = async (data: FieldValues) => {
+        const workspaceId = getActiveWorkspaceId()
+        if (!workspaceId) {
+            toast.error("No active workspace selected")
+            return
         }
-
-        console.log("Account FormData readiness:", Object.fromEntries(formData.entries()))
-        
-        setOpen(false)
-        methods.reset()
-        setImagePreview(null)
-        setDynamicFields([])
+        setSubmitting(true)
+        try {
+            const account = await createAccount({
+                name: data.name,
+                industry: data.industry || undefined,
+                website: data.website || undefined,
+                phone: data.phone || undefined,
+                email: data.email || undefined,
+                size_employees: data.employees ? parseInt(data.employees, 10) : undefined,
+                address: data.address || undefined,
+                revenue_cents: data.revenue
+                    ? Math.round(parseFloat(String(data.revenue).replace(/[^0-9.]/g, "")) * 100)
+                    : undefined,
+                region: data.region || undefined,
+                status: data.status || "Seed",
+            })
+            // Market segments are saved as tags alongside regular tags
+            const selectedTags: string[] = [...(data.tags ?? []), ...(data.marketSegments ?? [])]
+            await Promise.allSettled(
+                selectedTags.map((name) => tagRecord("account", account.id, { name }))
+            )
+            const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+            await Promise.allSettled(
+                dynamicFields
+                    .filter((field) => {
+                        const val = data[`custom_${field.id}`]
+                        return UUID_RE.test(field.id) && val !== undefined && val !== "" && val !== null
+                    })
+                    .map((field) =>
+                        setCustomFieldValue("account", account.id, field.id, data[`custom_${field.id}`])
+                    )
+            )
+            toast.success("Account created successfully")
+            handleClose()
+            onSuccess?.()
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to create account")
+        } finally {
+            setSubmitting(false)
+        }
     }
 
     const handleClose = () => {
@@ -72,17 +104,17 @@ export const AddAccountModal = () => {
         setDynamicFields([])
     }
 
+    // Requires create permission to add accounts.
+    if (!canCreate) return null
+
     return (
         <Dialog open={open} onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}>
             <DialogTrigger asChild>
                 <div className="flex items-center bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white rounded-lg border border-border dark:border-white/10 overflow-hidden shadow-sm shadow-black/5 dark:shadow-black/20 group transition-all cursor-pointer">
-                    <button className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm border-r border-border dark:border-white/10">
+                    <button className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm">
                         <Plus width={16} height={16} color="currentColor" />
                         Add Account
                     </button>
-                    <div className="px-3 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all">
-                        <DropdownSVGComponent width={18} height={18} color="currentColor" className="opacity-60 group-hover:opacity-100 transition-opacity" />
-                    </div>
                 </div>
             </DialogTrigger>
             <DialogContent
@@ -92,13 +124,14 @@ export const AddAccountModal = () => {
                 <DialogTitle className="sr-only">Add New Account</DialogTitle>
                 <DialogDescription className="sr-only">Fill in the details to create a new account profile.</DialogDescription>
                 <FormProvider {...methods}>
-                    <form onSubmit={methods.handleSubmit(onSubmit)}>
+                    <form onSubmit={methods.handleSubmit(onSubmit)} className="min-w-0">
                         <AddAccountModalContent
                             onClose={handleClose}
                             imagePreview={imagePreview}
                             setImagePreview={setImagePreview}
                             dynamicFields={dynamicFields}
                             setDynamicFields={setDynamicFields}
+                            submitting={submitting}
                         />
                     </form>
                 </FormProvider>

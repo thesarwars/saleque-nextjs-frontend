@@ -8,9 +8,14 @@ import AddActivityModal from "../AddActivityModal";
 
 interface ActivityTimelineProps {
   timeline: Activity[];
+  /** Record this timeline belongs to; enables saving from the Add Activity modal. */
+  parentKind?: "lead" | "account" | "deal" | "task";
+  parentId?: string;
+  /** Called after an activity is saved so the parent can refetch. */
+  onActivityAdded?: () => void;
 }
 
-const ActivityTimelineInner = ({ timeline }: ActivityTimelineProps) => {
+const ActivityTimelineInner = ({ timeline, parentKind, parentId, onActivityAdded }: ActivityTimelineProps) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const openModal = useCallback(() => setIsModalOpen(true), []);
@@ -49,12 +54,12 @@ const ActivityTimelineInner = ({ timeline }: ActivityTimelineProps) => {
         </div>
       </div>
 
-      <AddActivityModal 
+      <AddActivityModal
         isOpen={isModalOpen}
         onClose={closeModal}
-        onSuccess={(data) => {
-          console.log("Activity Added:", data);
-        }}
+        parentKind={parentKind}
+        parentId={parentId}
+        onSuccess={() => onActivityAdded?.()}
       />
     </div>
   );

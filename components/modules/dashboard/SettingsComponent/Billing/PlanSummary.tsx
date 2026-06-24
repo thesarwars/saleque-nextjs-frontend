@@ -16,7 +16,7 @@ const PlanSummary = ({ plan, onCancel, onUpgrade, onResume }: PlanSummaryProps) 
   const isCanceled = plan.status === "canceled";
 
   return (
-    <div className="p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
+    <div className="p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-border dark:border-white/10">
         <div className="flex items-center gap-3">
           <h4 className="text-xl font-bold text-foreground dark:text-white">
@@ -28,12 +28,12 @@ const PlanSummary = ({ plan, onCancel, onUpgrade, onResume }: PlanSummaryProps) 
             </span>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 w-full sm:w-auto">
           {isCanceled ? (
             <Button
               variant="outline"
               onClick={onResume}
-              className="bg-white dark:bg-white text-black dark:text-black hover:bg-white/90 dark:hover:bg-white/90 rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all border-none"
+              className="flex-1 sm:flex-none justify-center bg-white dark:bg-white text-black dark:text-black hover:bg-white/90 dark:hover:bg-white/90 rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all border-none"
             >
               Resume Subscription
             </Button>
@@ -41,14 +41,14 @@ const PlanSummary = ({ plan, onCancel, onUpgrade, onResume }: PlanSummaryProps) 
             <Button
               variant="outline"
               onClick={onCancel}
-              className="bg-transparent hover:bg-red-500/10 text-red-500 border-red-500/50 hover:border-red-500 rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all"
+              className="flex-1 sm:flex-none justify-center bg-transparent hover:bg-red-500/10 text-red-500 border-red-500/50 hover:border-red-500 rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all"
             >
               Cancel Plan
             </Button>
           )}
           <Button
             onClick={onUpgrade}
-            className="bg-[#f8a982] hover:bg-[#f8a982]/90 text-black rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all shadow-lg active:scale-95 border-none"
+            className="flex-1 sm:flex-none justify-center bg-[#f8a982] hover:bg-[#f8a982]/90 text-black rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all shadow-lg active:scale-95 border-none"
           >
             Upgrade Plan
           </Button>

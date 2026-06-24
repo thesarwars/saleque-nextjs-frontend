@@ -93,6 +93,7 @@ const WorkspaceStep = () => {
         onContinue={handleContinue}
         disabled={!workspaceName.trim() || saving}
         continueLabel={saving ? "Saving…" : "Continue"}
+        stepKey="workspace"
       />
     </div>
   );

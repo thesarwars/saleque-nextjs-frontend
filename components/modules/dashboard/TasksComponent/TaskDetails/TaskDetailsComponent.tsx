@@ -1,30 +1,27 @@
 "use client";
 
-import React, { useState } from "react";
-import { Task } from "../TasksDemoData";
+import React, { useState, useEffect, useCallback } from "react";
+import { PanelRightOpen } from "lucide-react";
+import { toast } from "sonner";
+import type { Task } from "@/lib/task/types";
+import { TaskConflict, TimerRunningError } from "@/lib/task/types";
+import { startTimer, stopTimer, completeTask, updateTask } from "@/lib/task/api";
+import { formatSeconds } from "../TasksTableRow";
 
-import { useTaskTimer } from "@/hooks/useTaskTimer";
-
-// Reusable Components
 import { DetailsTabs } from "../../../../shared/CommonPageDetailsComponent/DetailsTabs";
 import { DetailsSidebar } from "../../../../shared/CommonPageDetailsComponent/DetailsSidebar";
 
-// Task Specific Sub-components
 import TaskDetailsHeader from "./TaskDetailsHeader";
 import TaskDescription from "./TaskDescription";
 import TaskOverviewCard from "./TaskOverviewCard";
 
-// Sidebar Card Components
-import ProfileListCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/ProfileListCard";
 import AIInsightsCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/AIInsightsCard";
 import TagGroupCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/TagGroupCard";
 
-// Tab Contents
 import { ActivityTimeline } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/ActivityTimeline";
 import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AiInsightContent";
 import { NotesContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/NotesContent";
 
-// Icons 
 import Source from "@/public/assets/saleque-icons/Source";
 import CalendarNew from "@/public/assets/saleque-icons/CalendarNew";
 import Activity from "@/public/assets/saleque-icons/Activity";
@@ -33,111 +30,210 @@ import KanbanView from "@/public/assets/saleque-icons/KanbanView";
 
 const TAB_NAMES = ["Overview", "AI Insights", "Notes"];
 
-interface TabContentRendererProps {
-  activeTab: string;
-  task: Task;
-}
-
-const TabContentRenderer = ({ activeTab, task }: TabContentRendererProps) => {
-  switch (activeTab) {
-    case "Overview":
-      return (
-        <div className="flex flex-col gap-10">
-            <TaskDescription 
-                description={task.description} 
-                onSave={(newDesc) => console.log("Saving description:", newDesc)} 
-            />
-            <ActivityTimeline timeline={task.activityTimeline || []} />
-        </div>
-      );
-    case "AI Insights":
-      return <AiInsightContent insights={task.aiInsights || []} />;
-    case "Notes":
-      return <NotesContent notes={[]} />; 
-    default:
-      return (
-        <div className="flex flex-col gap-6 h-full text-center py-20">
-          <h2 className="text-lg font-bold text-foreground dark:text-white tracking-tight capitalize">{activeTab}</h2>
-          <p className="text-muted-foreground italic">Tab content under development...</p>
-        </div>
-      );
-  }
-};
-
 interface TaskDetailsComponentProps {
   task: Task;
+  onRefresh?: () => void;
 }
 
-const TaskDetailsComponent = ({ task }: TaskDetailsComponentProps) => {
+const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) => {
   const [activeTab, setActiveTab] = useState("Overview");
-  const { totalSeconds, isRunning, toggleTimer, formatTime } = useTaskTimer();
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
+  // ── Server-authoritative timer ───────────────────────────────────────────────
+  // baseSpent = committed seconds; while running we add live client elapsed (a
+  // display hint only — the server recomputes the real total on stop).
+  // Rehydrate a timer that was started before this mount (e.g. page refresh):
+  // the API reports running_timer_started_at when the caller has a live timer.
+  const initialStartedAtMs = task.runningTimerStartedAt
+    ? Date.parse(task.runningTimerStartedAt)
+    : null;
+  const [baseSpent, setBaseSpent] = useState(task.spentSeconds);
+  const [running, setRunning] = useState(initialStartedAtMs !== null);
+  const [startedAtMs, setStartedAtMs] = useState<number | null>(initialStartedAtMs);
+  // `nowMs` is the clock source; only updated inside effects/handlers (never read
+  // from Date.now() during render — keeps the component render-pure).
+  const [nowMs, setNowMs] = useState(0);
+
+  // Seed the clock shortly after mount via a timer callback (not directly in the
+  // effect body) so render stays pure and `isOverdue` can evaluate.
+  useEffect(() => {
+    const id = setTimeout(() => setNowMs(Date.now()), 0);
+    return () => clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    if (!running) return;
+    const interval = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [running]);
+
+  const liveElapsed =
+    running && startedAtMs !== null ? Math.max(0, Math.floor((nowMs - startedAtMs) / 1000)) : 0;
+  const displaySeconds = baseSpent + liveElapsed;
+
+  const toggleTimer = useCallback(async () => {
+    try {
+      if (running) {
+        const res = await stopTimer(task.id);
+        setStartedAtMs(null);
+        setRunning(false);
+        setBaseSpent(res.totalSpentSeconds);
+        toast.success(`Timer stopped — logged ${formatSeconds(res.seconds)}.`);
+      } else {
+        const res = await startTimer(task.id);
+        setStartedAtMs(Date.parse(res.startedAt));
+        setNowMs(Date.now());
+        setRunning(true);
+        if (res.autoStopped.length > 0) {
+          toast.info(
+            `Stopped a running timer on ${res.autoStopped.length} other task(s) first.`
+          );
+        }
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Timer action failed.");
+    }
+  }, [running, task.id]);
+
+  const isCompleted = task.completedAt !== null;
+
+  const handleComplete = useCallback(async () => {
+    try {
+      await completeTask(task.id, task.updatedAt);
+      toast.success("Task marked complete.");
+      onRefresh?.();
+      window.dispatchEvent(new Event("data-refresh"));
+    } catch (err) {
+      if (err instanceof TimerRunningError) {
+        toast.error("Stop the running timer before completing this task.", { duration: 7000 });
+      } else if (err instanceof TaskConflict) {
+        toast.error("This task changed elsewhere — refresh and try again.", { duration: 7000 });
+      } else {
+        toast.error(err instanceof Error ? err.message : "Failed to complete task.");
+      }
+    }
+  }, [task.id, task.updatedAt, onRefresh]);
+
+  const handleSaveEstimate = useCallback(
+    async (estimateSeconds: number | null) => {
+      try {
+        await updateTask(task.id, { estimate_seconds: estimateSeconds }, task.updatedAt);
+        toast.success("Estimate updated.");
+        onRefresh?.();
+      } catch (err) {
+        if (err instanceof TaskConflict) {
+          toast.error("This task changed elsewhere — refresh and try again.");
+        } else {
+          toast.error(err instanceof Error ? err.message : "Failed to update estimate.");
+        }
+        throw err; // keep the inline editor open so the user can retry
+      }
+    },
+    [task.id, task.updatedAt, onRefresh]
+  );
+
+  const handleSaveDescription = useCallback(
+    async (newDescription: string) => {
+      try {
+        await updateTask(task.id, { description: newDescription }, task.updatedAt);
+        toast.success("Description saved.");
+        onRefresh?.();
+      } catch (err) {
+        if (err instanceof TaskConflict) {
+          toast.error("This task changed elsewhere — refresh and try again.");
+        } else {
+          toast.error(err instanceof Error ? err.message : "Failed to save description.");
+        }
+      }
+    },
+    [task.id, task.updatedAt, onRefresh]
+  );
+
+  // ── Sidebar data ─────────────────────────────────────────────────────────────
   const iconProps = { width: 22, height: 22, color: "currentColor" };
-  
-  // Overview Card Data (Mocked where missing in task object to match Figma layout)
+  const isOverdue =
+    task.dueAt !== null && !isCompleted && nowMs > 0 && new Date(task.dueAt).getTime() < nowMs;
   const overviewData = {
-    owner: { name: "Sarah Johnson", image: "/assets/avatar.jpeg" },
-    source: "Existing Customer",
-    createdDate: task.createdAt,
-    lastActivity: "Jan 8, 2025",
-    closeDate: { date: task.dueDate, status: "Overdue", isOverdue: true },
-    pipeline: "Main Sales Pipeline"
+    owner: { name: task.ownerUserId.slice(0, 8) + "…", image: "/assets/avatar.jpeg" },
+    source: task.assigneeUserId ? `Assignee ${task.assigneeUserId.slice(0, 8)}…` : "Unassigned",
+    createdDate: new Date(task.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+    lastActivity: task.lastUpdate,
+    closeDate: {
+      date: task.dueDisplay || "—",
+      status: isCompleted ? "Completed" : isOverdue ? "Overdue" : "On track",
+      isOverdue,
+    },
+    pipeline: "Task Board",
   };
-
   const overviewIcons = {
     source: <Source {...iconProps} />,
     createdDate: <CalendarNew {...iconProps} />,
     lastActivity: <Activity {...iconProps} />,
     closeDate: <Warning {...iconProps} />,
-    pipeline: <KanbanView {...iconProps} />
+    pipeline: <KanbanView {...iconProps} />,
   };
 
-  // Profiles
-  const assignedProfiles = [
-    { name: "Wanda Maximoff", role: "Account Manager", image: "/assets/avatar.jpeg" }
-  ];
-
-  const relatedContacts = [
-    { name: "Jane Cooper", role: "COO", image: "/assets/avatar.jpeg" },
-    { name: "Robert Fox", role: "VP Operations", image: "/assets/avatar.jpeg" }
-  ];
+  const renderTab = () => {
+    switch (activeTab) {
+      case "Overview":
+        return (
+          <div className="flex flex-col gap-10">
+            <TaskDescription description={task.description ?? ""} onSave={handleSaveDescription} />
+            <ActivityTimeline timeline={[]} />
+          </div>
+        );
+      case "AI Insights":
+        // SEAM(EPIC-12): AI insights for tasks deferred — stored-only, none yet.
+        return <AiInsightContent insights={[]} />;
+      case "Notes":
+        return <NotesContent notes={[]} />;
+      default:
+        return null;
+    }
+  };
 
   return (
     <div className="flex flex-col min-h-screen bg-white dark:bg-[#000000] text-foreground dark:text-white transition-colors duration-300 pb-16">
-      {/* Header */}
-      <TaskDetailsHeader 
+      <TaskDetailsHeader
         task={task}
-        totalSeconds={totalSeconds}
-        isRunning={isRunning}
+        displaySeconds={displaySeconds}
+        isRunning={running}
         toggleTimer={toggleTimer}
-        formatTime={formatTime}
+        formatTime={formatSeconds}
+        onComplete={handleComplete}
+        isCompleted={isCompleted}
+        onSaveEstimate={handleSaveEstimate}
+        onRefresh={onRefresh}
       />
 
-      {/* Tabs */}
-      <DetailsTabs 
-        tabs={TAB_NAMES} 
-        activeTab={activeTab} 
-        onTabChange={setActiveTab} 
+      <DetailsTabs
+        tabs={TAB_NAMES}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(true)}
+            aria-label="Open task details"
+            className="flex items-center justify-center p-2.5 rounded-xl border border-border/50 dark:border-white/20 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/5 transition-all active:scale-95"
+          >
+            <PanelRightOpen className="w-4 h-4" />
+          </button>
+        }
       />
 
-      {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 px-8 mt-10 items-start">
-        {/* Render Tab Content */}
-        <div className="lg:col-span-7 min-w-0 flex flex-col h-full">
-          <TabContentRenderer activeTab={activeTab} task={task} />
-        </div>
+        <div className="lg:col-span-7 min-w-0 flex flex-col h-full">{renderTab()}</div>
 
-        {/* Right Column - Sidebar */}
-        <DetailsSidebar className="lg:col-span-5 max-w-none">
+        <DetailsSidebar
+          className="lg:col-span-5 max-w-none"
+          sheetTitle="Task Details"
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+        >
           <TaskOverviewCard data={overviewData} icons={overviewIcons} />
-          
-          <ProfileListCard title="Assigned" profiles={assignedProfiles} />
-
-          <ProfileListCard title="Related Contacts" profiles={relatedContacts} onAddClick={() => {}} />
-
-          <AIInsightsCard insights={task.aiInsights || []} />
-
-          <TagGroupCard title="Tags" tags={task.chips || []} />
+          <AIInsightsCard insights={[]} />
+          <TagGroupCard title="Tags" tags={task.tags} />
         </DetailsSidebar>
       </div>
     </div>

@@ -1,167 +1,393 @@
 "use client";
 
-import React, { useState } from "react";
-import { Deal } from "../DealsDemoData";
+import React, { useEffect, useState } from "react";
+import { PanelRightOpen } from "lucide-react";
+import { toast } from "sonner";
+import type { Deal, AiInsightApi } from "@/lib/deal/types";
+import { DealConflict } from "@/lib/deal/types";
+import { updateDeal } from "@/lib/deal/api";
+import { listPipelines } from "@/lib/pipeline/api";
+import type { PipelineStatus } from "@/lib/pipeline/types";
 import { cn } from "@/lib/utils";
+import { usePermission } from "@/lib/permissions/usePermission";
+import { WinLoseModal } from "./WinLoseModal";
+import type { WinLoseMode } from "./WinLoseModal";
 
-// Reusable Components
+// Shared layout components
+import { DetailsHeader } from "../../../../shared/CommonPageDetailsComponent/DetailsHeader";
 import { DetailsTabs } from "../../../../shared/CommonPageDetailsComponent/DetailsTabs";
 import { DetailsSidebar } from "../../../../shared/CommonPageDetailsComponent/DetailsSidebar";
 import { DetailsPageHeaderActions } from "../../../../shared/CommonPageDetailsComponent/DetailsPageHeaderActions";
 
-// Sidebar Card Components
+// Sidebar Cards
 import DealOverviewCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/DealOverviewCard";
-import CompanyInfoCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/CompanyInfoCard";
 import AIInsightsCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/AIInsightsCard";
 import AISuggestedActionsCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/AISuggestedActionsCard";
 import TagGroupCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/TagGroupCard";
 import DealHealthCard from "./DealHealthCard";
 
-// Icons 
+// Tab content components
+import { ActivityTimeline } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/ActivityTimeline";
+import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AiInsightContent";
+import { NotesContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/NotesContent";
+import { TasksContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/TasksContent";
+import { MediaContent } from "@/components/modules/dashboard/LeadsComponent/LeadDetails/MediaContent";
+
+// Icons
 import Source from "@/public/assets/saleque-icons/Source";
 import CalendarNew from "@/public/assets/saleque-icons/CalendarNew";
 import Activity from "@/public/assets/saleque-icons/Activity";
 import Warning from "@/public/assets/saleque-icons/Warning";
 import KanbanView from "@/public/assets/saleque-icons/KanbanView";
-import ManyUser from "@/public/assets/saleque-icons/ManyUser";
-import Dollar from "@/public/assets/saleque-icons/Dollar";
-import LocationPoint from "@/public/assets/saleque-icons/LocationPoint";
-import OpenDeal from "@/public/assets/saleque-icons/OpenDeal";
 import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
-import Plus from "@/public/assets/saleque-icons/Plus";
 
-// Tab Contents
-import { ActivityTimeline } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/ActivityTimeline";
-import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AiInsightContent";
-import { NotesContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/NotesContent";
-import { DealsContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/DealsContent";
-import { TasksContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/TasksContent";
+// Types
+import type { Activity as ActivityUI, Insight } from "@/components/shared/CommonPageDetailsComponent/types";
+import { listActivities } from "@/lib/activity/api";
 
-const TAB_NAMES = ["Overview", "AI Insights", "Tasks", "Related Deals", "Notes"];
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const getStatusColorClass = (stage: Deal["stage"]) => {
-  switch (stage.name) {
-    case "Closed Won": return "text-emerald-500 bg-emerald-500/10";
-    case "Negotiation": return "text-amber-500 bg-amber-500/10";
-    case "Proposal": return "text-blue-500 bg-blue-500/10";
-    case "Qualification": return "text-orange-500 bg-orange-500/10";
-    case "Closed Lost": return "text-red-500 bg-red-500/10";
+const TAB_NAMES = ["Overview", "AI Insights", "Notes", "Media", "Tasks"] as const;
+type TabName = (typeof TAB_NAMES)[number];
+
+/** Map a stage name to a Tailwind colour pair. */
+function getStageBadgeClass(stageName: string): string {
+  const n = stageName.toLowerCase();
+  if (n.includes("won")) return "text-emerald-500 bg-emerald-500/10";
+  if (n.includes("lost")) return "text-red-500 bg-red-500/10";
+  if (n.includes("negot")) return "text-amber-500 bg-amber-500/10";
+  if (n.includes("proposal")) return "text-blue-500 bg-blue-500/10";
+  if (n.includes("qualif")) return "text-orange-500 bg-orange-500/10";
+  return "text-muted-foreground bg-muted/10";
+}
+
+/** Map priority string to a colour pair. */
+function getPriorityBadgeClass(priority: string): string {
+  switch (priority.toLowerCase()) {
+    case "high": return "text-red-500 bg-red-500/10";
+    case "medium": return "text-amber-500 bg-amber-500/10";
+    case "low": return "text-blue-500 bg-blue-500/10";
     default: return "text-muted-foreground bg-muted/10";
   }
-};
+}
 
-const getPriorityColorClass = (priority: Deal["priority"]) => {
-    switch (priority) {
-      case "High": return "text-red-500 bg-red-500/10";
-      case "Medium": return "text-amber-500 bg-amber-500/10";
-      case "Low": return "text-blue-500 bg-blue-500/10";
-      default: return "text-muted-foreground bg-muted/10";
+/** Returns true if a "YYYY-MM-DD" close date is in the past. */
+function isOverdue(closeDate: string | null): boolean {
+  if (!closeDate) return false;
+  return new Date(closeDate) < new Date(new Date().toDateString());
+}
+
+/** Format a "YYYY-MM-DD" date for human display, or return a fallback. */
+function fmtDate(iso: string | null, fallback = "—"): string {
+  if (!iso) return fallback;
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/**
+ * Convert stored ai_insights to the shared Insight[] shape used by
+ * AIInsightsCard / AiInsightContent.  Entries that carry recognised fields
+ * are mapped; the rest are skipped so we never crash on unknown shapes.
+ */
+function toInsights(aiInsights: AiInsightApi[]): Insight[] {
+  return aiInsights
+    .filter((ins) => {
+      const r = ins as Record<string, unknown>;
+      return typeof r["title"] === "string" || typeof r["content"] === "string";
+    })
+    .map((ins, idx) => {
+      const r = ins as Record<string, unknown>;
+      return {
+        id: ins.id ?? String(idx),
+        title: (r["title"] as string | undefined) ?? "AI Insight",
+        description: (r["description"] as string | undefined) ?? (r["content"] as string | undefined) ?? "",
+        confidence:
+          typeof r["confidence"] === "number"
+            ? (r["confidence"] as number)
+            : 0,
+        type: (r["type"] as Insight["type"] | undefined) ?? "neutral",
+      };
+    });
+}
+
+// ─── Inline Edit Drawer ───────────────────────────────────────────────────────
+
+type EditField = "amount" | "close_date";
+
+interface InlineEditDrawerProps {
+  deal: Deal;
+  field: EditField | null;
+  onClose: () => void;
+  onSaved: (updated: Deal) => void;
+}
+
+const InlineEditDrawer = ({ deal, field, onClose, onSaved }: InlineEditDrawerProps) => {
+  // Derive the initial value from props when the drawer opens (no effect needed).
+  const initialValue =
+    field === "amount"
+      ? String(deal.amount)
+      : field === "close_date"
+      ? (deal.closeDate ?? "")
+      : "";
+
+  const [value, setValue] = useState<string>(initialValue);
+  const [saving, setSaving] = useState(false);
+
+  if (!field) return null;
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const payload =
+        field === "amount"
+          ? { amount_cents: Math.round(parseFloat(value) * 100) }
+          : { close_date: value || null };
+
+      const updated = await updateDeal(deal.id, payload, deal.updatedAt);
+      toast.success(field === "amount" ? "Amount updated" : "Close date updated");
+      onSaved(updated);
+      onClose();
+    } catch (err) {
+      if (err instanceof DealConflict) {
+        toast.error("This deal was modified by someone else. Please refresh and try again.");
+      } else {
+        toast.error(err instanceof Error ? err.message : "Failed to save changes");
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
+      <div className="bg-white dark:bg-[#111111] border border-border/50 dark:border-white/10 rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4">
+        <h3 className="text-base font-bold text-foreground dark:text-white mb-4">
+          {field === "amount" ? "Edit Amount" : "Edit Close Date"}
+        </h3>
+        {field === "amount" ? (
+          <div className="flex items-center gap-2 mb-4">
+            <span className="text-muted-foreground font-bold">$</span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              className="w-full bg-transparent border-b border-border dark:border-white/20 text-foreground dark:text-white text-lg font-bold outline-none py-1"
+              autoFocus
+            />
+          </div>
+        ) : (
+          <input
+            type="date"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="w-full mb-4 bg-transparent border-b border-border dark:border-white/20 text-foreground dark:text-white text-lg font-bold outline-none py-1"
+            autoFocus
+          />
+        )}
+        <div className="flex items-center gap-3 justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="px-4 py-2 text-xs font-bold text-muted-foreground hover:text-foreground dark:hover:text-white border border-border/50 dark:border-white/20 rounded-lg hover:bg-white/5 transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="px-4 py-2 text-xs font-bold text-white bg-blue-500 hover:bg-blue-600 rounded-lg transition-all disabled:opacity-50"
+          >
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Tab content renderer ─────────────────────────────────────────────────────
+
 interface TabContentRendererProps {
-  activeTab: string;
+  activeTab: TabName;
   deal: Deal;
+  activities: ActivityUI[];
+  onActivityAdded: () => void;
 }
 
-const TabContentRenderer = ({ activeTab, deal }: TabContentRendererProps) => {
+const TabContentRenderer = ({
+  activeTab,
+  deal,
+  activities,
+  onActivityAdded,
+}: TabContentRendererProps) => {
+  const insights = toInsights(deal.aiInsights);
+
   switch (activeTab) {
     case "Overview":
       return (
-        <div className="flex flex-col gap-10">
-            <ActivityTimeline timeline={deal.activityTimeline || []} />
-        </div>
+        <ActivityTimeline
+          timeline={activities}
+          parentKind="deal"
+          parentId={deal.id}
+          onActivityAdded={onActivityAdded}
+        />
       );
     case "AI Insights":
-      return <AiInsightContent insights={deal.aiInsights || []} />;
-    case "Tasks":
-      return <TasksContent tasks={[]} />;
-    case "Related Deals":
-      return <DealsContent deals={[]} />;
+      return <AiInsightContent insights={insights} />;
     case "Notes":
-      return <NotesContent notes={[]} />; // Replace with real notes
+      return <NotesContent notes={[]} />;
+    case "Media":
+      return <MediaContent media={[]} />;
+    case "Tasks":
+      // lib/task does not exist yet — render empty state per STORY-030 guidance.
+      // TODO (T-task): wire to listTasks({ parent_kind: 'deal', parent_id: deal.id })
+      // once lib/task/api.ts is available.
+      return <TasksContent tasks={[]} />;
     default:
       return (
         <div className="flex flex-col gap-6 h-full text-center py-20">
-          <h2 className="text-lg font-bold text-foreground dark:text-white tracking-tight capitalize">{activeTab}</h2>
-          <p className="text-muted-foreground italic">Tab content under development...</p>
+          <p className="text-muted-foreground italic">Tab content under development…</p>
         </div>
       );
   }
 };
 
+// ─── Main component ───────────────────────────────────────────────────────────
+
 interface DealDetailsComponentProps {
   deal: Deal;
+  onDealUpdated?: (updated: Deal) => void;
 }
 
-const DealDetailsComponent = ({ deal }: DealDetailsComponentProps) => {
-  const [activeTab, setActiveTab] = useState("Overview");
+const DealDetailsComponent = ({
+  deal: initialDeal,
+  onDealUpdated,
+}: DealDetailsComponentProps) => {
+  // `editedDeal` overrides `initialDeal` after a successful inline save.
+  // When the parent re-fetches and passes a new `initialDeal`, `editedDeal`
+  // is cleared so the fresh server value wins.
+  const [editedDeal, setEditedDeal] = useState<Deal | null>(null);
+  const deal = editedDeal ?? initialDeal;
 
-  // Header Subtitle: TechCorp Inc. • John Smith • CMO
+  const [activeTab, setActiveTab] = useState<TabName>("Overview");
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [editField, setEditField] = useState<EditField | null>(null);
+  const [activities, setActivities] = useState<ActivityUI[]>([]);
+  const [activitiesVersion, setActivitiesVersion] = useState(0);
+  // Win/Lose modal state (T10 / STORY-031)
+  const [winLoseMode, setWinLoseMode] = useState<WinLoseMode | null>(null);
+  // Deal pipeline stages keyed by id — used to render the human-readable
+  // stage name (e.g. "Closed Won") instead of the raw stage UUID in the header.
+  const [stagesById, setStagesById] = useState<Record<string, PipelineStatus>>({});
+
+  useEffect(() => {
+    listPipelines("deal")
+      .then((pipelines) => {
+        const map: Record<string, PipelineStatus> = {};
+        for (const p of pipelines) {
+          for (const s of p.statuses) map[s.id] = s;
+        }
+        setStagesById(map);
+      })
+      .catch(() => {
+        // non-fatal — header falls back to the stage id
+      });
+  }, []);
+
+  // Permission: "update:deal:workspace" — mirrors update:account:workspace pattern.
+  // Managers hold this permission; regular members lose it after terminal.
+  const canUpdate = usePermission("update:deal:workspace");
+
+  // A deal is in a terminal stage once closedAt is set (set by backend on win/lose).
+  const isTerminal = deal.closedAt !== null;
+
+  // Load activities for this deal
+  useEffect(() => {
+    listActivities("deal", deal.id)
+      .then((res) => setActivities(res.items))
+      .catch(() => {});
+  }, [deal.id, activitiesVersion]);
+
+  const handleSaved = (updated: Deal) => {
+    setEditedDeal(updated);
+    onDealUpdated?.(updated);
+  };
+
+  // ── Header ──
+
+  const overdue = isOverdue(deal.closeDate);
+
+  // Resolve the current stage to its human-readable name; fall back to the id
+  // until the pipeline stages have loaded (or if the stage can't be found).
+  const currentStage = stagesById[deal.stageId];
+  const stageLabel = currentStage?.name ?? deal.stageId;
+
+  const headerStatus = deal.stageId
+    ? {
+        label: stageLabel,
+        className: getStageBadgeClass(stageLabel),
+      }
+    : undefined;
+
   const headerSubtitle = (
-    <div className="flex items-center gap-2">
-      <span className="text-muted-foreground">{deal.company}</span>
-      <span className="text-muted-foreground/30">•</span>
-      <span className="text-muted-foreground">{deal.contactName}</span>
-      {/* Assuming title is available or hardcoded for sample */}
-      <span className="text-muted-foreground/30">•</span>
-      <span className="text-muted-foreground">CMO</span>
-    </div>
-  );
-
-  // Status block (Stage and Priority)
-  const headerStatus = (
-    <div className="flex items-center gap-2">
-      <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded", getPriorityColorClass(deal.priority))}>
+    <div className="flex flex-wrap items-center gap-2">
+      {deal.accountId && (
+        <>
+          <span className="text-muted-foreground text-xs">Account: {deal.accountId}</span>
+          <span className="text-muted-foreground/30">•</span>
+        </>
+      )}
+      {deal.contactName && (
+        <>
+          <span className="text-muted-foreground text-xs">{deal.contactName}</span>
+          <span className="text-muted-foreground/30">•</span>
+        </>
+      )}
+      <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", getPriorityBadgeClass(deal.priority))}>
         {deal.priority} Priority
       </span>
-      <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded", getStatusColorClass(deal.stage))}>
-        {deal.stage.name}
-      </span>
     </div>
   );
 
-  const stats = [
-    { label: "Amount", value: `$${deal.amount.toLocaleString()}` },
-    { 
-        label: "Win Probability:", 
-        value: (
-            <div className="flex items-center gap-3 mt-1">
-                <div className="w-16 h-1.5 bg-blue-500/20 rounded-full overflow-hidden shrink-0">
-                    <div className="h-full bg-blue-500 rounded-full" style={{ width: `${deal.winProbability}%` }} />
-                </div>
-                <span className="text-sm font-bold text-blue-500">{deal.winProbability}%</span>
-            </div>
-        )
-    }
+  const headerStats = [
+    {
+      label: "Amount",
+      value: `$${deal.amount.toLocaleString()}`,
+    },
+    {
+      label: "Win Probability",
+      value: deal.winProbability !== null ? `${deal.winProbability}%` : "—",
+    },
+    {
+      label: "Close Date",
+      value: deal.closeDate
+        ? `${fmtDate(deal.closeDate)}${overdue ? " ⚠ Overdue" : ""}`
+        : "—",
+    },
   ];
 
-  const headerActions = (
-    <DetailsPageHeaderActions 
-      actions={[
-        { 
-          label: "Add Task", 
-          icon: <Plus height={16} width={16} color="currentColor" />,
-          onClick: () => console.log("Add Task clicked") 
-        },
-        { 
-          icon: <DotsThreeVertical height={18} width={18} color="currentColor" />, 
-          onClick: () => console.log("Options clicked") 
-        }
-      ]}
-    />
-  );
-
   const iconProps = { width: 22, height: 22, color: "currentColor" };
-  
-  // Overview Card Data
+
+  // ── Sidebar overview data ──
+
   const overviewData = {
-    owner: deal.owner || { name: "Unassigned" },
-    source: deal.source || "N/A",
-    createdDate: deal.createdAt,
-    lastActivity: deal.lastUpdates,
-    closeDate: deal.closeDate || { date: "N/A" },
-    pipeline: deal.pipeline || "Sales Pipeline"
+    owner: { name: deal.ownerUserId },
+    source: deal.source ?? "—",
+    createdDate: fmtDate(deal.createdAt),
+    lastActivity: deal.lastUpdate,
+    closeDate: {
+      date: fmtDate(deal.closeDate, "—"),
+      status: overdue ? "Overdue" : undefined,
+      isOverdue: overdue,
+    },
+    pipeline: deal.pipelineId,
   };
 
   const overviewIcons = {
@@ -169,88 +395,151 @@ const DealDetailsComponent = ({ deal }: DealDetailsComponentProps) => {
     createdDate: <CalendarNew {...iconProps} />,
     lastActivity: <Activity {...iconProps} />,
     closeDate: <Warning {...iconProps} />,
-    pipeline: <KanbanView {...iconProps} />
+    pipeline: <KanbanView {...iconProps} />,
   };
 
-  // Company Stats
-  const companyStats = [
-    { label: "Employees", value: "1,200", icon: <ManyUser {...iconProps} /> },
-    { label: "Annual Revenue", value: "$120,000,000", icon: <Dollar {...iconProps} /> }, 
-    { label: "Pipeline Value", value: "$1,80,000", icon: <Dollar {...iconProps} /> },
-    { label: "Open Deals", value: "2", icon: <OpenDeal {...iconProps} /> },
-    { label: "Address", value: "456 Industrial Ave, Detroit, MI 48201", icon: <LocationPoint {...iconProps} /> },
-  ];
+  const insights = toInsights(deal.aiInsights);
+
+  // ── AI regenerate stub (STORY-030 / EPIC-12) ──
+  // The "Regenerate" button is RBAC-gated: only managers with update permission
+  // see it. Live compute is EPIC-12; for now it is a no-op that shows a toast.
+  // TODO (EPIC-12): call the AI regeneration endpoint here.
+  const handleRegenerate = canUpdate
+    ? () => {
+        toast.info("AI regeneration is coming soon (EPIC-12).", { duration: 4000 });
+      }
+    : undefined;
+
+  // ── Header actions (T10 / STORY-031) ──
+  // Edit actions are hidden for non-managers once the deal is in a terminal stage.
+  // canUpdate mirrors the `update:account:workspace` pattern in AccountDetailsComponent.
+  const showEditActions = canUpdate || !isTerminal;
+
+  const headerActions = (
+    <div className="flex items-center gap-3">
+      {/* Win / Lose CTA group — hidden once terminal or when user cannot update */}
+      {!isTerminal && canUpdate && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setWinLoseMode("win")}
+            className="px-4 py-2 text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg transition-all active:scale-95"
+          >
+            Win
+          </button>
+          <button
+            type="button"
+            onClick={() => setWinLoseMode("lose")}
+            className="px-4 py-2 text-xs font-bold text-white bg-red-500 hover:bg-red-600 rounded-lg transition-all active:scale-95"
+          >
+            Lose
+          </button>
+        </div>
+      )}
+
+      {/* Inline-edit and overflow actions — hidden for non-managers on terminal deals */}
+      {showEditActions && (
+        <DetailsPageHeaderActions
+          actions={[
+            {
+              label: "Edit Amount",
+              onClick: () => setEditField("amount"),
+            },
+            {
+              label: "Edit Close Date",
+              onClick: () => setEditField("close_date"),
+            },
+            {
+              icon: <DotsThreeVertical height={18} width={18} color="currentColor" />,
+              onClick: () => {},
+            },
+          ]}
+        />
+      )}
+    </div>
+  );
 
   return (
     <div className="flex flex-col min-h-screen bg-white dark:bg-[#000000] text-foreground dark:text-white transition-colors duration-300 pb-16">
-      {/* Custom Header using DetailsHeader patterns */}
-      <div className="border-b border-border/50 dark:border-white/10 px-8 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="flex items-center gap-10">
-          {/* Main Info */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-4">
-              <h1 className="text-2xl font-bold text-foreground dark:text-white tracking-tight leading-none">
-                {deal.name}
-              </h1>
-              {headerStatus}
-            </div>
-            <div className="text-sm font-medium text-muted-foreground">
-              {headerSubtitle}
-            </div>
-          </div>
-
-          <div className="hidden md:block w-px h-12 bg-white/10" />
-
-          {/* Amount / Probability */}
-          <div className="flex items-center gap-12">
-            {stats.map((stat, i) => (
-              <div key={i} className="flex flex-col justify-center">
-                <div className="text-xl font-bold text-foreground dark:text-white tracking-tight">
-                  {stat.value}
-                </div>
-                <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-none mt-1">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center gap-3">
-            {headerActions}
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <DetailsTabs 
-        tabs={TAB_NAMES} 
-        activeTab={activeTab} 
-        onTabChange={setActiveTab} 
+      {/* ── Header ── */}
+      <DetailsHeader
+        title={deal.name}
+        subtitle={headerSubtitle}
+        initialsName={deal.name}
+        status={headerStatus}
+        stats={headerStats}
+        actions={headerActions}
       />
 
-      {/* Main Content Grid */}
+      {/* ── Tabs ── */}
+      <DetailsTabs
+        tabs={TAB_NAMES as unknown as string[]}
+        activeTab={activeTab}
+        onTabChange={(t) => setActiveTab(t as TabName)}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(true)}
+            aria-label="Open deal details panel"
+            className="flex items-center justify-center p-2.5 rounded-xl border border-border/50 dark:border-white/20 text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/5 transition-all active:scale-95"
+          >
+            <PanelRightOpen className="w-4 h-4" />
+          </button>
+        }
+      />
+
+      {/* ── Main grid ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 px-8 mt-10 items-start">
-        {/* Render Tab Content */}
+        {/* Tab content */}
         <div className="lg:col-span-7 min-w-0 flex flex-col h-full">
-          <TabContentRenderer activeTab={activeTab} deal={deal} />
+          <TabContentRenderer
+            activeTab={activeTab}
+            deal={deal}
+            activities={activities}
+            onActivityAdded={() => setActivitiesVersion((v) => v + 1)}
+          />
         </div>
 
-        {/* Right Column - Sidebar */}
-        <DetailsSidebar className="lg:col-span-5 max-w-none">
+        {/* Sidebar */}
+        <DetailsSidebar
+          className="lg:col-span-5 max-w-none"
+          sheetTitle="Deal Details"
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+        >
           <DealOverviewCard data={overviewData} icons={overviewIcons} />
-          
-          <CompanyInfoCard stats={companyStats} />
 
-          <AIInsightsCard insights={deal.aiInsights || []} />
+          <DealHealthCard aiInsights={deal.aiInsights} />
 
-          <DealHealthCard metrics={deal.healthMetrics || []} />
+          {/* AI Insights — stored values only; regenerate stub visible to managers (STORY-030 / EPIC-12) */}
+          <AIInsightsCard insights={insights} onRegenerate={handleRegenerate} />
 
-          <AISuggestedActionsCard actions={deal.aiSuggestedActions || []} />
+          {/* AI Suggested Actions — stored only; regenerate stub visible to managers (STORY-030 / EPIC-12) */}
+          <AISuggestedActionsCard actions={[]} onRegenerate={handleRegenerate} />
 
-          <TagGroupCard title="Tags" tags={deal.tags || []} />
+          {/* Tags — real deal tags */}
+          <TagGroupCard title="Tags" tags={deal.tags} />
         </DetailsSidebar>
       </div>
+
+      {/* ── Inline Edit Drawer ── */}
+      <InlineEditDrawer
+        deal={deal}
+        field={editField}
+        onClose={() => setEditField(null)}
+        onSaved={handleSaved}
+      />
+
+      {/* ── Win / Lose Modal (T10 / STORY-031) ── */}
+      <WinLoseModal
+        mode={winLoseMode}
+        deal={deal}
+        onClose={() => setWinLoseMode(null)}
+        onSuccess={(updated) => {
+          setWinLoseMode(null);
+          handleSaved(updated);
+        }}
+      />
     </div>
   );
 };

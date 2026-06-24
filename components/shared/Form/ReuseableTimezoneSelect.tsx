@@ -85,12 +85,15 @@ const ReuseableTimezoneSelect = ({
                 <SelectValue placeholder={placeholder} />
               </SelectTrigger>
               <SelectContent
-                className={cn("max-h-[320px]", contentClassName)}
+                className={cn(
+                  "max-h-[320px] w-(--radix-select-trigger-width) max-w-[calc(100vw-2rem)]",
+                  contentClassName
+                )}
                 position="popper"
               >
                 {options.map((tz) => (
-                  <SelectItem key={tz.value} value={tz.value}>
-                    {tz.label}
+                  <SelectItem key={tz.value} value={tz.value} className="min-w-0">
+                    <span className="block truncate">{tz.label}</span>
                   </SelectItem>
                 ))}
               </SelectContent>

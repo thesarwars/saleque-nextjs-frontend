@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FormProvider, useForm, FieldValues } from "react-hook-form";
 import { toast } from "sonner";
 import ReuseableModal from "@/components/shared/CommonPageComponent/ReuseableModal";
 import { AddLeadForm } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadForm";
+import { toTCustomField } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadCustomFields";
 import { Button } from "@/components/ui/button";
 import { updateLead } from "@/lib/lead/api";
+import { getCustomFieldValues, setCustomFieldValue } from "@/lib/custom-field/api";
 import type { Lead } from "@/lib/lead/types";
 import type { TCustomField } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadDemoData";
 import LeadChart from "@/public/assets/saleque-icons/LeadChart";
@@ -17,11 +19,14 @@ interface EditLeadModalProps {
   onSuccess: () => void;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) {
   const [submitting, setSubmitting] = useState(false);
   const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([]);
 
-  const methods = useForm({
+  // FieldValues: the form carries dynamic custom_<uuid> keys on top of the static fields
+  const methods = useForm<FieldValues>({
     values: lead
       ? {
           name: lead.name,
@@ -39,6 +44,23 @@ export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) 
         }
       : undefined,
   });
+
+  // Load the lead's saved custom field values into the form
+  useEffect(() => {
+    if (!lead) return;
+    let cancelled = false;
+    getCustomFieldValues("lead", lead.id)
+      .then((values) => {
+        if (cancelled) return;
+        setDynamicFields(values.map((v) => toTCustomField(v.field)));
+        for (const v of values) {
+          methods.setValue(`custom_${v.field.id}`, v.value);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lead?.id]);
 
   const onSubmit = async (data: FieldValues) => {
     if (!lead) return;
@@ -59,6 +81,16 @@ export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) 
         notes: data.notes || undefined,
         account_id: data.accountId ?? null,
       });
+      await Promise.allSettled(
+        dynamicFields
+          .filter((field) => {
+            const val = data[`custom_${field.id}`];
+            return UUID_RE.test(field.id) && val !== undefined && val !== "" && val !== null;
+          })
+          .map((field) =>
+            setCustomFieldValue("lead", lead.id, field.id, data[`custom_${field.id}`])
+          )
+      );
       toast.success("Lead updated");
       setDynamicFields([]);
       onClose();

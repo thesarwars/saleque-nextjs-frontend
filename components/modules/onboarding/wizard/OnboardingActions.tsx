@@ -1,7 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import type { OnboardingStep } from "@/lib/auth/api";
+import { recordOnboarding, remainingSteps } from "@/lib/auth/onboarding";
 
 interface OnboardingActionsProps {
   onContinue?: () => void;
@@ -12,6 +16,8 @@ interface OnboardingActionsProps {
   backHref?: string;
   disabled?: boolean;
   type?: "button" | "submit";
+  /** Which wizard step this is — skipping records this step and all later ones. */
+  stepKey?: OnboardingStep;
 }
 
 const OnboardingActions = ({
@@ -23,11 +29,21 @@ const OnboardingActions = ({
   backHref,
   disabled = false,
   type = "button",
+  stepKey,
 }: OnboardingActionsProps) => {
   const router = useRouter();
+  const [skipping, setSkipping] = useState(false);
 
-  const handleSkip = () => {
-    router.push("/");
+  const handleSkip = async () => {
+    setSkipping(true);
+    try {
+      // Record the skip so we can remind the user later
+      await recordOnboarding("skipped", stepKey ? remainingSteps(stepKey) : []);
+      router.push("/");
+    } catch {
+      toast.error("Couldn't save your progress — please try again.");
+      setSkipping(false);
+    }
   };
 
   const handleBack = () => {
@@ -50,7 +66,7 @@ const OnboardingActions = ({
         <Button
           type={type}
           onClick={type === "button" ? onContinue : undefined}
-          disabled={disabled}
+          disabled={disabled || skipping}
           className="h-12 flex-1 rounded-xl text-white font-bold transition-all shadow-lg active:scale-[0.98] border-none"
           style={{ background: 'linear-gradient(90deg, #FF5E15 0%, #F42AA4 50%, #576BFF 100%)' }}
         >
@@ -61,9 +77,10 @@ const OnboardingActions = ({
         <button
           type="button"
           onClick={handleSkip}
-          className="text-sm text-white/40 hover:text-white/70 transition-colors font-medium"
+          disabled={skipping}
+          className="text-sm text-white/40 hover:text-white/70 transition-colors font-medium disabled:opacity-60"
         >
-          {skipLabel}
+          {skipping ? "Saving…" : skipLabel}
         </button>
       )}
     </div>

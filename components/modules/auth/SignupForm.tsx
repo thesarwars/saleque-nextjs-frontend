@@ -5,6 +5,7 @@
 import ReuseableForm from "@/components/shared/Form/ReuseableForm";
 import ReuseableShadcnInput from "@/components/shared/Form/ReuseableShadcnInput";
 import ReuseableShadcnPhoneInput from "@/components/shared/Form/ReuseableShadcnPhoneInput";
+import PasswordStrengthIndicator from "@/components/shared/Form/PasswordStrengthIndicator";
 import { Button } from "@/components/ui/button";
 
 interface SignupFormProps {
@@ -68,6 +69,8 @@ const SignupForm = ({ onSubmit, disabled, defaultValues }: SignupFormProps) => {
             inputClassName="bg-white/5 border-white/10 dark:text-white h-12 rounded-xl focus:ring-[#f8a982]/50"
           />
         </div>
+
+        <PasswordStrengthIndicator name="password" />
 
         <div className="pt-2">
             <p className="text-[10px] text-muted-foreground leading-relaxed">

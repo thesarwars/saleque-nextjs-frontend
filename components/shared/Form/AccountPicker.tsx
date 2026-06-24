@@ -16,7 +16,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Label } from "@/components/ui/label"
 import useDebounce from "@/hooks/useDebounce"
-import { listAccounts } from "@/lib/account/api"
+import { getAccount, listAccounts } from "@/lib/account/api"
 import type { Account } from "@/lib/account/types"
 
 interface AccountPickerProps {
@@ -48,11 +48,8 @@ export function AccountPicker({ name, label = "Account" }: AccountPickerProps) {
       return
     }
     if (selectedAccount?.id === value) return
-    listAccounts({ limit: 1 })
-      .then((r) => {
-        const match = r.items.find((a) => a.id === value) ?? null
-        setSelectedAccount(match)
-      })
+    getAccount(value)
+      .then(setSelectedAccount)
       .catch(() => {})
   }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
 

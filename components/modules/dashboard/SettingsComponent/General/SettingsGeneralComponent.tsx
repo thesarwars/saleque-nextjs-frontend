@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { FieldValues, SubmitHandler } from "react-hook-form";
 import ReuseableForm from "@/components/shared/Form/ReuseableForm";
@@ -79,7 +79,7 @@ const SettingsGeneralComponent = () => {
   const [workspace, setWorkspace] = useState<WorkspaceItem | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  const loadWorkspace = useCallback(() => {
     const activeId = getActiveWorkspaceId();
     listWorkspaces()
       .then((list) => {
@@ -88,6 +88,21 @@ const SettingsGeneralComponent = () => {
       })
       .catch(() => toast.error("Failed to load workspace settings"));
   }, []);
+
+  // Initial load + reload when the active workspace changes
+  useEffect(() => {
+    loadWorkspace();
+    const reload = () => {
+      setWorkspace(null);
+      loadWorkspace();
+    };
+    window.addEventListener("workspace-switched", reload);
+    window.addEventListener("data-refresh", reload);
+    return () => {
+      window.removeEventListener("workspace-switched", reload);
+      window.removeEventListener("data-refresh", reload);
+    };
+  }, [loadWorkspace]);
 
   const handleSubmit: SubmitHandler<FieldValues> = async (data) => {
     if (!workspace) return;

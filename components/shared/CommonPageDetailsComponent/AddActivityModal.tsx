@@ -17,6 +17,8 @@ import ReuseableShadcnTextarea from "@/components/shared/Form/ReuseableShadcnTex
 import Plus from "@/public/assets/saleque-icons/Plus";
 
 import { FieldValues } from "react-hook-form";
+import { toast } from "sonner";
+import { createActivity } from "@/lib/activity/api";
 // Define validation schema
 const activitySchema = z.object({
   activityType: z.string().min(1, "Please select an activity type"),
@@ -32,22 +34,62 @@ type ActivityFormValues = z.infer<typeof activitySchema>;
 interface AddActivityModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Record the activity belongs to; when provided the modal saves via the API. */
+  parentKind?: "lead" | "account" | "deal" | "task";
+  parentId?: string;
   onSuccess?: (data: ActivityFormValues) => void;
 }
 
 const activityOptions = [
-  { label: "Notes", value: "notes" },
+  { label: "Notes", value: "note" },
   { label: "Email", value: "email" },
   { label: "Call", value: "call" },
   { label: "Meeting", value: "meeting" },
 ];
 
-const AddActivityModal = ({ isOpen, onClose, onSuccess }: AddActivityModalProps) => {
-  const onSubmit = (data: FieldValues) => {
+/** Combine the picked date with a "HH:MM" / "HH:MM AM" time string. */
+function combineDateTime(date: Date, time: string): Date {
+  const result = new Date(date);
+  const match = time.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (match) {
+    let hours = parseInt(match[1], 10);
+    const minutes = parseInt(match[2], 10);
+    const meridiem = match[3]?.toUpperCase();
+    if (meridiem === "PM" && hours < 12) hours += 12;
+    if (meridiem === "AM" && hours === 12) hours = 0;
+    result.setHours(hours, minutes, 0, 0);
+  }
+  return result;
+}
+
+const AddActivityModal = ({ isOpen, onClose, parentKind, parentId, onSuccess }: AddActivityModalProps) => {
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const onSubmit = async (data: FieldValues) => {
     const values = data as ActivityFormValues;
-    console.log("Activity Submitted:", values);
-    if (onSuccess) onSuccess(values);
-    onClose();
+    if (!parentKind || !parentId) {
+      // No record context (legacy usage) — nothing to persist against
+      onSuccess?.(values);
+      onClose();
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await createActivity({
+        parent_kind: parentKind,
+        parent_id: parentId,
+        kind: values.activityType as "note" | "email" | "call" | "meeting",
+        body: values.description,
+        occurred_at: combineDateTime(values.date, values.time).toISOString(),
+      });
+      toast.success("Activity added");
+      onSuccess?.(values);
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add activity");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -69,7 +111,7 @@ const AddActivityModal = ({ isOpen, onClose, onSuccess }: AddActivityModalProps)
             </div>
           </div>
           <DialogDescription className="text-xs font-medium text-slate-500 dark:text-white/40 mt-1 pl-8">
-            Create a new account profile. Our AI will help enrich com..
+            Log a note, email, call, or meeting on this record.
           </DialogDescription>
         </div>
 
@@ -137,9 +179,10 @@ const AddActivityModal = ({ isOpen, onClose, onSuccess }: AddActivityModalProps)
                 </button>
                 <button
                   type="submit"
-                  className="px-8 h-10 rounded-xl bg-slate-900 dark:bg-white/10 hover:bg-slate-800 dark:hover:bg-white/20 text-xs font-bold text-white transition-all active:scale-[0.98]"
+                  disabled={submitting}
+                  className="px-8 h-10 rounded-xl bg-slate-900 dark:bg-white/10 hover:bg-slate-800 dark:hover:bg-white/20 text-xs font-bold text-white transition-all active:scale-[0.98] disabled:opacity-60"
                 >
-                  Add Activity
+                  {submitting ? "Adding…" : "Add Activity"}
                 </button>
               </div>
             </div>

@@ -124,6 +124,13 @@ export async function bulkAssignOwner(ids: string[], ownerUserId: string): Promi
   });
 }
 
+export async function bulkTag(ids: string[], tagName: string): Promise<BulkResult> {
+  return apiFetch<BulkResult>("/leads/bulk", {
+    method: "POST",
+    body: JSON.stringify({ action: "tag", ids, tag_name: tagName }),
+  });
+}
+
 export async function exportLeads(ids: string[]): Promise<void> {
   let res = await doFetch("/leads/bulk", {
     method: "POST",
