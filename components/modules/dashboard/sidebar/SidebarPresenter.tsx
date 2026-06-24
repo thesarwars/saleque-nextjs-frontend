@@ -17,6 +17,7 @@ import Email from "@/public/assets/saleque-icons/Email";
 import NotificationBell from "@/public/assets/saleque-icons/NotificationBell";
 import CalendarNew from "@/public/assets/saleque-icons/CalendarNew";
 import Analytics from "@/public/assets/saleque-icons/Analytics";
+import Sparkle from "@/public/assets/saleque-icons/Sparkle";
 import LeadChart from "@/public/assets/saleque-icons/LeadChart";
 import User from "@/public/assets/saleque-icons/User";
 import Deals from "@/public/assets/saleque-icons/Deals";
@@ -242,6 +243,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
           <Can perm="read:analytics:org">
             <MenuItem icon={<Analytics />} label="Analytics" href="/analytics" isOpen={isOpen} isActive={pathname.startsWith("/analytics")} />
           </Can>
+          <MenuItem icon={<Sparkle />} label="Get Started" href="/get-started" isOpen={isOpen} isActive={pathname.startsWith("/get-started")} />
         </div>
 
         {/* Core Section */}
