@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { FormProvider, useForm, FieldValues } from "react-hook-form"
 import { toast } from "sonner"
-import { Upload } from "lucide-react"
+import { Download, Upload } from "lucide-react"
 
 import Plus from "@/public/assets/saleque-icons/Plus"
 import DropdownSVGComponent from "@/public/assets/saleque-icons/Dropdown"
@@ -17,7 +17,8 @@ import {
 
 import { TCustomField } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadDemoData"
 import { AddLeadModalContent } from "./AddLeadModalContent"
-import { ImportLeadsModal } from "@/components/modules/dashboard/LeadsComponent/ImportLeadsModal"
+import { CsvImportWizard } from "@/components/modules/csv/CsvImportWizard"
+import { CsvExportModal } from "@/components/modules/csv/CsvExportModal"
 import { createLead } from "@/lib/lead/api"
 import { tagRecord } from "@/lib/tag/api"
 import { setCustomFieldValue } from "@/lib/custom-field/api"
@@ -44,6 +45,7 @@ export const AddLeadModal = ({
 }: AddLeadModalProps) => {
     const [open, setOpen] = useState(false)
     const [importOpen, setImportOpen] = useState(false)
+    const [exportOpen, setExportOpen] = useState(false)
     const canCreate = usePermission("create:lead")
     const [submitting, setSubmitting] = useState(false)
     const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -173,15 +175,28 @@ export const AddLeadModal = ({
                             <Upload className="w-4 h-4" />
                             Import from CSV
                         </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={() => setExportOpen(true)}
+                            className="gap-2 text-sm cursor-pointer"
+                        >
+                            <Download className="w-4 h-4" />
+                            Export to CSV
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 )}
             </div>
 
-            <ImportLeadsModal
+            <CsvImportWizard
                 open={importOpen}
                 onOpenChange={setImportOpen}
+                recordType="leads"
                 onSuccess={onImportSuccess}
+            />
+            <CsvExportModal
+                open={exportOpen}
+                onOpenChange={setExportOpen}
+                recordType="leads"
             />
         </>
     )

@@ -21,6 +21,7 @@ import KanbanViewIcon from "@/public/assets/saleque-icons/KanbanView";
 import ListIcon from "@/public/assets/saleque-icons/List";
 import FilterTag from "@/components/shared/FilterTag";
 import useDebounce from "@/hooks/useDebounce";
+import { CsvImportExportButton } from "@/components/modules/csv/CsvImportExportButton";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -223,6 +224,11 @@ const DealsListPage = () => {
         />
 
         <div className="flex items-center gap-3">
+          <CsvImportExportButton
+            recordType="deals"
+            onImportSuccess={() => setReloadTick((t) => t + 1)}
+          />
+
           {/* Sort selector */}
           <select
             value={`${sort.key}:${sort.dir}`}

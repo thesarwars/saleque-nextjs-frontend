@@ -1,0 +1,133 @@
+import { API_PROXY_PREFIX } from "@/lib/api/config"
+import { getClientAccessToken } from "@/lib/auth/userProfile"
+import { getNewAccessToken } from "@/services/authServices"
+import type {
+  CsvJob,
+  ExportRunIn,
+  ImportPreviewResponse,
+  ImportRunIn,
+  JobEnqueueResponse,
+} from "@/lib/csvio/types"
+
+function authHeaders(): HeadersInit {
+  const token = getClientAccessToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+async function doFetch(path: string, options?: RequestInit): Promise<Response> {
+  return fetch(`${API_PROXY_PREFIX}${path}`, {
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+      ...(options?.headers ?? {}),
+    },
+    ...options,
+  })
+}
+
+async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+  let res = await doFetch(path, options)
+  if (res.status === 401) {
+    try {
+      const newToken = await getNewAccessToken()
+      if (newToken) {
+        document.cookie = `accessToken=${encodeURIComponent(newToken)}; path=/; SameSite=Lax`
+        res = await doFetch(path, options)
+      }
+    } catch {
+      // fall through to error below
+    }
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(
+      body?.error?.message ??
+        body?.detail?.message ??
+        (typeof body?.detail === "string" ? body.detail : undefined) ??
+        "Request failed"
+    )
+  }
+  const text = await res.text()
+  return text ? (JSON.parse(text) as T) : ({} as T)
+}
+
+/** Rewrite local /api/internal/ download URLs to the Next.js proxy path. */
+export function resolveJobDownloadUrl(url: string | null): string | null {
+  if (!url) return null
+  if (url.startsWith("/api/internal/")) {
+    return url.replace("/api/internal/", `${API_PROXY_PREFIX}/`)
+  }
+  return url
+}
+
+export async function previewImport(
+  recordType: string,
+  file: File
+): Promise<ImportPreviewResponse> {
+  const token = getClientAccessToken()
+  const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
+
+  const form = new FormData()
+  form.append("file", file)
+
+  let res = await fetch(`${API_PROXY_PREFIX}/${recordType}/import/preview`, {
+    method: "POST",
+    credentials: "include",
+    headers,
+    body: form,
+  })
+
+  if (res.status === 401) {
+    try {
+      const newToken = await getNewAccessToken()
+      if (newToken) {
+        document.cookie = `accessToken=${encodeURIComponent(newToken)}; path=/; SameSite=Lax`
+        res = await fetch(`${API_PROXY_PREFIX}/${recordType}/import/preview`, {
+          method: "POST",
+          credentials: "include",
+          headers: { Authorization: `Bearer ${newToken}` },
+          body: form,
+        })
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(
+      body?.error?.message ??
+        body?.detail?.message ??
+        (typeof body?.detail === "string" ? body.detail : undefined) ??
+        "Preview failed"
+    )
+  }
+
+  return res.json() as Promise<ImportPreviewResponse>
+}
+
+export async function runImport(
+  recordType: string,
+  body: ImportRunIn
+): Promise<JobEnqueueResponse> {
+  return apiFetch<JobEnqueueResponse>(`/${recordType}/import/run`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  })
+}
+
+export async function exportRecords(
+  recordType: string,
+  body?: ExportRunIn
+): Promise<JobEnqueueResponse> {
+  return apiFetch<JobEnqueueResponse>(`/${recordType}/export`, {
+    method: "POST",
+    body: JSON.stringify(body ?? {}),
+  })
+}
+
+export async function getCsvJob(jobId: string): Promise<CsvJob> {
+  return apiFetch<CsvJob>(`/jobs/${jobId}`)
+}

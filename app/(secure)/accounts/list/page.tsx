@@ -15,6 +15,7 @@ import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComp
 import { listAccounts } from "@/lib/account/api";
 import type { Account } from "@/lib/account/types";
 import { toast } from "sonner";
+import { CsvImportExportButton } from "@/components/modules/csv/CsvImportExportButton";
 
 const accountTabs: TabOption<"list" | "grid">[] = [
   { id: "list", label: "List", icon: <ListIcon /> },
@@ -93,6 +94,8 @@ const AccountsListPage = () => {
         />
 
         <div className="flex items-center gap-3">
+          <CsvImportExportButton recordType="accounts" onImportSuccess={refetch} />
+
           {/* Sort selector */}
           <select
             value={sort}
