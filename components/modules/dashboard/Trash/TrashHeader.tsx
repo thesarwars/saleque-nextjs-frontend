@@ -3,7 +3,7 @@
 import React from "react";
 import { Search, Trash2, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { TrashItemType } from "./trashMockData";
+import type { TrashItemType } from "@/lib/trash/types";
 
 type FilterType = "all" | TrashItemType;
 
@@ -26,6 +26,7 @@ const FILTER_TABS: { id: FilterType; label: string }[] = [
   { id: "deal", label: "Deals" },
   { id: "task", label: "Tasks" },
   { id: "account", label: "Accounts" },
+  { id: "activity", label: "Activities" },
 ];
 
 export const TrashHeader = ({

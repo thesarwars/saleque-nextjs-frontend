@@ -10,9 +10,10 @@ import {
   ClipboardList,
   Building2,
   AlertTriangle,
+  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { TrashedItem, TrashItemType, BadgeVariant } from "./trashMockData";
+import type { TrashedItem, TrashItemType, BadgeVariant } from "@/lib/trash/types";
 
 interface TrashItemCardProps {
   item: TrashedItem;
@@ -49,6 +50,12 @@ const TYPE_CONFIG: Record<
     icon: Building2,
     color: "text-emerald-600 dark:text-emerald-400",
     bg: "bg-emerald-100 dark:bg-emerald-950/40",
+  },
+  activity: {
+    label: "Activity",
+    icon: Zap,
+    color: "text-gray-600 dark:text-gray-400",
+    bg: "bg-gray-100 dark:bg-gray-800/40",
   },
 };
 
