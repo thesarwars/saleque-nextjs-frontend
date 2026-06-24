@@ -2,7 +2,7 @@
 
 import React from "react";
 import Plus from "@/public/assets/saleque-icons/Plus";
-import { Lead } from "../LeadsDemoData";
+import type { Lead } from "@/lib/lead/types";
 import EmailItem from "./EmailItem";
 
 interface EmailContentProps {

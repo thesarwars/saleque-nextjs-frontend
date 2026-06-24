@@ -10,7 +10,7 @@ import ReuseableShadcnSwitch from "@/components/shared/Form/ReuseableShadcnSwitc
 import ReuseableShadcnDatePicker from "@/components/shared/Form/ReuseableShadcnDatePicker"
 import { statusOptions, sourceOptions, TCustomField } from "./AddLeadDemoData"
 import { AddLeadCustomFields } from "./AddLeadCustomFields"
-
+import { AccountPicker } from "@/components/shared/Form/AccountPicker"
 import { LeadTagsInput } from "./LeadTagsInput"
 
 type TAddLeadFormProps = {
@@ -45,10 +45,16 @@ export const AddLeadForm = ({
                     placeholder="john@example.com" 
                     type="email"
                 />
-                <ReuseableShadcnInput 
-                    name="phone" 
-                    label="Phone" 
-                    placeholder="John Doe" 
+                <ReuseableShadcnInput
+                    name="phone"
+                    label="Phone"
+                    placeholder="+1 555 000 0000"
+                    type="text"
+                />
+                <ReuseableShadcnInput
+                    name="linkedinUrl"
+                    label="LinkedIn URL"
+                    placeholder="https://linkedin.com/in/username"
                     type="text"
                 />
                 <ReuseableShadcnInput 
@@ -86,6 +92,8 @@ export const AddLeadForm = ({
                     options={sourceOptions}
                 />
                 
+                <AccountPicker name="accountId" label="Account" />
+
                 <LeadTagsInput />
 
                 <ReuseableShadcnTextarea 

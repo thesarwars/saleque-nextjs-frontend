@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import CaretDown from "@/public/assets/saleque-icons/Dropdown";
-import { Lead } from "../LeadsDemoData";
+import type { Lead } from "@/lib/lead/types";
 import MetricItem from "../../../../shared/CommonPageDetailsComponent/SidebarCard/MetricItem";
 
 interface EngagementMetricsCardProps {

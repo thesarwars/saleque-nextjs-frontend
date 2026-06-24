@@ -3,6 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
 
 export interface DetailsHeaderStat {
   label: string;
@@ -21,6 +22,7 @@ interface DetailsHeaderProps {
     src: string;
     alt: string;
   };
+  initialsName?: string;
   status?: {
     label: string;
     className?: string;
@@ -35,6 +37,7 @@ const DetailsHeaderInner = ({
   title,
   subtitle,
   avatar,
+  initialsName,
   status,
   stats,
   socialLinks,
@@ -49,7 +52,9 @@ const DetailsHeaderInner = ({
       <div className="flex items-center gap-8">
         {/* Profile Info */}
         <div className="flex items-center gap-4">
-          {avatar && (
+          {initialsName ? (
+            <InitialsAvatar name={initialsName} className="w-14 h-14 rounded-xl text-xl" />
+          ) : avatar ? (
             <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-border/50 dark:border-white/10 shrink-0">
               <Image
                 src={avatar.src}
@@ -58,7 +63,7 @@ const DetailsHeaderInner = ({
                 className="object-cover"
               />
             </div>
-          )}
+          ) : null}
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold text-foreground dark:text-white tracking-tight">

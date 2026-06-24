@@ -5,7 +5,6 @@ import React from "react";
 import { PageHeaderComponent } from "@/components/shared/CommonPageComponent/PageHeaderComponent";
 
 import LeadChart from "@/public/assets/saleque-icons/LeadChart";
-import DotsThreeVertical from "@/public/assets/saleque-icons/DotsThreeVertical";
 
 import { AddLeadModal } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadModal";
 
@@ -19,9 +18,6 @@ export default function LeadsLayout({ children }: { children: React.ReactNode })
           actions={
             <>
               <AddLeadModal />
-              <button className="p-2.5 bg-[#f9fafb] dark:bg-[#10100f] border border-border/50 dark:border-white/5 rounded-lg text-muted-foreground hover:text-foreground transition-all">
-                <DotsThreeVertical width={20} height={20} color="currentColor" />
-              </button>
             </>
           }
         />
