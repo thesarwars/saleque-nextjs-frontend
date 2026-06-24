@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { recordOnboarding } from "@/lib/auth/onboarding";
+import { completeOnboarding } from "@/lib/onboarding/api";
+import { getUserProfile, saveUserProfile } from "@/lib/auth/userProfile";
 import OnboardingStepHeader from "./OnboardingStepHeader";
 import OnboardingActions from "./OnboardingActions";
 
@@ -40,7 +41,23 @@ const PersonalizationStep = () => {
     }
     setFinishing(true);
     try {
-      await recordOnboarding("completed");
+      // Resolve the selected id to its human-readable label for backend storage.
+      const sellsDescription = selectedIndustry
+        ? (INDUSTRY_OPTIONS.find((o) => o.id === selectedIndustry)?.label ?? selectedIndustry)
+        : undefined;
+
+      // POST /onboarding/complete — persists sells_description on the workspace
+      // AND performs the same status transition as /auth/me/onboarding.
+      const result = await completeOnboarding({ sellsDescription });
+
+      // Mirror the completed status into the cached session profile so the
+      // dashboard gate (which reads localStorage) sees the transition immediately,
+      // replicating the side-effect that recordOnboarding("completed") would have done.
+      const profile = getUserProfile();
+      if (profile) {
+        saveUserProfile({ ...profile, onboarding_status: result.onboarding_status });
+      }
+
       router.push("/");
     } catch {
       toast.error("Couldn't save your progress — please try again.");
