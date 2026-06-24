@@ -17,6 +17,7 @@ import Pipelines from "@/public/assets/saleque-icons/Pipelines";
 import FilePlus from "@/public/assets/saleque-icons/FilePlus";
 import CircleDollarNew from "@/public/assets/saleque-icons/CircleDollarNew";
 import Integrations from "@/public/assets/saleque-icons/Integrations";
+import Lock from "@/public/assets/saleque-icons/Lock";
 
 const SETTINGS_MENU = [
   {
@@ -35,6 +36,7 @@ const SETTINGS_MENU = [
       { name: "Custom Fields", href: "/settings/custom-fields", icon: FilePlus },
       { name: "Billing & Plans", href: "/settings/billing", icon: CircleDollarNew },
       { name: "Integrations", href: "/settings/integrations", icon: Integrations },
+      { name: "Audit Log", href: "/settings/audit-log", icon: Lock },
     ],
   },
 ];
