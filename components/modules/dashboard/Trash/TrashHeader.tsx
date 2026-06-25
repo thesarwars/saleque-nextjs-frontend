@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { Search, Trash2, RotateCcw, X } from "lucide-react";
+import React, { useState } from "react";
+import { Search, RotateCcw, Trash2, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { TrashItemType } from "@/lib/trash/types";
 
@@ -16,7 +16,6 @@ interface TrashHeaderProps {
   selectedCount: number;
   totalCount: number;
   onRestoreSelected: () => void;
-  onDeleteSelected: () => void;
   onEmptyTrash: () => void;
 }
 
@@ -38,9 +37,16 @@ export const TrashHeader = ({
   selectedCount,
   totalCount,
   onRestoreSelected,
-  onDeleteSelected,
   onEmptyTrash,
 }: TrashHeaderProps) => {
+  const [confirming, setConfirming] = useState(false);
+
+  const handleEmptyClick = () => {
+    if (!confirming) { setConfirming(true); return; }
+    setConfirming(false);
+    onEmptyTrash();
+  };
+
   return (
     <div className="shrink-0 border-b border-border/60 dark:border-border/40">
       {/* Top Row */}
@@ -71,13 +77,22 @@ export const TrashHeader = ({
           {/* Empty Trash */}
           {totalCount > 0 && (
             <button
-              onClick={onEmptyTrash}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors cursor-pointer whitespace-nowrap"
+              onClick={handleEmptyClick}
+              onBlur={() => setTimeout(() => setConfirming(false), 200)}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap border",
+                confirming
+                  ? "bg-red-600 dark:bg-red-700 text-white border-red-600 dark:border-red-700"
+                  : "text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/20"
+              )}
             >
-              <Trash2 size={13} />
-              <span className="hidden sm:inline">Empty Trash</span>
+              {confirming ? <AlertTriangle size={13} /> : <Trash2 size={13} />}
+              <span className="hidden sm:inline">
+                {confirming ? "Click again to confirm" : "Empty Trash"}
+              </span>
             </button>
           )}
+
         </div>
       </div>
 
@@ -128,13 +143,6 @@ export const TrashHeader = ({
             >
               <RotateCcw size={12} />
               Restore
-            </button>
-            <button
-              onClick={onDeleteSelected}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors cursor-pointer"
-            >
-              <X size={12} />
-              Delete
             </button>
           </div>
         </div>

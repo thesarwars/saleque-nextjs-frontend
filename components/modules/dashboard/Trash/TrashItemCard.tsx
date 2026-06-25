@@ -4,7 +4,6 @@ import React from "react";
 import Image from "next/image";
 import {
   RotateCcw,
-  Trash2,
   UserRound,
   Briefcase,
   ClipboardList,
@@ -20,7 +19,6 @@ interface TrashItemCardProps {
   isSelected: boolean;
   onSelect: (id: string, checked: boolean) => void;
   onRestore: (id: string) => void;
-  onDelete: (id: string) => void;
 }
 
 const TYPE_CONFIG: Record<
@@ -89,7 +87,6 @@ export const TrashItemCard = ({
   isSelected,
   onSelect,
   onRestore,
-  onDelete,
 }: TrashItemCardProps) => {
   const cfg = TYPE_CONFIG[item.type];
   const TypeIcon = cfg.icon;
@@ -206,13 +203,6 @@ export const TrashItemCard = ({
             className="p-2 rounded-lg text-muted-foreground hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 transition-colors cursor-pointer"
           >
             <RotateCcw size={14} />
-          </button>
-          <button
-            onClick={() => onDelete(item.id)}
-            title="Delete permanently"
-            className="p-2 rounded-lg text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors cursor-pointer"
-          >
-            <Trash2 size={14} />
           </button>
         </div>
       </div>

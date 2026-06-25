@@ -29,6 +29,7 @@ import PropertyFile from "@/public/assets/saleque-icons/PropertyFile";
 import QueryCircle from "@/public/assets/saleque-icons/QueryCircle";
 import Delete from "@/public/assets/saleque-icons/Delete";
 import { usePathname } from "next/navigation";
+import { getGetStartedState } from "@/lib/get-started/api";
 import { WorkspaceDropdown } from "./WorkspaceDropdown";
 import { SettingsDropup } from "./SettingsDropup";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
@@ -56,6 +57,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isHelpCenterOpen, setIsHelpCenterOpen] = useState(false);
   const [isContactSupportOpen, setIsContactSupportOpen] = useState(false);
+  const [getStartedBadge, setGetStartedBadge] = useState<string | undefined>(undefined);
 
   const loadActiveWorkspaceName = () => {
     const activeId = typeof window !== "undefined"
@@ -75,6 +77,26 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
     const handler = () => loadActiveWorkspaceName();
     window.addEventListener("workspace-switched", handler);
     return () => window.removeEventListener("workspace-switched", handler);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const refreshGetStarted = () => {
+    getGetStartedState()
+      .then((s) => {
+        setGetStartedBadge(s.completedCount < s.total ? `${s.completedCount}/${s.total}` : undefined);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshGetStarted();
+    const handler = () => refreshGetStarted();
+    window.addEventListener("workspace-switched", handler);
+    window.addEventListener("get-started-refresh", handler);
+    return () => {
+      window.removeEventListener("workspace-switched", handler);
+      window.removeEventListener("get-started-refresh", handler);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -243,7 +265,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
           <Can perm="read:analytics:org">
             <MenuItem icon={<Analytics />} label="Analytics" href="/analytics" isOpen={isOpen} isActive={pathname.startsWith("/analytics")} />
           </Can>
-          <MenuItem icon={<Sparkle />} label="Get Started" href="/get-started" isOpen={isOpen} isActive={pathname.startsWith("/get-started")} />
+          <MenuItem icon={<Sparkle />} label="Get Started" href="/get-started" isOpen={isOpen} isActive={pathname.startsWith("/get-started")} badge={getStartedBadge} />
         </div>
 
         {/* Core Section */}

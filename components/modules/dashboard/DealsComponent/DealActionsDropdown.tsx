@@ -49,8 +49,10 @@ export function DealActionsDropdown({ deal, onDeleted, triggerClassName, asIcon 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   // Backend allows delete via delete:deal:own (owner) or delete:deal:workspace (manager).
-  const canDelete =
-    usePermission("delete:deal:workspace") || usePermission("delete:deal:own");
+  // null = still loading; treat as allowed so the menu doesn't flash away on refresh.
+  const p1 = usePermission("delete:deal:workspace");
+  const p2 = usePermission("delete:deal:own");
+  const canDelete = p1 === false && p2 === false ? false : (p1 || p2);
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -84,13 +86,13 @@ export function DealActionsDropdown({ deal, onDeleted, triggerClassName, asIcon 
         onPointerDown={(e) => e.stopPropagation()}
       >
         <DialogHeader>
-          <DialogTitle>Delete Deal</DialogTitle>
+          <DialogTitle>Move to Trash</DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete{" "}
+            Move{" "}
             <span className="font-semibold text-foreground dark:text-white">
               &quot;{deal.name}&quot;
-            </span>
-            ? This action cannot be undone.
+            </span>{" "}
+            to trash? You can restore it from the Trash page within 30 days.
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-end gap-3 mt-2">
@@ -98,7 +100,7 @@ export function DealActionsDropdown({ deal, onDeleted, triggerClassName, asIcon 
             Cancel
           </Button>
           <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
-            {deleting ? "Deleting…" : "Delete"}
+            {deleting ? "Moving…" : "Move to Trash"}
           </Button>
         </div>
       </DialogContent>
@@ -120,7 +122,7 @@ export function DealActionsDropdown({ deal, onDeleted, triggerClassName, asIcon 
             triggerClassName ??
             "text-gray-400 hover:text-red-500 transition-colors p-1 shrink-0"
           }
-          aria-label="Delete deal"
+          aria-label="Move to Trash"
         >
           <Trash2 className="w-4.5 h-4.5" />
         </button>
@@ -174,7 +176,7 @@ export function DealActionsDropdown({ deal, onDeleted, triggerClassName, asIcon 
                 className="text-destructive focus:text-destructive"
               >
                 <Trash2 className="w-4 h-4 mr-2" />
-                Delete
+                Move to Trash
               </DropdownMenuItem>
             </>
           )}

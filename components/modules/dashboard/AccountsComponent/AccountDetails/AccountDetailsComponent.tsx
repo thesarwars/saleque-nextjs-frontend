@@ -231,7 +231,7 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
           : []),
         ...(canDelete
           ? [{
-              label: "Delete",
+              label: "Move to Trash",
               onClick: () => setDeleteOpen(true),
               className: "text-red-500 hover:text-red-600 dark:text-red-400",
             }]
@@ -334,7 +334,9 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
           setDeleteOpen(false);
           handleDelete();
         }}
-        message={`Are you sure you want to delete "${account.name}"? Linked leads will be unlinked.`}
+        title="Move to Trash"
+        message={`Move "${account.name}" to trash? Linked leads will be unlinked. You can restore it from the Trash page within 30 days.`}
+        confirmLabel="Move to Trash"
       />
 
     </div>

@@ -80,7 +80,7 @@ const TaskActionsDropdown = ({
             className="text-red-500 focus:text-red-500"
           >
             <Trash2 className="w-4 h-4 mr-2" />
-            Delete task
+            Move to Trash
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -97,7 +97,9 @@ const TaskActionsDropdown = ({
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleDelete}
         title="Delete Task"
-        message={`Are you sure you want to delete "${task.name}"? This action cannot be undone.`}
+        title="Move to Trash"
+        message={`Move "${task.name}" to trash? You can restore it from the Trash page within 30 days.`}
+        confirmLabel="Move to Trash"
         isLoading={deleting}
       />
     </>

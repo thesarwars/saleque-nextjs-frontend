@@ -75,7 +75,7 @@ export function LeadActionsDropdown({ lead, onEdit, onDeleted, triggerClassName 
               className="text-destructive focus:text-destructive"
             >
               <Trash2 className="w-4 h-4 mr-2" />
-              Delete
+              Move to Trash
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -84,9 +84,9 @@ export function LeadActionsDropdown({ lead, onEdit, onDeleted, triggerClassName 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete Lead</DialogTitle>
+            <DialogTitle>Move to Trash</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete <span className="font-semibold text-foreground dark:text-white">&quot;{lead.name}&quot;</span>? This action cannot be undone.
+              Move <span className="font-semibold text-foreground dark:text-white">&quot;{lead.name}&quot;</span> to trash? You can restore it from the Trash page within 30 days.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-3 mt-2">
@@ -94,7 +94,7 @@ export function LeadActionsDropdown({ lead, onEdit, onDeleted, triggerClassName 
               Cancel
             </Button>
             <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
-              {deleting ? "Deleting…" : "Delete"}
+              {deleting ? "Moving…" : "Move to Trash"}
             </Button>
           </div>
         </DialogContent>

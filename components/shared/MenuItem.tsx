@@ -23,6 +23,7 @@ export const MenuItem = ({
   isOpen = true,
   onClick,
   className,
+  badge,
 }:MenuItemProps) => {
   return (
     <Link
@@ -33,7 +34,7 @@ export const MenuItem = ({
         // Open vs Closed Layout - Forced narrow on lg
         "justify-center mx-3 xl:justify-start xl:pl-5 xl:gap-3",
         !isOpen && "xl:justify-center xl:mx-3 xl:pl-0 xl:gap-0",
-        
+
         // Active vs Inactive State
         isActive
           ? "bg-[#f4f4f5] dark:bg-[#1c1c1b] text-foreground font-semibold shadow-sm"
@@ -41,16 +42,25 @@ export const MenuItem = ({
         className
       )}
     >
-      <div className={cn("shrink-0 w-5 h-5 flex items-center justify-center", 
+      <div className={cn("shrink-0 w-5 h-5 flex items-center justify-center relative",
         isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>
-        {React.isValidElement<{ color?: string }>(icon) 
+        {React.isValidElement<{ color?: string }>(icon)
           ? React.cloneElement(icon, { color: "currentColor" })
           : icon}
+        {/* Badge dot for collapsed sidebar */}
+        {badge !== undefined && badge !== "" && !isOpen && (
+          <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-primary" />
+        )}
       </div>
-      
+
       {isOpen && (
-        <span className="hidden xl:inline text-sm whitespace-nowrap animate-in fade-in duration-500">
+        <span className="hidden xl:inline-flex items-center gap-2 text-sm whitespace-nowrap animate-in fade-in duration-500">
           {label}
+          {badge !== undefined && badge !== "" && (
+            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary leading-none shrink-0">
+              {badge}
+            </span>
+          )}
         </span>
       )}
 

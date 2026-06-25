@@ -20,9 +20,9 @@ const DeleteConfirmationModal = ({
   isOpen,
   onClose,
   onConfirm,
-  title = "Delete Confirmation",
-  message = "Are you sure you want to delete this item? This action cannot be undone.",
-  confirmLabel = "Delete",
+  title = "Move to Trash",
+  message = "Move this item to trash? You can restore it from the Trash page within 30 days.",
+  confirmLabel = "Move to Trash",
   cancelLabel = "Cancel",
   isLoading = false,
 }: DeleteConfirmationModalProps) => {
@@ -57,7 +57,7 @@ const DeleteConfirmationModal = ({
             disabled={isLoading}
             className="bg-red-500 hover:bg-red-600 text-white rounded-xl px-6 shadow-lg shadow-red-500/20"
           >
-            {isLoading ? "Deleting..." : confirmLabel}
+            {isLoading ? "Moving…" : confirmLabel}
           </Button>
         </div>
       </div>

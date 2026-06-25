@@ -6,10 +6,11 @@ import { useAsyncData } from "@/hooks/useAsyncData";
 import {
   listTrash,
   restoreTrashItem,
-  hardDeleteTrashItem,
+  emptyTrash,
 } from "@/lib/trash/api";
 import type { TrashKind } from "@/lib/trash/types";
 import type { TrashedItem, TrashItemType } from "@/lib/trash/types";
+// TrashKind used in restoreTrashItem call
 import TrashHeader from "./TrashHeader";
 import TrashItemCard from "./TrashItemCard";
 import TrashEmptyState from "./TrashEmptyState";
@@ -130,29 +131,6 @@ export const TrashView = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    const item = items.find((i) => i.id === id);
-    if (!item) return;
-    try {
-      await hardDeleteTrashItem(item.type as TrashKind, id);
-      toast.success(`${item.name} permanently deleted`);
-      setSelected((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-      refetch();
-    } catch (err) {
-      const status = (err as { status?: number }).status;
-      if (status === 403) {
-        toast.error("Only admins can permanently delete");
-      } else {
-        const msg = err instanceof Error ? err.message : "Delete failed";
-        toast.error(msg);
-      }
-    }
-  };
-
   const handleRestoreSelected = async () => {
     const ids = Array.from(selected);
     if (ids.length === 0) return;
@@ -171,47 +149,14 @@ export const TrashView = () => {
     refetch();
   };
 
-  const handleDeleteSelected = async () => {
-    const ids = Array.from(selected);
-    if (ids.length === 0) return;
-    const itemMap = new Map(items.map((i) => [i.id, i]));
-    const results = await Promise.allSettled(
-      ids.map((id) => {
-        const item = itemMap.get(id);
-        return item ? hardDeleteTrashItem(item.type as TrashKind, id) : Promise.reject(new Error("Not found"));
-      })
-    );
-    const succeeded = results.filter((r) => r.status === "fulfilled").length;
-    const failed = results.filter((r) => r.status === "rejected");
-    if (succeeded > 0) toast.success(`${succeeded} item${succeeded > 1 ? "s" : ""} permanently deleted`);
-    const hasPermissionError = failed.some(
-      (r) => r.status === "rejected" && (r.reason as { status?: number })?.status === 403
-    );
-    if (hasPermissionError) {
-      toast.error("Only admins can permanently delete");
-    } else if (failed.length > 0) {
-      toast.error(`${failed.length} item${failed.length > 1 ? "s" : ""} failed to delete`);
-    }
-    setSelected(new Set());
-    refetch();
-  };
-
   const handleEmptyTrash = async () => {
-    const all = filteredItems;
-    if (all.length === 0) return;
-    const results = await Promise.allSettled(
-      all.map((item) => hardDeleteTrashItem(item.type as TrashKind, item.id))
-    );
-    const succeeded = results.filter((r) => r.status === "fulfilled").length;
-    const failed = results.filter((r) => r.status === "rejected");
-    if (succeeded > 0) toast.success(`${succeeded} item${succeeded > 1 ? "s" : ""} permanently deleted`);
-    const hasPermissionError = failed.some(
-      (r) => r.status === "rejected" && (r.reason as { status?: number })?.status === 403
-    );
-    if (hasPermissionError) {
-      toast.error("Only admins can permanently delete");
-    } else if (failed.length > 0) {
-      toast.error(`${failed.length} item${failed.length > 1 ? "s" : ""} failed to delete`);
+    try {
+      const kindParam = activeFilter !== "all" ? (activeFilter as TrashKind) : undefined;
+      const { deleted } = await emptyTrash(kindParam);
+      toast.success(deleted > 0 ? `${deleted} item${deleted !== 1 ? "s" : ""} removed from trash` : "Trash is already empty");
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      toast.error(status === 403 ? "Only admins can empty the trash" : err instanceof Error ? err.message : "Failed to empty trash");
     }
     setSelected(new Set());
     refetch();
@@ -230,7 +175,6 @@ export const TrashView = () => {
         selectedCount={selected.size}
         totalCount={items.length}
         onRestoreSelected={handleRestoreSelected}
-        onDeleteSelected={handleDeleteSelected}
         onEmptyTrash={handleEmptyTrash}
       />
 
@@ -248,7 +192,6 @@ export const TrashView = () => {
                 isSelected={selected.has(item.id)}
                 onSelect={handleSelect}
                 onRestore={handleRestore}
-                onDelete={handleDelete}
               />
             ))
           )}

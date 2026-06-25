@@ -95,3 +95,9 @@ export async function hardDeleteTrashItem(kind: TrashKind, id: string): Promise<
     method: "DELETE",
   });
 }
+
+/** Permanently delete ALL trashed items in the workspace (or one kind). Admin/owner only. */
+export async function emptyTrash(kind?: TrashKind): Promise<{ deleted: number }> {
+  const qs = kind ? `?kind=${kind}` : "";
+  return apiFetch<{ deleted: number }>(`/trash${qs}`, { method: "DELETE" });
+}
