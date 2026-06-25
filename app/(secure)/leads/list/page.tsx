@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import { LeadsTable } from "@/components/modules/dashboard/LeadsComponent/LeadsTable";
 import { FilterDropdownItems } from "@/components/modules/dashboard/LeadsComponent/FilterDropdown";
 import useDebounce from "@/hooks/useDebounce";
-import { useAsyncData } from "@/hooks/useAsyncData";
+import { useLeadsPagination } from "@/hooks/useLeadsPagination";
 import FilterTag from "@/components/shared/FilterTag";
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
@@ -13,33 +13,31 @@ import ListIcon from "@/public/assets/saleque-icons/List";
 import GridIcon from "@/public/assets/saleque-icons/Grid";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
 import { AddLeadModal } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadModal";
-import { listLeads } from "@/lib/lead/api";
-import type { Lead } from "@/lib/lead/types";
-import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const leadTabs: TabOption<"list" | "grid">[] = [
   { id: "list", label: "List", icon: <ListIcon /> },
   { id: "grid", label: "Grid", icon: <GridIcon /> },
 ];
 
+const PAGE_SIZE_OPTIONS = [50, 100, 200, 300, 500];
+
 const LeadsListPage = () => {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState({ status: "", source: "", tag: "" });
+  const [pageSize, setPageSize] = useState(50);
   const debouncedSearch = useDebounce(searchQuery, 400);
 
-  const query = useMemo(() => ({
+  const filters = useMemo(() => ({
     status: activeFilters.status || undefined,
     source: activeFilters.source || undefined,
     q: debouncedSearch || undefined,
   }), [activeFilters.status, activeFilters.source, debouncedSearch]);
 
-  const { data, loading, refetch: fetchLeads } = useAsyncData(
-    () => listLeads(query),
-    JSON.stringify(query),
-    (err) => toast.error(err instanceof Error ? err.message : "Failed to load leads")
-  );
-  const leads: Lead[] = useMemo(() => data?.items ?? [], [data]);
+  const { leads, total, hasMore, loading, loadingMore, refetch, loadMore } =
+    useLeadsPagination(filters, pageSize);
 
   const handleFilterChange = (type: "status" | "source" | "tag", value: string) =>
     setActiveFilters((prev) => ({ ...prev, [type]: value }));
@@ -53,7 +51,6 @@ const LeadsListPage = () => {
     { key: "tag", label: activeFilters.tag },
   ].filter((f) => f.label);
 
-  // Client-side tag filter (tags come from EPIC-09, empty for now)
   const filteredLeads = useMemo(() => {
     if (!activeFilters.tag) return leads;
     return leads.filter((l) => l.tags.includes(activeFilters.tag));
@@ -62,13 +59,32 @@ const LeadsListPage = () => {
   return (
     <div className="h-full flex flex-col overflow-hidden p-4 lg:p-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 shrink-0">
-        <PageTabsComponent
-          tabs={leadTabs}
-          activeTab="list"
-          onTabChange={(tab) => router.push(`/leads/${tab}`)}
-        />
         <div className="flex items-center gap-3">
-          <AddLeadModal onSuccess={fetchLeads} onImportSuccess={fetchLeads} />
+          <PageTabsComponent
+            tabs={leadTabs}
+            activeTab="list"
+            onTabChange={(tab) => router.push(`/leads/${tab}`)}
+          />
+          {!loading && total > 0 && (
+            <span className="text-xs text-muted-foreground bg-muted/40 dark:bg-white/5 border border-border/50 dark:border-white/10 px-2.5 py-1 rounded-full font-medium">
+              {total.toLocaleString()} total
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">Per page:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring dark:border-white/10"
+            >
+              {PAGE_SIZE_OPTIONS.map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+          </div>
+          <AddLeadModal onSuccess={refetch} onImportSuccess={refetch} />
           <PageActionToolbar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -98,7 +114,33 @@ const LeadsListPage = () => {
             <p className="text-sm font-medium">No leads found.</p>
           </div>
         ) : (
-          <LeadsTable leads={filteredLeads} onRefresh={fetchLeads} />
+          <>
+            <LeadsTable leads={filteredLeads} onRefresh={refetch} />
+
+            {/* Pagination footer */}
+            <div className="flex flex-col items-center gap-3 py-6">
+              <p className="text-xs text-muted-foreground">
+                Showing <span className="font-medium text-foreground dark:text-white">{filteredLeads.length}</span>
+                {" "}of{" "}
+                <span className="font-medium text-foreground dark:text-white">{total}</span> leads
+              </p>
+              {hasMore && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={loadMore}
+                  disabled={loadingMore}
+                  className="h-8 px-6 dark:border-white/10"
+                >
+                  {loadingMore ? (
+                    <><Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />Loading…</>
+                  ) : (
+                    "Load more"
+                  )}
+                </Button>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>

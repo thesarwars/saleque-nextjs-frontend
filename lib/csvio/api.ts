@@ -63,13 +63,15 @@ export function resolveJobDownloadUrl(url: string | null): string | null {
 
 export async function previewImport(
   recordType: string,
-  file: File
+  file: File,
+  noHeader = false
 ): Promise<ImportPreviewResponse> {
   const token = getClientAccessToken()
   const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
 
   const form = new FormData()
   form.append("file", file)
+  form.append("no_header", noHeader ? "true" : "false")
 
   let res = await fetch(`${API_PROXY_PREFIX}/${recordType}/import/preview`, {
     method: "POST",

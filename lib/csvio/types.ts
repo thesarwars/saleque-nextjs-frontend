@@ -46,6 +46,7 @@ export interface ImportRunIn {
   mappings: ColumnMapping[]
   dedupe?: DedupeConfig
   defaults?: Record<string, string>
+  no_header?: boolean
 }
 
 export interface JobEnqueueResponse {

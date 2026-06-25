@@ -72,6 +72,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
   const [defaultStageId, setDefaultStageId] = useState("")
   const [pipelines, setPipelines] = useState<Pipeline[]>([])
   const [cfOptions, setCfOptions] = useState<CustomFieldOption[]>([])
+  const [noHeader, setNoHeader] = useState(false)
   const [jobId, setJobId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -85,6 +86,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
     setPreview(null)
     setMappings([])
     setDedupeOnMatch("skip")
+    setNoHeader(false)
     setDefaultPipelineId("")
     setDefaultStageId("")
     setJobId(null)
@@ -97,8 +99,13 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
   }
 
   const handleFile = (f: File) => {
-    if (!f.name.toLowerCase().endsWith(".csv")) {
-      toast.error("Only .csv files are supported")
+    const name = f.name.toLowerCase()
+    if (!name.endsWith(".csv") && !name.endsWith(".xlsx")) {
+      toast.error("Only .csv and .xlsx files are supported")
+      return
+    }
+    if (name.includes("csv-import-result")) {
+      toast.error("This is an import error log, not your original data file. Please upload the file you want to import.")
       return
     }
     if (f.size > 10 * 1024 * 1024) {
@@ -119,7 +126,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
     if (!file) return
     setPreviewing(true)
     try {
-      const result = await previewImport(recordType, file)
+      const result = await previewImport(recordType, file, noHeader)
       setPreview(result)
       setMappings(result.suggested_mappings)
       setStep("map")
@@ -133,7 +140,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
   // Fetch custom fields + pipelines (for deals) once we reach the map step.
   useEffect(() => {
     if (step !== "map") return
-    listCustomFields({ appliesTo: recordType.slice(0, -1), limit: 200 })
+    listCustomFields({ appliesTo: recordType.slice(0, -1), limit: 100 })
       .then((list) => {
         setCfOptions(list.items.map((cf) => ({ id: cf.id, label: cf.name })))
       })
@@ -159,6 +166,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
         mappings,
         dedupe: { on_match: dedupeOnMatch },
         defaults,
+        no_header: noHeader,
       })
       setJobId(res.job_id)
     } catch (err) {
@@ -243,7 +251,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
               <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-muted/60 dark:bg-white/5 border border-border/40 dark:border-white/8">
                 <div>
                   <p className="text-xs font-semibold text-foreground dark:text-white">
-                    CSV Template
+                    CSV / XLSX Template
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Required column:{" "}
@@ -278,7 +286,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                 <input
                   ref={inputRef}
                   type="file"
-                  accept=".csv"
+                  accept=".csv,.xlsx"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0]
@@ -298,14 +306,24 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                 ) : (
                   <div className="text-center">
                     <p className="text-sm font-medium text-foreground dark:text-white">
-                      Drop CSV here or click to browse
+                      Drop CSV or XLSX here or click to browse
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Max 10 MB · 10,000 rows
+                      Max 10 MB · 10,000 rows · .csv or .xlsx
                     </p>
                   </div>
                 )}
               </div>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <input
+                  type="checkbox"
+                  checked={noHeader}
+                  onChange={(e) => setNoHeader(e.target.checked)}
+                  className="w-4 h-4 rounded accent-primary cursor-pointer"
+                />
+                File has no header row (use A, B, C… as column labels)
+              </label>
 
               <div className="flex gap-2">
                 <Button
@@ -346,9 +364,9 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="bg-muted/60 dark:bg-white/5">
-                          {preview.columns.map((col) => (
+                          {preview.columns.map((col, ci) => (
                             <th
-                              key={col}
+                              key={ci}
                               className="px-3 py-2 text-left font-semibold text-foreground dark:text-white whitespace-nowrap border-b border-border/30 dark:border-white/5"
                             >
                               {col}
@@ -359,9 +377,9 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                       <tbody>
                         {preview.sample_rows.slice(0, 3).map((row, i) => (
                           <tr key={i} className="border-b border-border/20 dark:border-white/5 last:border-0">
-                            {preview.columns.map((col) => (
+                            {preview.columns.map((col, ci) => (
                               <td
-                                key={col}
+                                key={ci}
                                 className="px-3 py-1.5 text-muted-foreground truncate max-w-[120px]"
                               >
                                 {row[col] ?? ""}
@@ -377,9 +395,9 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
 
               {/* Mapping rows */}
               <div className="flex flex-col gap-2">
-                {mappings.map(({ column, target }) => (
+                {mappings.map(({ column, target }, mi) => (
                   <div
-                    key={column}
+                    key={mi}
                     className="grid grid-cols-2 gap-3 items-center px-3 py-2 rounded-lg bg-muted/30 dark:bg-white/3 border border-border/30 dark:border-white/5"
                   >
                     <span className="text-xs font-medium text-foreground dark:text-white truncate">
@@ -583,6 +601,18 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                       </div>
                     ))}
                   </div>
+
+                  {job.skipped > 0 && (
+                    <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
+                      <XCircle className="w-4 h-4 text-amber-500 shrink-0" />
+                      <p className="text-xs text-amber-600 dark:text-amber-400">
+                        <span className="font-semibold">{job.skipped} row{job.skipped !== 1 ? "s" : ""} skipped</span>
+                        {" — "}matching records already exist. Go back and set{" "}
+                        <span className="font-semibold">Options → On duplicate: Update</span>{" "}
+                        to overwrite them instead.
+                      </p>
+                    </div>
+                  )}
 
                   {job.error > 0 && (
                     <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20">
