@@ -25,7 +25,8 @@ export const ReuseableFilterDropdown = ({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button 
+        <button
+          suppressHydrationWarning
           className={cn(
             "flex items-center gap-2 px-4 py-2 border border-border/50 dark:border-white/10 rounded-lg text-sm font-semibold transition-all outline-none leading-none h-[38px]",
             isActive

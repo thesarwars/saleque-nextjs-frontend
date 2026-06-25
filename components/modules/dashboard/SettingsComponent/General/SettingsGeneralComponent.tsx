@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { FieldValues, SubmitHandler } from "react-hook-form";
 import ReuseableForm from "@/components/shared/Form/ReuseableForm";
@@ -8,9 +9,10 @@ import ReuseableShadcnInput from "@/components/shared/Form/ReuseableShadcnInput"
 import ReuseableShadcnSelect from "@/components/shared/Form/ReuseableShadcnSelect";
 import { Button } from "@/components/ui/button";
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile";
-import { listWorkspaces, updateWorkspace } from "@/lib/workspace/api";
+import { listWorkspaces, updateWorkspace, deleteWorkspace, switchWorkspace } from "@/lib/workspace/api";
 import type { WorkspaceItem } from "@/lib/workspace/types";
 import ForwardingAddressSection from "@/components/modules/dashboard/SettingsComponent/General/ForwardingAddressSection";
+import DeleteWorkspaceModal from "@/components/modules/dashboard/SettingsComponent/General/DeleteWorkspaceModal";
 
 const TIMEZONES = [
   { label: "UTC", value: "UTC" },
@@ -77,8 +79,11 @@ const DATE_FORMATS = [
 ];
 
 const SettingsGeneralComponent = () => {
+  const router = useRouter();
   const [workspace, setWorkspace] = useState<WorkspaceItem | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const loadWorkspace = useCallback(() => {
     const activeId = getActiveWorkspaceId();
@@ -122,6 +127,28 @@ const SettingsGeneralComponent = () => {
       toast.error(err instanceof Error ? err.message : "Failed to save settings");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteWorkspace = async () => {
+    if (!workspace) return;
+    setDeleting(true);
+    try {
+      await deleteWorkspace(workspace.id);
+      toast.success(`Workspace "${workspace.name}" deleted.`);
+      // Switch to another available workspace, or go home
+      const remaining = await listWorkspaces();
+      if (remaining.length > 0) {
+        const res = await switchWorkspace(remaining[0].id);
+        document.cookie = `accessToken=${encodeURIComponent(res.access_token)}; path=/; SameSite=Lax`;
+        window.dispatchEvent(new Event("workspace-switched"));
+        router.push("/dashboard");
+      } else {
+        router.push("/");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete workspace");
+      setDeleting(false);
     }
   };
 
@@ -215,6 +242,46 @@ const SettingsGeneralComponent = () => {
       </ReuseableForm>
 
       <ForwardingAddressSection />
+
+      {/* Danger Zone */}
+      <section className="border border-red-500/20 rounded-2xl p-6 space-y-4">
+        <div>
+          <h3 className="text-[13px] font-bold text-red-500 uppercase tracking-widest">
+            Danger Zone
+          </h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Permanently delete this workspace and all of its data. This action cannot be undone.
+          </p>
+        </div>
+        <div className="flex items-center justify-between pt-2 border-t border-red-500/10">
+          <div>
+            <p className="text-sm font-semibold text-foreground dark:text-white">
+              Delete this workspace
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Once deleted, all records, pipelines, and settings will be lost permanently.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => setDeleteOpen(true)}
+            className="ml-6 shrink-0 border-red-500/40 text-red-500 hover:bg-red-500/10 hover:border-red-500 rounded-xl px-5 transition-all"
+          >
+            Delete Workspace
+          </Button>
+        </div>
+      </section>
+
+      <DeleteWorkspaceModal
+        isOpen={deleteOpen}
+        workspaceName={workspace.name}
+        isDeleting={deleting}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => {
+          setDeleteOpen(false);
+          handleDeleteWorkspace();
+        }}
+      />
     </div>
   );
 };

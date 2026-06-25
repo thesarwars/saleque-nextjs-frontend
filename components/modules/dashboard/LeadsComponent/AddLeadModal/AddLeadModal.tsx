@@ -124,7 +124,8 @@ export const AddLeadModal = ({
     }
 
     // Requires create permission to add leads/contacts.
-    if (!canCreate) return null
+    // null = still loading — keep visible; false = loaded and denied — hide.
+    if (canCreate === false) return null
 
     return (
         <>

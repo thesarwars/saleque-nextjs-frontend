@@ -100,6 +100,10 @@ export async function updateWorkspace(
   });
 }
 
+export async function deleteWorkspace(workspaceId: string): Promise<void> {
+  await apiFetch(`/workspaces/${workspaceId}`, { method: "DELETE" });
+}
+
 export async function switchWorkspace(
   workspaceId: string
 ): Promise<SwitchWorkspaceResponse> {

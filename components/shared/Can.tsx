@@ -11,5 +11,6 @@ interface CanProps {
 
 export function Can({ perm, children, fallback = null }: CanProps) {
   const allowed = usePermission(perm);
-  return allowed ? <>{children}</> : <>{fallback}</>;
+  // null = still loading — render children optimistically so UI doesn't flash away
+  return allowed !== false ? <>{children}</> : <>{fallback}</>;
 }

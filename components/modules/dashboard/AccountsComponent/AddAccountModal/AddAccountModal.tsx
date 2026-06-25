@@ -105,7 +105,8 @@ export const AddAccountModal = ({ onSuccess }: AddAccountModalProps) => {
     }
 
     // Requires create permission to add accounts.
-    if (!canCreate) return null
+    // null = still loading — keep visible; false = loaded and denied — hide.
+    if (canCreate === false) return null
 
     return (
         <Dialog open={open} onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}>

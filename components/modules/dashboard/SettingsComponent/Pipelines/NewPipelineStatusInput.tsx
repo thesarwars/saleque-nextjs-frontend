@@ -17,7 +17,7 @@ const NewPipelineStatusInput = ({ onAdd }: NewPipelineStatusInputProps) => {
   const [color, setColor] = useState("#10B981");
 
   // Read-only users can't add stages.
-  if (!canManage) return null;
+  if (canManage === false) return null;
 
   const handleAdd = () => {
     if (name.trim()) {
