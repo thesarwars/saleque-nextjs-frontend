@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
 import { tdBase } from "@/components/shared/CommonPageComponent/TableComponent";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 import EmailIcon from "@/public/assets/saleque-icons/Email";
 import PhoneIcon from "@/public/assets/saleque-icons/Call";
 import DotsThreeVerticalIcon from "@/public/assets/saleque-icons/DotsThreeVertical";
@@ -122,14 +122,13 @@ export const MembersRow = React.memo(({ item, workspaceId, availableRoles, onRef
       <tr className="hover:bg-muted/5 transition-colors group">
         <td className={cn(tdBase, "min-w-50")}>
           <div className="flex items-center gap-3">
-            <div className="relative w-10 h-10 rounded-full overflow-hidden border border-border/50 dark:border-white/10 shrink-0">
-              <Image
-                src={item.image || "/assets/avatar.jpeg"}
-                alt={item.name}
-                fill
-                className="object-cover"
-              />
-            </div>
+            <UserAvatar
+              src={item.image}
+              name={item.name}
+              email={item.email}
+              size="md"
+              className="border border-border/50 dark:border-white/10"
+            />
             <span className="font-medium text-sm text-foreground dark:text-white">
               {item.name}
             </span>
