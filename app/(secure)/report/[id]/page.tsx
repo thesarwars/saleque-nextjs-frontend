@@ -247,10 +247,10 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
           access.
         </p>
         <Link
-          href="/analytics"
+          href="/reports"
           className="flex items-center gap-2 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-all font-bold mt-4"
         >
-          Back to Analytics
+          Back to Reports
         </Link>
       </div>
     );
