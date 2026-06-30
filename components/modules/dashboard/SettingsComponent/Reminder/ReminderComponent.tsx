@@ -30,6 +30,7 @@ import {
   smsOptIn,
   updatePreference,
 } from "@/lib/notification/api";
+import { subscribeToPush, unsubscribeFromPush } from "@/lib/realtime/push";
 import type { NotificationPreference, PreferenceMatrix } from "@/lib/notification/types";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -180,12 +181,20 @@ function PreferenceRow({ pref, onChannelToggle }: PreferenceRowProps) {
         />
       </div>
 
-      {/* push — always disabled ("coming soon") */}
-      <div className="flex justify-center" title="Push notifications coming soon">
+      {/* push (EPIC-26 / STORY-070) — enabled when VAPID is configured */}
+      <div
+        className="flex justify-center"
+        title={
+          pref.pushAvailable
+            ? "Push notifications"
+            : "Push notifications unavailable"
+        }
+      >
         <Switch
           checked={pref.push}
-          disabled
-          aria-label={`Push notifications for ${pref.label} (coming soon)`}
+          disabled={!pref.pushAvailable}
+          onCheckedChange={(next) => onChannelToggle(pref.eventKind, "push", next)}
+          aria-label={`Push notifications for ${pref.label}`}
           className="data-[state=checked]:bg-[#f8a982] [&_[data-slot=switch-thumb]]:bg-white dark:[&_[data-slot=switch-thumb]]:bg-white"
         />
       </div>
@@ -335,8 +344,50 @@ const ReminderComponent = () => {
   const handleChannelToggle = useCallback(
     async (eventKind: string, channel: Channel, next: boolean) => {
       if (!matrix) return;
-      // Push is always disabled — guard at the handler level too
-      if (channel === "push") return;
+
+      // Push (EPIC-26 / STORY-070): enabling requires a browser subscription +
+      // notification permission BEFORE persisting; disabling tears the browser
+      // subscription down once no event kind still wants push.
+      if (channel === "push") {
+        const prev = matrix;
+        setMatrix((m) =>
+          m
+            ? {
+                ...m,
+                items: m.items.map((p) =>
+                  p.eventKind === eventKind ? { ...p, push: next } : p
+                ),
+              }
+            : m
+        );
+        try {
+          if (next) {
+            await subscribeToPush();
+          }
+          const updated = await updatePreference(eventKind, { push: next });
+          setMatrix((m) =>
+            m
+              ? {
+                  ...m,
+                  items: m.items.map((p) =>
+                    p.eventKind === eventKind ? updated : p
+                  ),
+                }
+              : m
+          );
+          if (!next) {
+            const stillEnabled = prev.items.some(
+              (p) => p.eventKind !== eventKind && p.push
+            );
+            if (!stillEnabled) await unsubscribeFromPush();
+          }
+        } catch (err: unknown) {
+          setMatrix(prev); // revert (permission denied / unsupported / API error)
+          const msg = err instanceof Error ? err.message : "Push update failed";
+          console.error(`[Push] ${msg}`);
+        }
+        return;
+      }
 
       // SMS opt-in gate: opening SMS while smsOptIn === false → show modal
       if (channel === "sms" && next && !matrix.smsOptIn) {
@@ -561,15 +612,10 @@ const ReminderComponent = () => {
                 <div
                   key={ch.key}
                   className="flex flex-col items-center gap-1"
-                  title={ch.key === "push" ? "Push coming soon" : ch.label}
+                  title={ch.label}
                 >
                   {ch.icon}
                   <span className="text-[10px] text-muted-foreground">{ch.label}</span>
-                  {ch.key === "push" && (
-                    <span className="text-[9px] text-muted-foreground/70 leading-none">
-                      soon
-                    </span>
-                  )}
                 </div>
               ))}
             </div>

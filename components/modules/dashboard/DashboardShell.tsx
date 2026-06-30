@@ -9,6 +9,7 @@ import { BottomNavigation } from "@/components/modules/dashboard/bottomnav/Botto
 import { PermissionsLoader } from "@/components/shared/PermissionsLoader";
 import { EmailVerificationBanner } from "@/components/shared/EmailVerificationBanner";
 import { OnboardingGuard } from "@/components/shared/OnboardingGuard";
+import { RealtimeProvider } from "@/providers/RealtimeProvider";
 
 export const DashboardShell = ({ children }: { children: React.ReactNode }) => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -17,6 +18,8 @@ export const DashboardShell = ({ children }: { children: React.ReactNode }) => {
     <div className="flex h-screen overflow-hidden">
       <PermissionsLoader />
       <OnboardingGuard />
+      {/* Realtime WebSocket — live bell + record-update events (EPIC-26) */}
+      <RealtimeProvider />
       {/* Desktop Sidebar — hidden on mobile/tablet */}
       <SidebarContainer />
 
