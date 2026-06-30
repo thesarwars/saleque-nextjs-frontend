@@ -265,6 +265,9 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
           <Can perm="read:analytics:org">
             <MenuItem icon={<Analytics />} label="Analytics" href="/analytics" isOpen={isOpen} isActive={pathname.startsWith("/analytics")} />
           </Can>
+          <Can perm="read:report:workspace">
+            <MenuItem icon={<PropertyFile />} label="Reports" href="/reports" isOpen={isOpen} isActive={pathname === "/reports" || pathname.startsWith("/report/")} />
+          </Can>
           <MenuItem icon={<Sparkle />} label="Get Started" href="/get-started" isOpen={isOpen} isActive={pathname.startsWith("/get-started")} badge={getStartedBadge} />
         </div>
 

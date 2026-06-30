@@ -24,6 +24,7 @@ import PropertyFile from "@/public/assets/saleque-icons/PropertyFile";
 import Settings from "@/public/assets/saleque-icons/Settings";
 import Delete from "@/public/assets/saleque-icons/Delete";
 import QueryCircle from "@/public/assets/saleque-icons/QueryCircle";
+import { Can } from "@/components/shared/Can";
 import { WorkspaceDropdown } from "./WorkspaceDropdown";
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile";
 import { SettingsDropup } from "./SettingsDropup";
@@ -218,6 +219,9 @@ export const MobileSidebar = ({ isOpen, onClose }: MobileSidebarProps) => {
             </button>
 
             {MAIN_LINKS.map(renderLink)}
+            <Can perm="read:report:workspace">
+              {renderLink({ icon: <PropertyFile />, label: "Reports", href: "/reports", match: (p) => p === "/reports" || p.startsWith("/report/") })}
+            </Can>
           </div>
 
           <div className="mt-6">
