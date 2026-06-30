@@ -2,9 +2,27 @@
 
 import React, { use, useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { getReport, AppApiError, parseDefinition } from "@/lib/report/api";
-import type { ReportDefinition, ReportOut, Visibility } from "@/lib/report/types";
+import {
+  getReport,
+  createReport,
+  updateReport,
+  AppApiError,
+  parseDefinition,
+} from "@/lib/report/api";
+import type {
+  ReportCreate,
+  ReportUpdate,
+  ReportDefinition,
+  ReportOut,
+  Visibility,
+} from "@/lib/report/types";
+import { usePermission } from "@/lib/permissions/usePermission";
+import { getUserProfile } from "@/lib/auth/userProfile";
+import { ReportBuilderPanel } from "@/components/modules/dashboard/ReportsComponent/ReportBuilderPanel";
+import { ReportPreview } from "@/components/modules/dashboard/ReportsComponent/ReportPreview";
+import { Button } from "@/components/ui/button";
 
 // ─── Route prop type (params is a Promise in the app router) ─────────────────
 
@@ -28,40 +46,74 @@ const DEFAULT_DEFINITION: ReportDefinition = {
 // ─── Page component ───────────────────────────────────────────────────────────
 
 /**
- * Report builder / detail page shell.
+ * Report builder / detail page.
  *
- * Owns all shared state that T9 (builder panel) and T10 (preview) will consume.
- * T11 replaces the placeholder <div> regions below with the real components and
- * adds the Save / Publish button.
+ * Owns all shared state consumed by ReportBuilderPanel (T9) and ReportPreview (T10).
+ * T11 (this commit) wires the Save / Publish button and full RBAC gating.
  *
  * Sentinel route: /report/new → CREATE MODE (no fetch, empty definition).
  * All other IDs → EDIT MODE (fetches the saved report, hydrates state).
  *
- * ─── Prop contracts for T11 to wire ─────────────────────────────────────────
- *
- * ReportBuilderPanel props:
- *   { value: ReportDefinition; onChange: (d: ReportDefinition) => void;
- *     name: string; onNameChange: (n: string) => void;
- *     visibility: Visibility; onVisibilityChange: (v: Visibility) => void;
- *     canPublish: boolean; readOnly?: boolean }
- *
- * ReportPreview props:
- *   { reportId: string | null; definition: ReportDefinition }
- *   // reportId is null in create mode → Run / Export disabled until saved
+ * RBAC:
+ *   canCreate  = usePermission('create:report:own')
+ *   canManage  = usePermission('manage:report:workspace')
+ *   canPublish = canManage === true  (workspace visibility requires manage perm)
+ *   isOwner    = report?.owner_user_id === currentUserId
+ *   isReadOnly = mode === 'edit' && !isOwner && canManage !== true
  */
 export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
   const { id } = use(params);
+  const router = useRouter();
 
   const isCreate = id === "new";
   const mode: Mode = isCreate ? "create" : "edit";
 
-  // ── Shared state — contract is fixed here; passed to T9/T10 by T11 ───────
+  // ── Current user ID — resolved once from the local profile store ──────────
+  // Mirrors ReportsList.tsx: useState initialiser so the value is stable across
+  // renders without triggering a re-render on mount.
+  const [currentUserId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const profile = getUserProfile();
+    return profile?.id ?? null;
+  });
+
+  // ── Shared state — threaded into the panel / preview ─────────────────────
   const [definition, setDefinition] = useState<ReportDefinition>(DEFAULT_DEFINITION);
   const [name, setName] = useState<string>("");
   const [visibility, setVisibility] = useState<Visibility>("private");
   const [report, setReport] = useState<ReportOut | null>(null);
   const [loading, setLoading] = useState<boolean>(!isCreate);
   const [notFound, setNotFound] = useState<boolean>(false);
+
+  // ── Save state ────────────────────────────────────────────────────────────
+  const [saving, setSaving] = useState(false);
+  /** Non-null when the backend returned a 422; shown inline near the Save button. */
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // ── RBAC ─────────────────────────────────────────────────────────────────
+  const canCreate = usePermission("create:report:own");
+  const canManage = usePermission("manage:report:workspace");
+
+  /**
+   * Publishing (visibility = 'workspace') requires manage:report:workspace.
+   * Enforced client-side here; backend gap is a noted follow-up.
+   */
+  const canPublish = canManage === true;
+
+  /** True only when both userId and report are resolved and they match. */
+  const isOwner =
+    currentUserId !== null &&
+    report !== null &&
+    report.owner_user_id === currentUserId;
+
+  /**
+   * isReadOnly: the user can RUN / EXPORT via the preview panel but cannot
+   * mutate the builder definition or save changes.
+   * Stays false in create mode (everyone allowed to build before save-gate fires).
+   * During permissions loading (canManage === null), non-owners see read-only
+   * temporarily — acceptable per spec.
+   */
+  const isReadOnly = mode === "edit" && !isOwner && canManage !== true;
 
   // ── EDIT MODE: fetch the saved report ────────────────────────────────────
   useEffect(() => {
@@ -106,6 +158,76 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
     };
   }, [id, isCreate]);
 
+  // ── SAVE handler ──────────────────────────────────────────────────────────
+  async function handleSave() {
+    setSaveError(null);
+
+    // Defensive publish guard: if the toggle is somehow 'workspace' but the user
+    // lacks the permission (e.g. perm just expired), force back to 'private'.
+    const safeVisibility: Visibility =
+      visibility === "workspace" && !canPublish ? "private" : visibility;
+
+    setSaving(true);
+    try {
+      if (mode === "create") {
+        const body: ReportCreate = {
+          name: name.trim(),
+          definition,
+          visibility: safeVisibility,
+        };
+        const created = await createReport(body);
+        toast.success("Report created");
+        // Navigate to the new report's edit page (replaces /report/new in history).
+        router.replace(`/report/${created.id}`);
+      } else {
+        if (!report) return;
+        const body: ReportUpdate = {
+          name: name.trim(),
+          definition,
+          visibility: safeVisibility,
+        };
+        const updated = await updateReport(report.id, body);
+        // Hydrate local state from the persisted response so the page reflects
+        // any server-side normalisation (e.g. trimmed name).
+        setReport(updated);
+        setName(updated.name);
+        setVisibility(updated.visibility);
+        try {
+          setDefinition(parseDefinition(updated.definition));
+        } catch {
+          // Keep current definition state if the round-trip parse fails.
+        }
+        toast.success("Report saved");
+      }
+    } catch (err: unknown) {
+      if (err instanceof AppApiError) {
+        if (err.status === 422) {
+          // Validation error (e.g. invalid dimension/measure combo, missing
+          // period_bucket) — surface inline near the button AND as a toast.
+          setSaveError(err.message);
+          toast.error(err.message);
+        } else {
+          toast.error(err.message);
+        }
+      } else {
+        toast.error("Failed to save report");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // ── Save button visibility ────────────────────────────────────────────────
+  // In edit mode when the user is read-only: hide Save entirely (they can still run/export).
+  const showSaveButton = mode === "create" || !isReadOnly;
+
+  // Disable when: currently submitting, name is empty, or in create mode where
+  // canCreate is explicitly false (null = optimistic / still loading → allow).
+  const saveDisabled =
+    saving ||
+    name.trim().length === 0 ||
+    (mode === "create" && canCreate === false);
+
   // ── Loading state (mirrors deal/[id] UX) ─────────────────────────────────
   if (loading) {
     return (
@@ -140,88 +262,63 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
       {/* ── Header ── */}
       <div className="flex flex-col md:flex-row md:items-center gap-4">
         <div className="flex-1">
-          {mode === "edit" ? (
-            <h1 className="text-2xl font-bold tracking-tight text-foreground dark:text-white">
-              {/* report.name is the persisted name; name state may have unsaved edits (T11) */}
-              {name || report?.name || "Report"}
-            </h1>
-          ) : (
-            <>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground dark:text-white mb-1">
-                New Report
-              </h1>
-              {/* name / setName wired now so the state setter is exercised before T11 lands */}
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Report name…"
-                className="text-sm border-b border-border bg-transparent text-foreground focus:outline-none focus:border-blue-500 w-72 py-0.5"
-                aria-label="Report name"
-              />
-            </>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground dark:text-white">
+            {mode === "create"
+              ? "New Report"
+              : name || report?.name || "Report"}
+          </h1>
+          {isReadOnly && (
+            <p className="text-xs text-muted-foreground mt-0.5">
+              View only — you are not the owner of this report.
+            </p>
           )}
         </div>
 
-        {/* visibility / setVisibility wired now; also surfaces definition.kind label */}
-        <div className="flex items-center gap-2 shrink-0">
-          <label
-            htmlFor="report-visibility"
-            className="text-xs text-muted-foreground"
-          >
-            Visibility:
-          </label>
-          <select
-            id="report-visibility"
-            value={visibility}
-            onChange={(e) => setVisibility(e.target.value as Visibility)}
-            className="text-xs border border-border rounded px-2 py-1 bg-transparent text-foreground focus:outline-none"
-          >
-            <option value="private">Private</option>
-            <option value="workspace">Workspace</option>
-          </select>
-          {/* definition.kind surfaced here so the variable is read before T11 replaces the placeholder */}
-          <span className="text-xs text-muted-foreground capitalize">
-            {definition.kind}
-          </span>
-        </div>
+        {/* Save button + inline 422 validation error */}
+        {showSaveButton && (
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <Button
+              size="sm"
+              onClick={() => void handleSave()}
+              disabled={saveDisabled}
+              className="h-9 px-5 font-medium"
+            >
+              {saving ? "Saving…" : "Save"}
+            </Button>
+            {saveError !== null && (
+              <p
+                role="alert"
+                className="text-xs text-rose-500 max-w-[280px] text-right leading-tight"
+              >
+                {saveError}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Two-region builder layout ── */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/*
-         * LEFT: Builder panel placeholder
-         * T11 replaces this <div> with:
-         *   <ReportBuilderPanel
-         *     value={definition}
-         *     onChange={setDefinition}
-         *     name={name}
-         *     onNameChange={setName}
-         *     visibility={visibility}
-         *     onVisibilityChange={setVisibility}
-         *     canPublish={mode === "edit" || name.trim().length > 0}
-         *   />
-         */}
-        <div
-          className="xl:col-span-1 border-2 border-dashed border-border rounded-xl p-6 flex items-center justify-center min-h-[400px] text-muted-foreground text-sm text-center"
-          aria-label="Builder panel placeholder"
-        >
-          Report builder panel (T9 — wired in T11)
+        {/* LEFT: Builder panel */}
+        <div className="xl:col-span-1">
+          <ReportBuilderPanel
+            value={definition}
+            onChange={setDefinition}
+            name={name}
+            onNameChange={setName}
+            visibility={visibility}
+            onVisibilityChange={setVisibility}
+            canPublish={canPublish}
+            readOnly={isReadOnly}
+          />
         </div>
 
-        {/*
-         * RIGHT: Preview placeholder
-         * T11 replaces this <div> with:
-         *   <ReportPreview
-         *     reportId={mode === "edit" ? id : null}
-         *     definition={definition}
-         *   />
-         */}
-        <div
-          className="xl:col-span-2 border-2 border-dashed border-border rounded-xl p-6 flex items-center justify-center min-h-[400px] text-muted-foreground text-sm text-center"
-          aria-label="Preview placeholder"
-        >
-          Report preview (T10 — wired in T11)
+        {/* RIGHT: Preview — reportId null in create mode disables Run / Export */}
+        <div className="xl:col-span-2">
+          <ReportPreview
+            reportId={mode === "create" ? null : report?.id ?? null}
+            definition={definition}
+          />
         </div>
       </div>
     </div>
