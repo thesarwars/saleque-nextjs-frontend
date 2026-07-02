@@ -83,26 +83,31 @@ export const RepeatPicker = () => {
             )}
 
             {preset !== "none" && (
-                <Controller
-                    name="repeatSpawnOn"
-                    control={control}
-                    render={({ field }) => (
-                        <Select value={field.value || "completed_at"} onValueChange={field.onChange}>
-                            <SelectTrigger className="w-full" id="repeatSpawnOn">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {(Object.keys(RECURRENCE_SPAWN_ON_LABELS) as (keyof typeof RECURRENCE_SPAWN_ON_LABELS)[]).map(
-                                    (key) => (
-                                        <SelectItem key={key} value={key}>
-                                            {RECURRENCE_SPAWN_ON_LABELS[key]}
-                                        </SelectItem>
-                                    )
-                                )}
-                            </SelectContent>
-                        </Select>
-                    )}
-                />
+                <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-muted-foreground" htmlFor="repeatSpawnOn">
+                        Create next occurrence
+                    </Label>
+                    <Controller
+                        name="repeatSpawnOn"
+                        control={control}
+                        render={({ field }) => (
+                            <Select value={field.value || "completed_at"} onValueChange={field.onChange}>
+                                <SelectTrigger className="w-full" id="repeatSpawnOn">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {(Object.keys(RECURRENCE_SPAWN_ON_LABELS) as (keyof typeof RECURRENCE_SPAWN_ON_LABELS)[]).map(
+                                        (key) => (
+                                            <SelectItem key={key} value={key}>
+                                                {RECURRENCE_SPAWN_ON_LABELS[key]}
+                                            </SelectItem>
+                                        )
+                                    )}
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                </div>
             )}
         </div>
     )
