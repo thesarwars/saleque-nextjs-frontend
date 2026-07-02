@@ -6,8 +6,12 @@
  * the backend persists when the Name field is left blank.
  *
  * Format ("Human-readable"):
- *   workspace:  `{Workspace} — {Kind} ({date range})`
- *   private:    `{Workspace} — {Kind} ({date range}) · {User Name}`
+ *   workspace:  `{Workspace} — {Kind label} ({date range})`
+ *   private:    `{Workspace} — {Kind label} ({date range}) · {User Name}`
+ *
+ * `{Kind label}` is the PLURAL, Title Case label (e.g. "deal" -> "Deals") —
+ * see `KIND_LABELS` / `kindLabel()` below, which mirror `_KIND_LABELS` /
+ * `_kind_label()` in the backend exactly.
  *
  * Separators: em-dash " — " (U+2014) between workspace and kind, en-dash "–"
  * (U+2013) inside date ranges, middle dot " · " (U+00B7) before the user name.
@@ -18,12 +22,45 @@
 
 import type { ReportKind, Visibility } from "@/lib/report/types";
 
+/**
+ * Explicit singular-DSL-value -> plural, human-friendly label mapping.
+ * Mirrors `_KIND_LABELS` in `app/modules/report/naming.py` exactly — the
+ * ReportKind values are singular ("deal", "lead", "task", "activity") but
+ * the approved UX preview reads "Acme Sales — Deals (...)" (plural, Title
+ * Case).
+ */
 const KIND_LABELS: Record<ReportKind, string> = {
-  deal: "Deal",
-  lead: "Lead",
-  task: "Task",
-  activity: "Activity",
+  deal: "Deals",
+  lead: "Leads",
+  task: "Tasks",
+  activity: "Activities",
 };
+
+/** Type guard narrowing an arbitrary string to a known ReportKind. */
+function isKnownKind(kind: string): kind is ReportKind {
+  return Object.prototype.hasOwnProperty.call(KIND_LABELS, kind);
+}
+
+/**
+ * Title-cases each contiguous run of letters — mirrors Python's
+ * `str.title()` (used by the backend fallback) closely enough for the
+ * kind-label use case (single words / underscore-separated words).
+ */
+function pythonTitleCase(value: string): string {
+  return value.replace(/[A-Za-z]+/g, (word) => word[0].toUpperCase() + word.slice(1).toLowerCase());
+}
+
+/**
+ * Human-readable, plural, Title Case label for a report kind. Known
+ * `ReportKind` values resolve via `KIND_LABELS` (`"deal"` -> `"Deals"`).
+ * An unrecognized value falls back to Title Case (with '_' replaced by ' ')
+ * plus a trailing "s", e.g. `"invoice"` -> `"Invoices"` — mirrors
+ * `_kind_label()` in `app/modules/report/naming.py` exactly.
+ */
+function kindLabel(kind: string): string {
+  if (isKnownKind(kind)) return KIND_LABELS[kind];
+  return `${pythonTitleCase(kind.replace(/_/g, " "))}s`;
+}
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -86,7 +123,8 @@ export function formatDateRange(from?: string | null, to?: string | null): strin
 
 export interface ReportNameParts {
   workspaceName: string;
-  kind: ReportKind;
+  /** Accepts a known ReportKind or an arbitrary string, mirroring the backend's `ReportKind | str` param. */
+  kind: ReportKind | (string & {});
   dateFrom?: string | null;
   dateTo?: string | null;
   visibility: Visibility;
@@ -99,11 +137,11 @@ export interface ReportNameParts {
  * nothing to render (never expected — workspaceName falls back to "Workspace").
  */
 export function buildReportName(parts: ReportNameParts): string {
-  const kindLabel = KIND_LABELS[parts.kind] ?? String(parts.kind);
+  const label = kindLabel(String(parts.kind));
   const workspace = (parts.workspaceName ?? "").trim() || "Workspace";
   const range = formatDateRange(parts.dateFrom, parts.dateTo);
 
-  let name = `${workspace} — ${kindLabel} (${range})`;
+  let name = `${workspace} — ${label} (${range})`;
 
   if (parts.visibility === "private") {
     const user = (parts.userName ?? "").trim();
