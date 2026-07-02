@@ -85,6 +85,12 @@ const PRESET_RULES: Record<Exclude<RecurrencePreset, "none" | "custom">, string>
 
 const SUPPORTED_FREQ = new Set(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
 const FREQ_RE = /FREQ=([A-Za-z]+)/;
+const FREQ_GLOBAL_RE = /FREQ=/g;
+// A BYDAY token is a two-letter weekday code, optionally prefixed with a
+// signed ordinal (RFC 5545, e.g. "2FR" = "the second Friday", "-1MO" = "the
+// last Monday"). Anything else (typos, full weekday names, ...) is rejected.
+const BYDAY_TOKEN_RE = /^[+-]?\d{0,2}(MO|TU|WE|TH|FR|SA|SU)$/;
+const BYDAY_VALUE_RE = /BYDAY=([^;]+)/i;
 
 /** Thrown by `buildRrule` when a custom RRULE is missing or invalid. */
 export class RecurrenceInputError extends Error {
@@ -96,12 +102,17 @@ export class RecurrenceInputError extends Error {
 
 /**
  * Validate a raw RRULE string against the same shape rules the backend
- * enforces (empty check, `FREQ=` presence, supported `FREQ` value).
+ * enforces (empty check, single-clause only, `FREQ=` presence, supported
+ * `FREQ` value), plus a couple of obviously-bad-input checks that are cheap
+ * to catch client-side (multi-line/multi-clause text, malformed `BYDAY`
+ * tokens).
  *
  * Returns a human-readable error message, or `null` when valid. This is a
  * best-effort client-side pre-check (a full RFC 5545 parse is left to the
  * backend's `python-dateutil`-based `validate_rrule`) — it exists purely to
  * give the user inline feedback before submit, not as the source of truth.
+ * Deliberately lax beyond these checks (e.g. `BYMONTHDAY`/`COUNT`/`UNTIL`
+ * values are not range-checked here).
  */
 export function validateCustomRrule(rule: string): string | null {
   const trimmed = rule.trim();
@@ -109,12 +120,36 @@ export function validateCustomRrule(rule: string): string | null {
   if (/^DTSTART/im.test(trimmed)) {
     return "Do not include DTSTART — only the RRULE clause is stored.";
   }
-  const match = FREQ_RE.exec(trimmed.toUpperCase());
+  const upper = trimmed.toUpperCase();
+
+  // Multi-line input (a second RRULE clause, or an embedded RDATE/EXRULE/
+  // EXDATE line) — only a single RRULE clause is supported.
+  if (/\r|\n/.test(trimmed)) {
+    return "Only a single RRULE clause is supported — remove line breaks.";
+  }
+  // A second FREQ= on one line (e.g. two `;`-joined RRULE clauses pasted
+  // together) is equally unsupported.
+  const freqCount = upper.match(FREQ_GLOBAL_RE)?.length ?? 0;
+  if (freqCount > 1) {
+    return "Only a single FREQ is supported — remove the extra FREQ= clause.";
+  }
+
+  const match = FREQ_RE.exec(upper);
   if (!match) return "RRULE must include a FREQ component (e.g. FREQ=WEEKLY).";
   const freq = match[1];
   if (!SUPPORTED_FREQ.has(freq)) {
     return `Unsupported FREQ=${freq}; supported: DAILY, WEEKLY, MONTHLY, YEARLY.`;
   }
+
+  const byDayMatch = BYDAY_VALUE_RE.exec(trimmed);
+  if (byDayMatch) {
+    const tokens = byDayMatch[1].split(",").map((t) => t.trim().toUpperCase());
+    const invalid = tokens.filter((t) => !BYDAY_TOKEN_RE.test(t));
+    if (invalid.length > 0) {
+      return `Invalid BYDAY value(s): ${invalid.join(", ")}. Use MO, TU, WE, TH, FR, SA, SU (optionally with an ordinal, e.g. 2FR).`;
+    }
+  }
+
   return null;
 }
 

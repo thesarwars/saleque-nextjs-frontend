@@ -56,12 +56,30 @@ async function _retryOn401(path: string, options: RequestInit | undefined, res: 
   return res;
 }
 
+/**
+ * Extract a human-readable message from a non-2xx JSON error body.
+ *
+ * Backend errors use the `{"error":{"code":..,"message":..}}` envelope (see
+ * `lib/calendar/api.ts` / `lib/integration/api.ts`); `detail` forms are kept
+ * as a fallback for any endpoint that still returns FastAPI's default shape.
+ */
+function extractErrorMessage(body: {
+  error?: { code?: string; message?: string };
+  detail?: string | { message?: string };
+}): string {
+  return (
+    body?.error?.message ??
+    (typeof body?.detail === "string" ? body.detail : body?.detail?.message) ??
+    "Request failed"
+  );
+}
+
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   let res = await doFetch(path, options);
   res = await _retryOn401(path, options, res);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body?.detail?.message ?? body?.detail ?? "Request failed");
+    throw new Error(extractErrorMessage(body));
   }
   const text = await res.text();
   return text ? (JSON.parse(text) as T) : ({} as T);
@@ -81,7 +99,7 @@ async function apiFetchConflict<T>(path: string, options?: RequestInit): Promise
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body?.detail?.message ?? body?.detail ?? "Request failed");
+    throw new Error(extractErrorMessage(body));
   }
   const text = await res.text();
   return text ? (JSON.parse(text) as T) : ({} as T);

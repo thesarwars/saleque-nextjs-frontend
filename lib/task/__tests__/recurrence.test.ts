@@ -223,6 +223,51 @@ console.log("\nvalidateCustomRrule\n");
   assertEq(validateCustomRrule("FREQ=YEARLY"), null, "FREQ=YEARLY is valid");
 }
 
+{
+  // Malformed BYDAY tokens (anything outside MO,TU,WE,TH,FR,SA,SU)
+  assert(
+    validateCustomRrule("FREQ=WEEKLY;BYDAY=XX") !== null,
+    "invalid BYDAY token 'XX' produces an error"
+  );
+  assert(
+    validateCustomRrule("FREQ=WEEKLY;BYDAY=MONDAY") !== null,
+    "full weekday name 'MONDAY' produces an error"
+  );
+  assert(
+    validateCustomRrule("FREQ=WEEKLY;BYDAY=MO,ZZ,FR") !== null,
+    "one bad token among otherwise-valid tokens still produces an error"
+  );
+  // Ordinal-prefixed BYDAY tokens (RFC 5545) remain valid — lax otherwise.
+  assertEq(
+    validateCustomRrule("FREQ=MONTHLY;BYDAY=2FR"),
+    null,
+    "ordinal BYDAY token '2FR' is valid"
+  );
+  assertEq(
+    validateCustomRrule("FREQ=MONTHLY;BYDAY=-1MO"),
+    null,
+    "negative ordinal BYDAY token '-1MO' is valid"
+  );
+}
+
+{
+  // Multi-line / multi-clause input is rejected — only a single RRULE
+  // clause is supported (mirrors the backend's rrulestr-based rejection of
+  // RDATE/EXRULE/multi-rule sets).
+  assert(
+    validateCustomRrule("FREQ=DAILY\nFREQ=WEEKLY") !== null,
+    "multi-line input (two lines) produces an error"
+  );
+  assert(
+    validateCustomRrule("FREQ=DAILY\r\nCOUNT=5") !== null,
+    "multi-line input with CRLF produces an error"
+  );
+  assert(
+    validateCustomRrule("FREQ=DAILY;FREQ=WEEKLY") !== null,
+    "a second FREQ= on one line produces an error"
+  );
+}
+
 // ─── Labels ───────────────────────────────────────────────────────────────────
 
 console.log("\nlabels\n");
