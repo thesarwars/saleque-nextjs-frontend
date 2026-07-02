@@ -19,6 +19,12 @@ import { listPipelines } from "@/lib/pipeline/api"
 import { tagRecord } from "@/lib/tag/api"
 import { attachAttachments } from "@/lib/attachment/api"
 import { useAttachmentUpload } from "@/hooks/useAttachmentUpload"
+import {
+    buildRrule,
+    DEFAULT_RECURRENCE_SPAWN_ON,
+    RecurrenceInputError,
+    type RecurrencePreset,
+} from "@/lib/task/recurrence"
 
 interface AddTaskModalProps {
     children?: React.ReactNode;
@@ -48,6 +54,9 @@ export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }
             priority: defaultPriority || "Medium",
             relatedTo: "",
             tags: [],
+            repeatPreset: "none" as RecurrencePreset,
+            repeatCustomRule: "",
+            repeatSpawnOn: DEFAULT_RECURRENCE_SPAWN_ON,
         }
     })
 
@@ -63,6 +72,18 @@ export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }
             toast.error("Task title is required.");
             return;
         }
+
+        // Resolve the "Repeat" picker selection into an RRULE up front so a
+        // bad custom rule is caught before we touch the network.
+        const repeatPreset = (data.repeatPreset as RecurrencePreset) || "none";
+        let recurringRule: string | null;
+        try {
+            recurringRule = buildRrule(repeatPreset, data.repeatCustomRule);
+        } catch (err) {
+            toast.error(err instanceof RecurrenceInputError ? err.message : "Invalid repeat rule.");
+            return;
+        }
+
         setSubmitting(true);
         try {
             // Tasks require a pipeline + stage; default to the workspace's task
@@ -102,6 +123,10 @@ export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }
             const description = String(data.description ?? "").trim();
             if (description) payload.description = description;
             if (data.dueDate) payload.due_at = new Date(data.dueDate).toISOString();
+            if (recurringRule) {
+                payload.recurring_rule = recurringRule;
+                payload.recurrence_spawn_on = data.repeatSpawnOn || DEFAULT_RECURRENCE_SPAWN_ON;
+            }
             // Estimate entered as hours + minutes; stored as total seconds.
             const estimateSeconds =
                 (Number(data.estimateHours) || 0) * 3600 + (Number(data.estimateMinutes) || 0) * 60;

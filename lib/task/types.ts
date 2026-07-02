@@ -1,3 +1,7 @@
+import type { RecurrenceSpawnOn } from "@/lib/task/recurrence";
+
+export type { RecurrenceSpawnOn };
+
 // ─── Tag shape shared with the tasks module ──────────────────────────────────
 
 export interface TaskTagApi {
@@ -28,6 +32,9 @@ export interface TaskApiResponse {
   /** ISO datetime string */
   completed_at: string | null;
   recurring_rule: string | null;
+  /** EPIC-19 / STORY-073 — user-facing "off switch"; stops future spawns. */
+  recurrence_enabled: boolean;
+  recurrence_spawn_on: RecurrenceSpawnOn;
   /** ISO datetime string */
   created_at: string;
   /** ISO datetime string — used as the ETag value for If-Match */
@@ -63,6 +70,9 @@ export interface Task {
   spentSeconds: number;
   completedAt: string | null;
   recurringRule: string | null;
+  /** EPIC-19 / STORY-073 — user-facing "off switch"; stops future spawns. */
+  recurrenceEnabled: boolean;
+  recurrenceSpawnOn: RecurrenceSpawnOn;
   /** Formatted display date derived from dueAt */
   dueDisplay: string;
   /** Formatted display date derived from updatedAt */
@@ -107,6 +117,8 @@ export function toTaskUI(r: TaskApiResponse): Task {
     spentSeconds: r.spent_seconds,
     completedAt: r.completed_at,
     recurringRule: r.recurring_rule,
+    recurrenceEnabled: r.recurrence_enabled,
+    recurrenceSpawnOn: r.recurrence_spawn_on,
     dueDisplay: _fmtDate(r.due_at),
     lastUpdate: _fmtDate(r.updated_at),
     createdAt: r.created_at,
@@ -170,6 +182,10 @@ export interface TaskCreatePayload {
   due_at?: string | null;
   estimate_seconds?: number | null;
   owner_user_id?: string | null;
+  /** EPIC-19 / STORY-073 — recurrence. Omit for a one-off (non-recurring) task. */
+  recurring_rule?: string | null;
+  recurrence_enabled?: boolean;
+  recurrence_spawn_on?: RecurrenceSpawnOn;
 }
 
 export interface TaskUpdatePayload {
@@ -184,6 +200,10 @@ export interface TaskUpdatePayload {
   due_at?: string | null;
   estimate_seconds?: number | null;
   owner_user_id?: string | null;
+  /** EPIC-19 / STORY-073 — recurrence. `recurrence_enabled: false` is the off switch. */
+  recurring_rule?: string | null;
+  recurrence_enabled?: boolean;
+  recurrence_spawn_on?: RecurrenceSpawnOn;
 }
 
 // ─── Timer result shapes (mirror TimerStartOut / TimerStopOut) ───────────────
