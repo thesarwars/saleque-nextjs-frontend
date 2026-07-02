@@ -80,10 +80,18 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
   });
 
   // ── Current user's display name — appended to private auto-names ──────────
-  const [userName] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
-    return getUserProfile()?.full_name ?? "";
-  });
+  // Resolved AFTER mount (not a render-time read): reading getUserProfile()
+  // during render returns "" on the server but a value on the client, which
+  // mismatches the auto-name preview and triggers a hydration error. Deferring
+  // to an effect makes SSR and the client's first render agree (both ""), then
+  // fills in on the client — same deferred pattern as workspaceName below.
+  const [userName, setUserName] = useState<string>("");
+  useEffect(() => {
+    // Deliberate post-mount client-only read to avoid the SSR hydration mismatch
+    // on the private-report name suffix; the extra render is the intended effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setUserName(getUserProfile()?.full_name ?? "");
+  }, []);
 
   // ── Active workspace name — resolved once for the auto-name preview ───────
   // Mirrors SidebarPresenter: match the active workspace id against the org list.
