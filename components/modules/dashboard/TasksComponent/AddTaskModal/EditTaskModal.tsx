@@ -101,8 +101,17 @@ export const EditTaskModal = ({ task, open, onOpenChange, onSaved }: EditTaskMod
         const updates: TaskUpdatePayload = {};
         if (name !== task.name) updates.name = name;
 
-        if (newRecurringRule !== (task.recurringRule ?? null)) {
+        const ruleChanged = newRecurringRule !== (task.recurringRule ?? null);
+        if (ruleChanged) {
             updates.recurring_rule = newRecurringRule;
+            // Re-adding/changing a rule on a series that previously had none
+            // (or was paused via the detail-view off switch) must produce an
+            // ACTIVE series — otherwise the picker silently no-ops. Only
+            // touch recurrence_enabled when the rule itself is changing.
+            const wasInactive = !task.recurringRule || task.recurrenceEnabled === false;
+            if (repeatPreset !== "none" && wasInactive) {
+                updates.recurrence_enabled = true;
+            }
         }
         const newSpawnOn = data.repeatSpawnOn || DEFAULT_RECURRENCE_SPAWN_ON;
         if (repeatPreset !== "none" && newSpawnOn !== (task.recurrenceSpawnOn || DEFAULT_RECURRENCE_SPAWN_ON)) {
