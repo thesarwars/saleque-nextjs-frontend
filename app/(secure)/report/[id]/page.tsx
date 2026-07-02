@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useState, useEffect } from "react";
+import React, { use, useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -18,8 +18,10 @@ import type {
   ReportOut,
   Visibility,
 } from "@/lib/report/types";
+import { buildReportName } from "@/lib/report/reportName";
 import { usePermission } from "@/lib/permissions/usePermission";
-import { getUserProfile } from "@/lib/auth/userProfile";
+import { getUserProfile, getActiveWorkspaceId } from "@/lib/auth/userProfile";
+import { listOrganizations } from "@/lib/workspace/api";
 import { ReportBuilderPanel } from "@/components/modules/dashboard/ReportsComponent/ReportBuilderPanel";
 import { ReportPreview } from "@/components/modules/dashboard/ReportsComponent/ReportPreview";
 import { Button } from "@/components/ui/button";
@@ -77,6 +79,34 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
     return profile?.id ?? null;
   });
 
+  // ── Current user's display name — appended to private auto-names ──────────
+  const [userName] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return getUserProfile()?.full_name ?? "";
+  });
+
+  // ── Active workspace name — resolved once for the auto-name preview ───────
+  // Mirrors SidebarPresenter: match the active workspace id against the org list.
+  const [workspaceName, setWorkspaceName] = useState<string>("");
+  useEffect(() => {
+    let cancelled = false;
+    const activeId = getActiveWorkspaceId();
+    listOrganizations()
+      .then((orgs) => {
+        if (cancelled) return;
+        const all = orgs.flatMap((o) => o.workspaces);
+        const ws =
+          (activeId ? all.find((w) => w.id === activeId) : null) ?? all[0];
+        if (ws) setWorkspaceName(ws.name);
+      })
+      .catch(() => {
+        // Preview falls back to "Workspace"; the backend is authoritative on save.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // ── Shared state — threaded into the panel / preview ─────────────────────
   const [definition, setDefinition] = useState<ReportDefinition>(DEFAULT_DEFINITION);
   const [name, setName] = useState<string>("");
@@ -114,6 +144,29 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
    * temporarily — acceptable per spec.
    */
   const isReadOnly = mode === "edit" && !isOwner && canManage !== true;
+
+  // ── Live auto-name preview — mirrors the backend generator exactly ─────────
+  // Recomputes as kind / date range / visibility change so the field shows the
+  // real-time name that will be saved when Name is left blank.
+  const autoName = useMemo(
+    () =>
+      buildReportName({
+        workspaceName,
+        kind: definition.kind,
+        dateFrom: definition.date_from,
+        dateTo: definition.date_to,
+        visibility,
+        userName,
+      }),
+    [
+      workspaceName,
+      definition.kind,
+      definition.date_from,
+      definition.date_to,
+      visibility,
+      userName,
+    ]
+  );
 
   // ── EDIT MODE: fetch the saved report ────────────────────────────────────
   useEffect(() => {
@@ -170,10 +223,13 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
     setSaving(true);
     try {
       if (mode === "create") {
+        // Blank name → omit it so the backend auto-generates authoritatively
+        // (the live preview mirrors what it will produce).
+        const trimmedName = name.trim();
         const body: ReportCreate = {
-          name: name.trim(),
           definition,
           visibility: safeVisibility,
+          ...(trimmedName ? { name: trimmedName } : {}),
         };
         const created = await createReport(body);
         toast.success("Report created");
@@ -181,10 +237,12 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
         router.replace(`/report/${created.id}`);
       } else {
         if (!report) return;
+        // Blank name on an existing report → leave the stored name unchanged.
+        const trimmedName = name.trim();
         const body: ReportUpdate = {
-          name: name.trim(),
           definition,
           visibility: safeVisibility,
+          ...(trimmedName ? { name: trimmedName } : {}),
         };
         const updated = await updateReport(report.id, body);
         // Hydrate local state from the persisted response so the page reflects
@@ -306,6 +364,7 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
             onChange={setDefinition}
             name={name}
             onNameChange={setName}
+            namePreview={autoName}
             visibility={visibility}
             onVisibilityChange={setVisibility}
             canPublish={canPublish}

@@ -61,7 +61,8 @@ export interface ReportDefinition {
 
 /** Request body for POST /reports — creates a new saved report. */
 export interface ReportCreate {
-  name: string;
+  /** Optional — when omitted/blank the backend auto-generates a name. */
+  name?: string;
   definition: ReportDefinition;
   visibility: Visibility;
 }

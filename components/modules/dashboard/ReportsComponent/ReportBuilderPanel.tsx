@@ -46,6 +46,13 @@ interface ReportBuilderPanelProps {
   onChange: (next: ReportDefinition) => void;
   name: string;
   onNameChange: (n: string) => void;
+  /**
+   * Live auto-generated name shown when the Name field is left blank.
+   * Rendered as the input placeholder + a preview line; updates in real time
+   * as kind / date range / visibility change. Optional — omit to keep the
+   * plain "Untitled report…" placeholder.
+   */
+  namePreview?: string;
   visibility: Visibility;
   onVisibilityChange: (v: Visibility) => void;
   /** false => disable the workspace-visibility toggle (RBAC: manage:report:workspace) */
@@ -149,11 +156,14 @@ export function ReportBuilderPanel({
   onChange,
   name,
   onNameChange,
+  namePreview,
   visibility,
   onVisibilityChange,
   canPublish,
   readOnly = false,
 }: ReportBuilderPanelProps) {
+  // Show the live auto-name preview only while the user hasn't typed a name.
+  const showNamePreview = name.trim().length === 0 && !!namePreview?.trim();
   // ── Derived data ─────────────────────────────────────────────────────────
   const availableDims = dimensionsFor(value.kind);
   const availableMeasures = measuresFor(value.kind);
@@ -297,10 +307,24 @@ export function ReportBuilderPanel({
               id="rbp-name"
               value={name}
               onChange={(e) => onNameChange(e.target.value)}
-              placeholder="Untitled report…"
+              placeholder={
+                showNamePreview ? namePreview : "Untitled report…"
+              }
               disabled={readOnly}
               aria-label="Report name"
             />
+            {showNamePreview && (
+              <p
+                className="text-xs text-muted-foreground"
+                aria-live="polite"
+              >
+                Auto-named:{" "}
+                <span className="font-medium text-foreground/80">
+                  {namePreview}
+                </span>
+                . Type to override.
+              </p>
+            )}
           </div>
         </Section>
 
