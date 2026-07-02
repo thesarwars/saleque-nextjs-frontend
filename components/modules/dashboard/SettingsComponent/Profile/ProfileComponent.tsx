@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { DetailsTabs } from "@/components/shared/CommonPageDetailsComponent/DetailsTabs";
 import ProfilePictureSection from "./ProfilePictureSection";
 import ProfileForm from "./ProfileForm";
+import GoogleCalendarSection from "./GoogleCalendarSection";
 import DeleteAccountSection from "./DeleteAccountSection";
 import PasswordTabContent from "./PasswordTabContent";
 import SessionTabContent from "./SessionTabContent";
@@ -81,6 +82,7 @@ const ProfileComponent = () => {
                     <div className="flex flex-col gap-10">
                         <ProfilePictureSection currentAvatar={profileData.avatar} />
                         <ProfileForm key={profileData.email} defaultValues={profileData} />
+                        <GoogleCalendarSection />
                         <DeleteAccountSection userEmail={profileData.email} />
                     </div>
                 )}
