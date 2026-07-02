@@ -44,15 +44,18 @@ import {
 interface ReportBuilderPanelProps {
   value: ReportDefinition;
   onChange: (next: ReportDefinition) => void;
+  /**
+   * The name shown in the field. In create mode this is pre-filled with the
+   * live auto-generated name (which updates as kind / date range / visibility
+   * change) until the user types; a typed value replaces it.
+   */
   name: string;
   onNameChange: (n: string) => void;
   /**
-   * Live auto-generated name shown when the Name field is left blank.
-   * Rendered as the input placeholder + a preview line; updates in real time
-   * as kind / date range / visibility change. Optional — omit to keep the
-   * plain "Untitled report…" placeholder.
+   * True when {@link name} is the auto-generated value (create mode, not yet
+   * edited) — renders a short "auto-generated" hint under the field.
    */
-  namePreview?: string;
+  nameIsAuto?: boolean;
   visibility: Visibility;
   onVisibilityChange: (v: Visibility) => void;
   /** false => disable the workspace-visibility toggle (RBAC: manage:report:workspace) */
@@ -156,14 +159,12 @@ export function ReportBuilderPanel({
   onChange,
   name,
   onNameChange,
-  namePreview,
+  nameIsAuto = false,
   visibility,
   onVisibilityChange,
   canPublish,
   readOnly = false,
 }: ReportBuilderPanelProps) {
-  // Show the live auto-name preview only while the user hasn't typed a name.
-  const showNamePreview = name.trim().length === 0 && !!namePreview?.trim();
   // ── Derived data ─────────────────────────────────────────────────────────
   const availableDims = dimensionsFor(value.kind);
   const availableMeasures = measuresFor(value.kind);
@@ -307,22 +308,16 @@ export function ReportBuilderPanel({
               id="rbp-name"
               value={name}
               onChange={(e) => onNameChange(e.target.value)}
-              placeholder={
-                showNamePreview ? namePreview : "Untitled report…"
-              }
+              placeholder="Untitled report…"
               disabled={readOnly}
               aria-label="Report name"
             />
-            {showNamePreview && (
+            {nameIsAuto && (
               <p
                 className="text-xs text-muted-foreground"
                 aria-live="polite"
               >
-                Auto-named:{" "}
-                <span className="font-medium text-foreground/80">
-                  {namePreview}
-                </span>
-                . Type to override.
+                Auto-generated from your selection — edit to customise.
               </p>
             )}
           </div>

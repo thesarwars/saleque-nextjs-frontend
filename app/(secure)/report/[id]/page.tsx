@@ -118,6 +118,10 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
   // ── Shared state — threaded into the panel / preview ─────────────────────
   const [definition, setDefinition] = useState<ReportDefinition>(DEFAULT_DEFINITION);
   const [name, setName] = useState<string>("");
+  // Whether the user has manually edited the Name field. Until they do (create
+  // mode), the field is pre-filled with the live auto-generated name; clearing
+  // it reverts to auto.
+  const [nameTouched, setNameTouched] = useState<boolean>(false);
   const [visibility, setVisibility] = useState<Visibility>("private");
   const [report, setReport] = useState<ReportOut | null>(null);
   const [loading, setLoading] = useState<boolean>(!isCreate);
@@ -176,6 +180,21 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
     ]
   );
 
+  // The name shown in the field: the live auto-name in create mode until the
+  // user types (then their value); the loaded/edited value in edit mode.
+  const effectiveName = isCreate && !nameTouched ? autoName : name;
+
+  // Editing the field marks it touched; clearing it reverts to the auto-name.
+  function handleNameChange(value: string) {
+    if (value.trim() === "") {
+      setNameTouched(false);
+      setName("");
+    } else {
+      setNameTouched(true);
+      setName(value);
+    }
+  }
+
   // ── EDIT MODE: fetch the saved report ────────────────────────────────────
   useEffect(() => {
     if (isCreate) return;
@@ -231,13 +250,14 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
     setSaving(true);
     try {
       if (mode === "create") {
-        // Blank name → omit it so the backend auto-generates authoritatively
-        // (the live preview mirrors what it will produce).
-        const trimmedName = name.trim();
+        // Untouched name → omit so the backend auto-generates authoritatively
+        // (the field already shows the same value the backend will produce). A
+        // name the user actually typed is sent verbatim.
+        const customName = nameTouched ? name.trim() : "";
         const body: ReportCreate = {
           definition,
           visibility: safeVisibility,
-          ...(trimmedName ? { name: trimmedName } : {}),
+          ...(customName ? { name: customName } : {}),
         };
         const created = await createReport(body);
         toast.success("Report created");
@@ -287,11 +307,12 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
   // In edit mode when the user is read-only: hide Save entirely (they can still run/export).
   const showSaveButton = mode === "create" || !isReadOnly;
 
-  // Disable when: currently submitting, name is empty, or in create mode where
+  // Disable when: currently submitting, the effective name is empty (never in
+  // create mode — the auto-name always fills it), or in create mode where
   // canCreate is explicitly false (null = optimistic / still loading → allow).
   const saveDisabled =
     saving ||
-    name.trim().length === 0 ||
+    effectiveName.trim().length === 0 ||
     (mode === "create" && canCreate === false);
 
   // ── Loading state (mirrors deal/[id] UX) ─────────────────────────────────
@@ -370,9 +391,9 @@ export default function ReportBuilderPage({ params }: ReportBuilderPageProps) {
           <ReportBuilderPanel
             value={definition}
             onChange={setDefinition}
-            name={name}
-            onNameChange={setName}
-            namePreview={autoName}
+            name={effectiveName}
+            onNameChange={handleNameChange}
+            nameIsAuto={isCreate && !nameTouched}
             visibility={visibility}
             onVisibilityChange={setVisibility}
             canPublish={canPublish}
