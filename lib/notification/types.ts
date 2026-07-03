@@ -186,6 +186,25 @@ export function notificationLabel(n: Notification): { title: string; preview: st
         title: "Activity reminder",
         preview: title ? `Reminder: "${title}"` : "You have an upcoming activity.",
       };
+    case "csv.import_completed": {
+      const parts: string[] = [];
+      if (typeof p.created === "number" && p.created) parts.push(`${p.created.toLocaleString()} created`);
+      if (typeof p.updated === "number" && p.updated) parts.push(`${p.updated.toLocaleString()} updated`);
+      if (typeof p.skipped === "number" && p.skipped) parts.push(`${p.skipped.toLocaleString()} skipped`);
+      if (typeof p.error === "number" && p.error) parts.push(`${p.error.toLocaleString()} errors`);
+      const fileName = typeof p.name === "string" && p.name ? `"${p.name}"` : "Your import";
+      return {
+        title: "Import completed",
+        preview: `${fileName} finished${parts.length ? ` — ${parts.join(", ")}` : ""}.`,
+      };
+    }
+    case "csv.import_failed": {
+      const kind = typeof p.record_type === "string" ? p.record_type : "record";
+      return {
+        title: "Import failed",
+        preview: `Your ${kind} import could not be completed${typeof p.reason === "string" && p.reason ? `: ${p.reason}` : "."}`,
+      };
+    }
     default: {
       // Fallback: convert snake_case event kind to sentence
       const readable = n.eventKind.replace(/[._]/g, " ");

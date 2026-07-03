@@ -7,6 +7,8 @@ import type {
   ExportRunIn,
   ImportPreviewResponse,
   ImportRunIn,
+  ImportValidateIn,
+  ImportValidateResponse,
   JobEnqueueResponse,
 } from "@/lib/csvio/types"
 
@@ -118,6 +120,28 @@ export async function runImport(
   return apiFetch<JobEnqueueResponse>(`/${recordType}/import/run`, {
     method: "POST",
     body: JSON.stringify(body),
+  })
+}
+
+/** Dry-run validation of the mapped columns against the stored upload. */
+export async function validateImport(
+  recordType: string,
+  body: ImportValidateIn
+): Promise<ImportValidateResponse> {
+  return apiFetch<ImportValidateResponse>(`/${recordType}/import/validate`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  })
+}
+
+/** Release a previewed upload the user abandoned without importing. */
+export async function discardImport(
+  recordType: string,
+  uploadToken: string
+): Promise<void> {
+  await apiFetch<void>(`/${recordType}/import/discard`, {
+    method: "POST",
+    body: JSON.stringify({ upload_token: uploadToken }),
   })
 }
 
