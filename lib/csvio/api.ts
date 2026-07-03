@@ -3,6 +3,7 @@ import { getClientAccessToken } from "@/lib/auth/userProfile"
 import { getNewAccessToken } from "@/services/authServices"
 import type {
   CsvJob,
+  CsvJobKind,
   ExportRunIn,
   ImportPreviewResponse,
   ImportRunIn,
@@ -132,4 +133,18 @@ export async function exportRecords(
 
 export async function getCsvJob(jobId: string): Promise<CsvJob> {
   return apiFetch<CsvJob>(`/jobs/${jobId}`)
+}
+
+export async function listCsvJobs(params?: {
+  kind?: CsvJobKind
+  /** Plural, matching the record endpoints: "leads" | "accounts" | "deals". */
+  recordType?: string
+  limit?: number
+}): Promise<CsvJob[]> {
+  const qs = new URLSearchParams()
+  if (params?.kind) qs.set("kind", params.kind)
+  if (params?.recordType) qs.set("record_type", params.recordType)
+  if (params?.limit) qs.set("limit", String(params.limit))
+  const query = qs.toString()
+  return apiFetch<CsvJob[]>(`/jobs${query ? `?${query}` : ""}`)
 }

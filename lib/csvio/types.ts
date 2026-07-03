@@ -6,6 +6,8 @@ export interface CsvJob {
   id: string
   kind: CsvJobKind
   record_type: string
+  /** Display name (uploaded file name, user-editable); null for older jobs. */
+  name: string | null
   status: CsvJobStatus
   total: number
   processed: number
@@ -29,6 +31,8 @@ export interface ImportPreviewResponse {
   sample_rows: Array<Record<string, string>>
   suggested_mappings: ColumnMapping[]
   upload_token: string
+  /** Total data rows in the file (what the import will see as `total`). */
+  total_rows: number
 }
 
 export interface ExportRunIn {
@@ -44,6 +48,8 @@ export interface DedupeConfig {
 export interface ImportRunIn {
   upload_token: string
   mappings: ColumnMapping[]
+  /** Display name for the job — prefilled with the file name, user-editable. */
+  name?: string | null
   dedupe?: DedupeConfig
   defaults?: Record<string, string>
   no_header?: boolean

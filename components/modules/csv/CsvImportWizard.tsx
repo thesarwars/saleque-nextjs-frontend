@@ -1,15 +1,15 @@
 "use client"
 
 import React, { useEffect, useRef, useState } from "react"
-import { CheckCircle2, ChevronLeft, Download, Loader2, Upload, XCircle } from "lucide-react"
+import { CheckCircle2, ChevronLeft, Download, FileSpreadsheet, Loader2, Upload, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { previewImport, runImport, resolveJobDownloadUrl } from "@/lib/csvio/api"
+import { listCsvJobs, previewImport, runImport, resolveJobDownloadUrl } from "@/lib/csvio/api"
 import { listCustomFields } from "@/lib/custom-field/api"
 import { listPipelines } from "@/lib/pipeline/api"
 import { useCsvJobPolling } from "@/hooks/useCsvJobPolling"
-import type { ColumnMapping, CsvRecordType, ImportPreviewResponse } from "@/lib/csvio/types"
+import type { ColumnMapping, CsvJob, CsvJobStatus, CsvRecordType, ImportPreviewResponse } from "@/lib/csvio/types"
 import { BUILTIN_FIELD_LABELS } from "@/lib/csvio/types"
 import type { Pipeline } from "@/lib/pipeline/types"
 
@@ -32,6 +32,27 @@ const TEMPLATE_ROWS: Record<CsvRecordType, { headers: string; example: string }>
     headers: "name,amount,currency,priority,source,contact_name,contact_email,pipeline,stage,close_date",
     example: "Enterprise Deal,50000,USD,High,Referral,Jane Doe,jane@acme.com,Sales Pipeline,Proposal,2026-12-31",
   },
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${(bytes / 1024).toFixed(1)} KB`
+}
+
+const JOB_STATUS_STYLES: Record<CsvJobStatus, string> = {
+  completed: "text-emerald-600 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/10",
+  failed: "text-red-600 dark:text-red-400 border-red-500/40 bg-red-500/10",
+  running: "text-amber-600 dark:text-amber-400 border-amber-500/40 bg-amber-500/10",
+  pending: "text-muted-foreground border-border/40 bg-muted/40",
+}
+
+function jobSummary(j: CsvJob): string {
+  const parts = [`${j.total.toLocaleString()} rows`]
+  if (j.created) parts.push(`${j.created.toLocaleString()} created`)
+  if (j.updated) parts.push(`${j.updated.toLocaleString()} updated`)
+  if (j.skipped) parts.push(`${j.skipped.toLocaleString()} skipped`)
+  if (j.error) parts.push(`${j.error.toLocaleString()} errors`)
+  return parts.join(" · ")
 }
 
 function downloadTemplate(recordType: CsvRecordType) {
@@ -66,7 +87,14 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
   const [dragging, setDragging] = useState(false)
   const [previewing, setPreviewing] = useState(false)
   const [preview, setPreview] = useState<ImportPreviewResponse | null>(null)
-  const [mappings, setMappings] = useState<ColumnMapping[]>([])
+  // target field -> CSV column. The fields are fixed per record type; the CSV
+  // columns vary file by file, so each field row gets a column dropdown.
+  const [fieldColumns, setFieldColumns] = useState<Record<string, string>>({})
+  // target field -> how it got mapped, so the UI can badge Auto vs Manual.
+  const [fieldSources, setFieldSources] = useState<Record<string, "auto" | "manual">>({})
+  // Display name for the import, prefilled with the uploaded file's name and
+  // editable on the Options step.
+  const [importName, setImportName] = useState("")
   const [dedupeOnMatch, setDedupeOnMatch] = useState<"skip" | "update">("skip")
   const [defaultPipelineId, setDefaultPipelineId] = useState("")
   const [defaultStageId, setDefaultStageId] = useState("")
@@ -74,9 +102,18 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
   const [cfOptions, setCfOptions] = useState<CustomFieldOption[]>([])
   const [noHeader, setNoHeader] = useState(false)
   const [jobId, setJobId] = useState<string | null>(null)
+  // Past imports of this record type, listed on the Upload step.
+  const [recentJobs, setRecentJobs] = useState<CsvJob[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
 
   const { job, reset: resetPoll } = useCsvJobPolling(jobId)
+
+  useEffect(() => {
+    if (!open || step !== "upload") return
+    listCsvJobs({ kind: "import", recordType, limit: 5 })
+      .then(setRecentJobs)
+      .catch(() => setRecentJobs([]))
+  }, [open, step, recordType])
 
   const reset = () => {
     setStep("upload")
@@ -84,7 +121,9 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
     setDragging(false)
     setPreviewing(false)
     setPreview(null)
-    setMappings([])
+    setFieldColumns({})
+    setFieldSources({})
+    setImportName("")
     setDedupeOnMatch("skip")
     setNoHeader(false)
     setDefaultPipelineId("")
@@ -128,7 +167,17 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
     try {
       const result = await previewImport(recordType, file, noHeader)
       setPreview(result)
-      setMappings(result.suggested_mappings)
+      // Invert the suggested column->target mappings; first suggestion wins
+      // when several columns point at the same field.
+      const suggested: Record<string, string> = {}
+      for (const m of result.suggested_mappings) {
+        if (m.target && !suggested[m.target]) suggested[m.target] = m.column
+      }
+      setFieldColumns(suggested)
+      setFieldSources(
+        Object.fromEntries(Object.keys(suggested).map((t) => [t, "auto" as const]))
+      )
+      setImportName(file.name)
       setStep("map")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Preview failed")
@@ -161,9 +210,20 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
         if (defaultPipelineId) defaults.pipeline_id = defaultPipelineId
         if (defaultStageId) defaults.stage_id = defaultStageId
       }
+      // Rebuild the per-column mapping list the API expects from the
+      // field->column selections; unassigned columns are skipped ("").
+      const columnTargets: Record<string, string> = {}
+      for (const [target, column] of Object.entries(fieldColumns)) {
+        if (column) columnTargets[column] = target
+      }
+      const mappings: ColumnMapping[] = preview.columns.map((column) => ({
+        column,
+        target: columnTargets[column] ?? "",
+      }))
       const res = await runImport(recordType, {
         upload_token: preview.upload_token,
         mappings,
+        name: importName.trim() || file?.name || null,
         dedupe: { on_match: dedupeOnMatch },
         defaults,
         no_header: noHeader,
@@ -189,21 +249,33 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
     ([value, label]) => ({ value, label })
   )
 
-  const allTargetOptions = [
-    { value: "", label: "— Skip / Ignore —" },
-    ...builtinOptions.map((o) => ({ ...o, group: "Built-in fields" })),
-    { value: "tags", label: "Tags", group: "Special" },
-    ...cfOptions.map((cf) => ({
-      value: `cf:${cf.id}`,
-      label: cf.label,
-      group: "Custom fields",
-    })),
+  const fieldRows = [
+    ...builtinOptions,
+    { value: "tags", label: "Tags" },
+    ...cfOptions.map((cf) => ({ value: `cf:${cf.id}`, label: cf.label })),
   ]
 
-  const setMapping = (column: string, target: string) => {
-    setMappings((prev) =>
-      prev.map((m) => (m.column === column ? { ...m, target } : m))
+  // Assign a CSV column to a field. A column can feed only one field (the API
+  // maps per column), so picking a column already used elsewhere steals it.
+  // Any assignment made here counts as manual.
+  const setFieldColumn = (target: string, column: string) => {
+    const stolenFrom = Object.keys(fieldColumns).filter(
+      (key) => column && key !== target && fieldColumns[key] === column
     )
+    setFieldColumns((prev) => {
+      const next = { ...prev }
+      for (const key of stolenFrom) delete next[key]
+      if (column) next[target] = column
+      else delete next[target]
+      return next
+    })
+    setFieldSources((prev) => {
+      const next = { ...prev }
+      for (const key of stolenFrom) delete next[key]
+      if (column) next[target] = "manual"
+      else delete next[target]
+      return next
+    })
   }
 
   const STEP_LABELS: Record<Step, string> = {
@@ -300,7 +372,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                       {file.name}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {(file.size / 1024).toFixed(1)} KB · Click to change
+                      {formatFileSize(file.size)} · Click to change
                     </p>
                   </div>
                 ) : (
@@ -324,6 +396,58 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                 />
                 File has no header row (use A, B, C… as column labels)
               </label>
+
+              {/* Previously imported files for this record type */}
+              {recentJobs.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <p className="text-xs font-semibold text-foreground dark:text-white">
+                    Recent imports
+                  </p>
+                  <div className="flex flex-col gap-1 max-h-40 overflow-y-auto pr-1">
+                    {recentJobs.map((j) => {
+                      const errorLogUrl =
+                        j.status === "completed" ? resolveJobDownloadUrl(j.download_url) : null
+                      return (
+                        <div
+                          key={j.id}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-muted/30 dark:bg-white/3 border border-border/30 dark:border-white/5"
+                        >
+                          <FileSpreadsheet className="w-4 h-4 shrink-0 text-muted-foreground" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-medium text-foreground dark:text-white truncate">
+                              {j.name ?? `${recordLabel} import`}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground truncate">
+                              {new Date(j.created_at).toLocaleDateString(undefined, {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}{" "}
+                              · {jobSummary(j)}
+                            </p>
+                          </div>
+                          {errorLogUrl && (
+                            <a
+                              href={errorLogUrl}
+                              download
+                              onClick={(e) => e.stopPropagation()}
+                              title="Download outcome log"
+                              className="shrink-0 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 dark:hover:bg-white/10 transition-colors"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                          <span
+                            className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border capitalize ${JOB_STATUS_STYLES[j.status]}`}
+                          >
+                            {j.status}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="flex gap-2">
                 <Button
@@ -354,7 +478,8 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
             <div className="flex flex-col gap-4 pt-2">
               <p className="text-xs text-muted-foreground">
                 {preview.columns.length} column{preview.columns.length !== 1 ? "s" : ""} detected.
-                Map each CSV column to a {recordLabel.slice(0, -1).toLowerCase()} field.
+                Pick the CSV column for each {recordLabel.slice(0, -1).toLowerCase()} field —
+                unassigned columns are ignored.
               </p>
 
               {/* Sample data preview */}
@@ -393,29 +518,65 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                 </div>
               )}
 
-              {/* Mapping rows */}
+              {/* Mapping rows — fixed fields on the left, file columns in the
+                  dropdown. Mapped rows are coloured by how they were mapped:
+                  green = auto-suggested, blue = set by the user. */}
               <div className="flex flex-col gap-2">
-                {mappings.map(({ column, target }, mi) => (
-                  <div
-                    key={mi}
-                    className="grid grid-cols-2 gap-3 items-center px-3 py-2 rounded-lg bg-muted/30 dark:bg-white/3 border border-border/30 dark:border-white/5"
-                  >
-                    <span className="text-xs font-medium text-foreground dark:text-white truncate">
-                      {column}
-                    </span>
-                    <select
-                      value={target}
-                      onChange={(e) => setMapping(column, e.target.value)}
-                      className="h-8 px-2 rounded-md border border-border dark:border-white/10 bg-white dark:bg-[#1c1c1b] text-xs text-foreground dark:text-white outline-none cursor-pointer"
+                {fieldRows.map(({ value, label }) => {
+                  const source = fieldColumns[value] ? fieldSources[value] ?? "manual" : null
+                  return (
+                    <div
+                      key={value}
+                      className={`grid grid-cols-2 gap-3 items-center px-3 py-2 rounded-lg border transition-colors ${
+                        source === "auto"
+                          ? "bg-emerald-500/5 border-emerald-500/30"
+                          : source === "manual"
+                          ? "bg-sky-500/5 border-sky-500/30"
+                          : "bg-muted/30 dark:bg-white/3 border-border/30 dark:border-white/5"
+                      }`}
                     >
-                      {allTargetOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
+                      <span className="flex items-center gap-1.5 text-xs font-medium text-foreground dark:text-white min-w-0">
+                        {source && (
+                          <CheckCircle2
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              source === "auto" ? "text-emerald-500" : "text-sky-500"
+                            }`}
+                          />
+                        )}
+                        <span className="truncate">{label}</span>
+                        {source && (
+                          <span
+                            className={`ml-auto mr-1 shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
+                              source === "auto"
+                                ? "text-emerald-600 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/10"
+                                : "text-sky-600 dark:text-sky-400 border-sky-500/40 bg-sky-500/10"
+                            }`}
+                          >
+                            {source === "auto" ? "Auto" : "Manual"}
+                          </span>
+                        )}
+                      </span>
+                      <select
+                        value={fieldColumns[value] ?? ""}
+                        onChange={(e) => setFieldColumn(value, e.target.value)}
+                        className={`h-8 px-2 rounded-md border bg-white dark:bg-[#1c1c1b] text-xs outline-none cursor-pointer transition-colors ${
+                          source === "auto"
+                            ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 font-medium"
+                            : source === "manual"
+                            ? "border-sky-500/40 text-sky-600 dark:text-sky-400 font-medium"
+                            : "border-border dark:border-white/10 text-foreground dark:text-white"
+                        }`}
+                      >
+                        <option value="">— None —</option>
+                        {preview.columns.map((col) => (
+                          <option key={col} value={col}>
+                            {col}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )
+                })}
               </div>
 
               <div className="flex gap-2">
@@ -444,6 +605,48 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
           {/* ── STEP: Options ────────────────────────────────────────────── */}
           {step === "options" && (
             <div className="flex flex-col gap-4 pt-2">
+              {/* File summary — editable name + detected facts */}
+              <div className="flex flex-col gap-2 px-4 py-3 rounded-lg bg-muted/50 dark:bg-white/5 border border-border/30 dark:border-white/5">
+                <label
+                  htmlFor="csv-import-name"
+                  className="text-xs font-semibold text-foreground dark:text-white"
+                >
+                  File name
+                </label>
+                <input
+                  id="csv-import-name"
+                  type="text"
+                  value={importName}
+                  onChange={(e) => setImportName(e.target.value)}
+                  placeholder={file?.name ?? "Import name"}
+                  className="h-9 px-3 rounded-lg border border-border dark:border-white/10 bg-white dark:bg-[#1c1c1b] text-xs font-medium text-foreground dark:text-white outline-none focus:border-primary/50 transition-colors"
+                />
+                <div className="grid grid-cols-4 gap-2 pt-1">
+                  {[
+                    {
+                      label: "Type",
+                      value: file?.name.toLowerCase().endsWith(".xlsx") ? "XLSX" : "CSV",
+                    },
+                    { label: "Size", value: file ? formatFileSize(file.size) : "—" },
+                    {
+                      label: "Rows",
+                      value: preview?.total_rows != null ? preview.total_rows.toLocaleString() : "—",
+                    },
+                    { label: "Columns", value: preview?.columns.length ?? "—" },
+                  ].map(({ label, value }) => (
+                    <div
+                      key={label}
+                      className="flex flex-col items-center py-2 rounded-lg bg-white dark:bg-[#1c1c1b] border border-border/30 dark:border-white/5"
+                    >
+                      <span className="text-sm font-bold text-foreground dark:text-white">
+                        {value}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground mt-0.5">{label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               {/* Dedupe */}
               <div className="flex flex-col gap-2">
                 <p className="text-xs font-semibold text-foreground dark:text-white">
