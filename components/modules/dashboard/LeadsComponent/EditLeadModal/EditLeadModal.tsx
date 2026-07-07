@@ -29,7 +29,9 @@ export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) 
   const methods = useForm<FieldValues>({
     values: lead
       ? {
-          name: lead.name,
+          firstName: lead.firstName,
+          middleName: lead.middleName,
+          lastName: lead.lastName,
           email: lead.email ?? "",
           phone: lead.phone ?? "",
           linkedinUrl: lead.linkedInUrl !== "#" ? (lead.linkedInUrl ?? "") : "",
@@ -67,7 +69,9 @@ export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) 
     setSubmitting(true);
     try {
       await updateLead(lead.id, {
-        full_name: data.name,
+        first_name: data.firstName,
+        middle_name: data.middleName || undefined,
+        last_name: data.lastName,
         company_name: data.company || undefined,
         title: data.position || undefined,
         email: data.email || undefined,

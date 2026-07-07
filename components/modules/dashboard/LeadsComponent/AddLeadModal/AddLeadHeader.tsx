@@ -16,7 +16,13 @@ export const AddLeadHeader = ({
     setImagePreview
 }: TAddLeadHeaderProps) => {
     const { control } = useFormContext()
-    const name = useWatch({ control, name: "name" })
+    const firstName = useWatch({ control, name: "firstName" })
+    const middleName = useWatch({ control, name: "middleName" })
+    const lastName = useWatch({ control, name: "lastName" })
+    const name = [firstName, middleName, lastName]
+        .map((part: string | undefined) => part?.trim())
+        .filter(Boolean)
+        .join(" ")
     const company = useWatch({ control, name: "company" })
     const position = useWatch({ control, name: "position" })
     const fileInputRef = useRef<HTMLInputElement>(null)

@@ -38,10 +38,16 @@ const SignupComponent = () => {
 
     setLoading(true);
     try {
+      const fullName = [data.firstName, data.middleName, data.lastName]
+        .map((part: string | undefined) => part?.trim())
+        .filter(Boolean)
+        .join(" ");
       const res = await signup({
         email: data.email,
         password: data.password,
-        full_name: data.name,
+        first_name: data.firstName,
+        middle_name: data.middleName || null,
+        last_name: data.lastName,
         phone: (data.phone?.replace(/\D/g, "").length ?? 0) >= 7 ? data.phone : null,
       });
 
@@ -49,7 +55,7 @@ const SignupComponent = () => {
       saveUserProfile({
         id: res.user_id,
         email: data.email,
-        full_name: data.name,
+        full_name: fullName,
         status: "pending_verification",
       });
       saveActiveWorkspaceId(res.workspace_id);

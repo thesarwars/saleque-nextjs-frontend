@@ -33,14 +33,26 @@ export const AddLeadForm = ({
         <>
             {/* Left Column */}
             <div className="space-y-6">
-                <ReuseableShadcnInput 
-                    name="name" 
-                    label="Name *" 
-                    placeholder="John Doe" 
+                <ReuseableShadcnInput
+                    name="firstName"
+                    label="First Name *"
+                    placeholder="John"
                     type="text"
                 />
-                <ReuseableShadcnInput 
-                    name="email" 
+                <ReuseableShadcnInput
+                    name="middleName"
+                    label="Middle Name"
+                    placeholder="M."
+                    type="text"
+                />
+                <ReuseableShadcnInput
+                    name="lastName"
+                    label="Last Name *"
+                    placeholder="Doe"
+                    type="text"
+                />
+                <ReuseableShadcnInput
+                    name="email"
                     label="Email *" 
                     placeholder="john@example.com" 
                     type="email"
