@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { TPlan } from "./BillingDemoData";
+import { TPlan } from "./types";
 
 
 
@@ -29,23 +29,24 @@ const PlanSummary = ({ plan, onCancel, onUpgrade, onResume }: PlanSummaryProps) 
           )}
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto">
-          {isCanceled ? (
-            <Button
-              variant="outline"
-              onClick={onResume}
-              className="flex-1 sm:flex-none justify-center bg-white dark:bg-white text-black dark:text-black hover:bg-white/90 dark:hover:bg-white/90 rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all border-none"
-            >
-              Resume Subscription
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              onClick={onCancel}
-              className="flex-1 sm:flex-none justify-center bg-transparent hover:bg-red-500/10 text-red-500 border-red-500/50 hover:border-red-500 rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all"
-            >
-              Cancel Plan
-            </Button>
-          )}
+          {!plan.isFree &&
+            (isCanceled ? (
+              <Button
+                variant="outline"
+                onClick={onResume}
+                className="flex-1 sm:flex-none justify-center bg-white dark:bg-white text-black dark:text-black hover:bg-white/90 dark:hover:bg-white/90 rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all border-none"
+              >
+                Resume Subscription
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={onCancel}
+                className="flex-1 sm:flex-none justify-center bg-transparent hover:bg-red-500/10 text-red-500 border-red-500/50 hover:border-red-500 rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all"
+              >
+                Cancel Plan
+              </Button>
+            ))}
           <Button
             onClick={onUpgrade}
             className="flex-1 sm:flex-none justify-center bg-[#f8a982] hover:bg-[#f8a982]/90 text-black rounded-xl px-4 sm:px-6 h-10 text-sm font-bold transition-all shadow-lg active:scale-95 border-none"
@@ -61,13 +62,17 @@ const PlanSummary = ({ plan, onCancel, onUpgrade, onResume }: PlanSummaryProps) 
             <PlanRow label="Plan Type" value={plan.name} />
           </div>
           <div className="flex-1 min-w-[200px] px-10">
-            <PlanRow label="Price/Month" value={`$${plan.price}`} />
+            <PlanRow label="Price" value={`$${plan.price}`} />
           </div>
           <div className="flex-1 min-w-[260px] px-10">
-            <PlanRow 
-              label="Payment Cycle" 
-              value={plan.cycle} 
-              action={!isCanceled ? { label: "Switch to Yearly", onClick: () => {} } : undefined}
+            <PlanRow
+              label="Payment Cycle"
+              value={plan.cycle}
+              action={
+                !isCanceled && !plan.isFree && plan.cycle === "Monthly"
+                  ? { label: "Switch to Yearly", onClick: onUpgrade ?? (() => {}) }
+                  : undefined
+              }
             />
           </div>
           <div className="flex-1 min-w-[200px] pl-12">

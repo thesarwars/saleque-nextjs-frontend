@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { TCreditBalance } from "./BillingDemoData";
+import { TCreditBalance } from "./types";
 import InfoSVGComponent from "@/public/assets/saleque-icons/Info";
 import ReuseableShadcnSwitch from "@/components/shared/Form/ReuseableShadcnSwitch";
 import { FormProvider, useForm } from "react-hook-form";

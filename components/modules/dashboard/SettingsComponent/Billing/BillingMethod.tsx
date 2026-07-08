@@ -3,7 +3,7 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { TBillingMethod } from "./BillingDemoData";
+import { TBillingMethod } from "./types";
 import BillingMethodRow from "./BillingMethodRow";
 
 interface BillingMethodProps {

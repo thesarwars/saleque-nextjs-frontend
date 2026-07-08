@@ -1,76 +1,141 @@
 "use client";
 
-import React, { useState } from "react";
-import { 
-  initialPlan, 
-  initialCreditBalance, 
-  initialBillingMethods, 
-  initialInvoices, 
-  TPlan,
-  TBillingMethod,
+import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
-} from "./BillingDemoData";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { AppApiError, getBillingSummary, openBillingPortal } from "@/lib/billing/api";
+import type { BillingSummary } from "@/lib/billing/types";
+
 import PlanSummary from "./PlanSummary";
-import CreditBalance from "./CreditBalance";
 import BillingMethod from "./BillingMethod";
 import InvoiceComponent from "./InvoiceComponent";
+import PlanSelectDialog from "./PlanSelectDialog";
+import { mapInvoices, mapMethods, mapPlan } from "./mappers";
 
 const BillingComponent = () => {
-  const [plan, setPlan] = useState<TPlan>(initialPlan);
-  const [billingMethods, setBillingMethods] = useState<TBillingMethod[]>(initialBillingMethods);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [summary, setSummary] = useState<BillingSummary | null>(null);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
 
-  // --- Handlers ---
+  // ── ?checkout=success|cancel toast on return from Stripe Checkout ──────────
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const checkout = params.get("checkout");
+    if (checkout === "success") toast.success("Subscription updated. Thanks!");
+    else if (checkout === "cancel") toast("Checkout canceled.");
+    if (checkout) {
+      params.delete("checkout");
+      const url = new URL(window.location.href);
+      url.search = params.toString();
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
 
-  const handleCancelPlan = () => {
-    setPlan(prev => ({ ...prev, status: "canceled", nextBilling: "Oct 25, 2025" }));
+  // ── Summary fetch ─────────────────────────────────────────────────────────
+  const fetchSummary = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await getBillingSummary();
+      setSummary(res);
+      setError(false);
+    } catch (err: unknown) {
+      setError(true);
+      if (err instanceof AppApiError) toast.error(err.message);
+      else toast.error("Failed to load billing details.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void fetchSummary();
+  }, [fetchSummary]);
+
+  // Cancel / Resume subscription and all payment-method management happen in
+  // the Stripe-hosted billing portal — the backend exposes no dedicated
+  // endpoints for those, by design (STORY-058).
+  const goToPortal = useCallback(async () => {
+    try {
+      const { url } = await openBillingPortal();
+      window.location.href = url;
+    } catch (err: unknown) {
+      if (err instanceof AppApiError) toast.error(err.message);
+      else toast.error("Could not open the billing portal.");
+    }
+  }, []);
+
+  const handleOpenInvoice = (id: string) => {
+    const inv = summary?.invoices.find((i) => i.id === id);
+    if (inv?.pdf_url) {
+      window.open(inv.pdf_url, "_blank", "noopener,noreferrer");
+    } else {
+      toast.error("Invoice PDF is not available yet.");
+    }
   };
 
-  const handleResumePlan = () => {
-    setPlan(prev => ({ ...prev, status: "active", nextBilling: "Sep 25, 2025" }));
-  };
+  if (loading) {
+    return (
+      <div className="space-y-6 sm:space-y-8 max-w-5xl">
+        <Skeleton className="h-48 rounded-3xl" />
+        <Skeleton className="h-40 rounded-3xl" />
+        <Skeleton className="h-40 rounded-3xl" />
+      </div>
+    );
+  }
 
-  const handleUpgradePlan = () => {
-    console.log("Upgrade plan clicked");
-  };
+  if (error || !summary) {
+    return (
+      <div className="max-w-5xl rounded-3xl border border-border dark:border-white/10 bg-white dark:bg-[#111110] p-8 text-center">
+        <p className="mb-4 text-sm text-muted-foreground">
+          We couldn&apos;t load your billing details.
+        </p>
+        <Button variant="outline" onClick={() => void fetchSummary()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
 
-  const handleBuyCredits = () => {
-    console.log("Buy credits clicked");
-  };
-
-  const handleSetPrimaryMethod = (id: string) => {
-    setBillingMethods(prev => prev.map(m => ({
-      ...m,
-      isPrimary: m.id === id
-    })));
-  };
-
-  const handleRemoveMethod = (id: string) => {
-    setBillingMethods(prev => prev.filter(m => m.id !== id));
-  };
+  const plan = mapPlan(summary.plan);
+  const methods = mapMethods(summary.methods);
+  const invoices = mapInvoices(summary.invoices);
 
   return (
     <div className="space-y-6 sm:space-y-8 max-w-5xl">
-      <PlanSummary 
-        plan={plan} 
-        onCancel={handleCancelPlan}
-        onUpgrade={handleUpgradePlan}
-        onResume={handleResumePlan}
+      <PlanSummary
+        plan={plan}
+        onUpgrade={() => setUpgradeOpen(true)}
+        onCancel={() => void goToPortal()}
+        onResume={() => void goToPortal()}
       />
 
-      <CreditBalance 
-        balance={initialCreditBalance} 
-        onBuyCredits={handleBuyCredits}
+      {/*
+        Credit Balance card is intentionally hidden until STORY-057 (credit
+        balance & purchase) ships — the backend returns `credits: null` for
+        now. When credits data lands, render <CreditBalance /> here.
+      */}
+
+      <BillingMethod
+        methods={methods}
+        onAdd={() => void goToPortal()}
+        onSetPrimary={() => void goToPortal()}
+        onEditCard={() => void goToPortal()}
+        onRemoveCard={() => void goToPortal()}
       />
 
-      <BillingMethod 
-        methods={billingMethods}
-        onSetPrimary={handleSetPrimaryMethod}
-        onRemoveCard={handleRemoveMethod}
+      <InvoiceComponent
+        invoices={invoices}
+        onViewInvoice={handleOpenInvoice}
+        onDownloadInvoice={handleOpenInvoice}
       />
 
-      <InvoiceComponent 
-        invoices={initialInvoices}
-      />
+      <PlanSelectDialog open={upgradeOpen} onOpenChange={setUpgradeOpen} />
     </div>
   );
 };

@@ -1,0 +1,238 @@
+/**
+ * Unit tests for the Billing view-model mappers (STORY-058).
+ *
+ * Self-contained — no external test-runner required. Run with:
+ *   pnpm dlx tsx components/modules/dashboard/SettingsComponent/Billing/__tests__/mappers.test.ts
+ *
+ * Coverage:
+ *  - mapPlan: free / active / will-cancel / canceled / expired statuses,
+ *    cycle "yearly"/null, price_cents formatting, current_period_end
+ *    formatting + null -> "—"
+ *  - mapInvoiceStatus: paid / open / draft / void / uncollectible / refunded /
+ *    unknown -> the card's limited status vocabulary
+ *  - mapMethods: brand/last4 -> masked cardNumber, is_primary -> isPrimary
+ *  - mapInvoices: amount_cents -> amount, pdf_url passthrough,
+ *    description null -> ""
+ */
+
+import type {
+  BillingMethod as ApiBillingMethod,
+  Invoice as ApiInvoice,
+  PlanSummary as ApiPlanSummary,
+} from "@/lib/billing/types";
+import {
+  mapInvoiceStatus,
+  mapInvoices,
+  mapMethods,
+  mapPlan,
+} from "@/components/modules/dashboard/SettingsComponent/Billing/mappers";
+
+// ─── Minimal assertion helpers ────────────────────────────────────────────────
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, label: string): void {
+  if (condition) {
+    passed++;
+    console.log(`  PASS  ${label}`);
+  } else {
+    failed++;
+    console.error(`  FAIL  ${label}`);
+  }
+}
+
+function assertEq<T>(a: T, b: T, label: string): void {
+  assert(
+    a === b,
+    `${label} (expected ${JSON.stringify(b)}, got ${JSON.stringify(a)})`
+  );
+}
+
+// ─── Fixtures ─────────────────────────────────────────────────────────────────
+
+function makePlan(overrides: Partial<ApiPlanSummary> = {}): ApiPlanSummary {
+  return {
+    plan_id: "gold",
+    name: "Gold",
+    price_cents: 9999,
+    currency: "usd",
+    cycle: "monthly",
+    status: "active",
+    current_period_end: "2025-09-25T12:00:00Z",
+    cancel_at_period_end: false,
+    trial_end: null,
+    ...overrides,
+  };
+}
+
+// ─── mapPlan ──────────────────────────────────────────────────────────────────
+
+console.log("\nmapPlan\n");
+
+{
+  const plan = mapPlan(
+    makePlan({ status: "free", cancel_at_period_end: false })
+  );
+  assertEq(plan.isFree, true, "free: isFree true");
+  assertEq(plan.status, "active", "free: status active (no cancel button implied)");
+}
+
+{
+  const plan = mapPlan(
+    makePlan({ status: "active", cancel_at_period_end: false })
+  );
+  assertEq(plan.status, "active", "active: status active");
+  assertEq(plan.isFree, false, "active: isFree false");
+}
+
+{
+  const plan = mapPlan(
+    makePlan({ status: "active", cancel_at_period_end: true })
+  );
+  assertEq(plan.status, "canceled", "will-cancel: status canceled");
+}
+
+{
+  const plan = mapPlan(
+    makePlan({ status: "canceled", cancel_at_period_end: false })
+  );
+  assertEq(plan.status, "canceled", "canceled: status canceled");
+}
+
+{
+  const plan = mapPlan(
+    makePlan({ status: "expired", cancel_at_period_end: false })
+  );
+  assertEq(plan.status, "canceled", "expired: status canceled");
+}
+
+{
+  const plan = mapPlan(makePlan({ cycle: "yearly" }));
+  assertEq(plan.cycle, "Yearly", "cycle 'yearly' -> 'Yearly'");
+}
+
+{
+  const plan = mapPlan(makePlan({ cycle: null }));
+  assertEq(plan.cycle, "Monthly", "cycle null -> 'Monthly'");
+}
+
+{
+  const plan = mapPlan(makePlan({ price_cents: 9999 }));
+  assertEq(plan.price, "99.99", "price_cents 9999 -> '99.99'");
+}
+
+{
+  const plan = mapPlan(makePlan({ price_cents: 0 }));
+  assertEq(plan.price, "0.00", "price_cents 0 -> '0.00'");
+}
+
+{
+  const plan = mapPlan(
+    makePlan({ current_period_end: "2025-09-25T12:00:00Z" })
+  );
+  assertEq(
+    plan.nextBilling,
+    "Sep 25, 2025",
+    "current_period_end formatted -> 'Sep 25, 2025'"
+  );
+}
+
+{
+  const plan = mapPlan(makePlan({ current_period_end: null }));
+  assertEq(plan.nextBilling, "—", "current_period_end null -> '—'");
+}
+
+// ─── mapInvoiceStatus ─────────────────────────────────────────────────────────
+
+console.log("\nmapInvoiceStatus\n");
+
+{
+  assertEq(mapInvoiceStatus("paid"), "Paid", "paid -> Paid");
+  assertEq(mapInvoiceStatus("open"), "Scheduled", "open -> Scheduled");
+  assertEq(mapInvoiceStatus("draft"), "Scheduled", "draft -> Scheduled");
+  assertEq(mapInvoiceStatus("void"), "Failed", "void -> Failed");
+  assertEq(
+    mapInvoiceStatus("uncollectible"),
+    "Failed",
+    "uncollectible -> Failed"
+  );
+  assertEq(mapInvoiceStatus("refunded"), "Refunded", "refunded -> Refunded");
+  assertEq(
+    mapInvoiceStatus("something-unknown"),
+    "Scheduled",
+    "unknown -> Scheduled"
+  );
+}
+
+// ─── mapMethods ───────────────────────────────────────────────────────────────
+
+console.log("\nmapMethods\n");
+
+{
+  const methods: ApiBillingMethod[] = [
+    {
+      id: "pm_1",
+      brand: "visa",
+      last4: "4758",
+      exp_month: 12,
+      exp_year: 2030,
+      is_primary: true,
+    },
+    {
+      id: "pm_2",
+      brand: "mastercard",
+      last4: "4242",
+      exp_month: 1,
+      exp_year: 2031,
+      is_primary: false,
+    },
+  ];
+  const [primary, secondary] = mapMethods(methods);
+  assertEq(
+    primary.cardNumber,
+    "**** **** 4758",
+    "brand/last4 -> masked cardNumber"
+  );
+  assertEq(primary.isPrimary, true, "is_primary true -> isPrimary true");
+  assertEq(secondary.isPrimary, false, "is_primary false -> isPrimary false");
+  assertEq(primary.type, "visa", "brand passthrough");
+}
+
+// ─── mapInvoices ──────────────────────────────────────────────────────────────
+
+console.log("\nmapInvoices\n");
+
+{
+  const invoices: ApiInvoice[] = [
+    {
+      id: "inv_1",
+      invoice_number: "INV-001",
+      description: null,
+      amount_cents: 12000,
+      currency: "usd",
+      status: "paid",
+      issued_at: "2025-09-25T12:00:00Z",
+      paid_at: "2025-09-25T12:00:00Z",
+      pdf_url: "https://stripe.example.com/invoice.pdf",
+    },
+  ];
+  const [mapped] = mapInvoices(invoices);
+  assertEq(mapped.amount, 120, "amount_cents 12000 -> amount 120");
+  assertEq(
+    mapped.pdfUrl,
+    "https://stripe.example.com/invoice.pdf",
+    "pdf_url passthrough"
+  );
+  assertEq(mapped.description, "", "description null -> ''");
+  assertEq(mapped.status, "Paid", "status mapped via mapInvoiceStatus");
+}
+
+// ─── Summary ──────────────────────────────────────────────────────────────────
+
+console.log(
+  `\n${passed + failed} assertions: ${passed} passed, ${failed} failed\n`
+);
+if (failed > 0) {
+  process.exit(1);
+}

@@ -2,7 +2,7 @@
 
 
 import Image from "next/image";
-import { TBillingMethod } from "./BillingDemoData";
+import { TBillingMethod } from "./types";
 
 
 interface BillingMethodRowProps {
@@ -13,7 +13,7 @@ interface BillingMethodRowProps {
 }
 
 const BillingMethodRow = ({ method, onSetPrimary, onEdit, onRemove }: BillingMethodRowProps) => {
-  const isMastercard = method.type === "Mastercard";
+  const isMastercard = method.type.toLowerCase().includes("master");
   const logoSrc = isMastercard ? "/assets/mastercard.png" : "/assets/visa1.png";
 
   return (

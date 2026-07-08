@@ -1,7 +1,7 @@
 "use client";
 
 
-import { TInvoice } from "./BillingDemoData";
+import { TInvoice } from "./types";
 import InvoiceListRow from "./InvoiceListRow";
 
 interface InvoiceComponentProps {
