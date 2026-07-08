@@ -30,7 +30,6 @@ export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) 
     values: lead
       ? {
           firstName: lead.firstName,
-          middleName: lead.middleName,
           lastName: lead.lastName,
           email: lead.email ?? "",
           phone: lead.phone ?? "",
@@ -70,7 +69,6 @@ export function EditLeadModal({ lead, onClose, onSuccess }: EditLeadModalProps) 
     try {
       await updateLead(lead.id, {
         first_name: data.firstName,
-        middle_name: data.middleName || undefined,
         last_name: data.lastName,
         company_name: data.company || undefined,
         title: data.position || undefined,

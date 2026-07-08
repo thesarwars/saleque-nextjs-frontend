@@ -40,12 +40,6 @@ export const AddLeadForm = ({
                     type="text"
                 />
                 <ReuseableShadcnInput
-                    name="middleName"
-                    label="Middle Name"
-                    placeholder="M."
-                    type="text"
-                />
-                <ReuseableShadcnInput
                     name="lastName"
                     label="Last Name *"
                     placeholder="Doe"

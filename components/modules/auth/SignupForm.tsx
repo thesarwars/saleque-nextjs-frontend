@@ -18,22 +18,13 @@ const SignupForm = ({ onSubmit, disabled, defaultValues }: SignupFormProps) => {
   return (
     <ReuseableForm onSubmit={onSubmit} defaultValues={defaultValues}>
       <div className="space-y-5">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <ReuseableShadcnInput
             name="firstName"
             label="First Name"
             type="text"
             placeholder="John"
             autoComplete="given-name"
-            labelClassName="text-white font-bold"
-            inputClassName="bg-white/5 border-white/10 dark:text-white h-12 rounded-xl focus:ring-[#f8a982]/50"
-          />
-          <ReuseableShadcnInput
-            name="middleName"
-            label="Middle Name"
-            type="text"
-            placeholder="M."
-            autoComplete="additional-name"
             labelClassName="text-white font-bold"
             inputClassName="bg-white/5 border-white/10 dark:text-white h-12 rounded-xl focus:ring-[#f8a982]/50"
           />

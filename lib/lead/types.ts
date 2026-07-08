@@ -17,7 +17,6 @@ export interface LeadApiResponse {
   workspace_id: string;
   owner_user_id: string;
   first_name: string;
-  middle_name: string | null;
   last_name: string;
   full_name: string;
   company_name: string | null;
@@ -50,7 +49,6 @@ export interface Lead {
   id: string;
   name: string;
   firstName: string;
-  middleName: string;
   lastName: string;
   title: string;
   company: string;
@@ -92,7 +90,6 @@ export function toLeadUI(r: LeadApiResponse): Lead {
     id: r.id,
     name: r.full_name,
     firstName: r.first_name ?? "",
-    middleName: r.middle_name ?? "",
     lastName: r.last_name ?? "",
     title: r.title ?? "",
     company: r.company_name ?? "",
@@ -126,7 +123,6 @@ export function toLeadUI(r: LeadApiResponse): Lead {
 
 export interface LeadCreatePayload {
   first_name: string;
-  middle_name?: string;
   last_name: string;
   company_name?: string;
   title?: string;
@@ -145,7 +141,6 @@ export interface LeadCreatePayload {
 
 export interface LeadUpdatePayload {
   first_name?: string;
-  middle_name?: string;
   last_name?: string;
   company_name?: string;
   title?: string;

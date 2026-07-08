@@ -78,7 +78,6 @@ export function signup(payload: {
   email: string;
   password: string;
   first_name: string;
-  middle_name?: string | null;
   last_name: string;
   phone?: string | null;
 }) {

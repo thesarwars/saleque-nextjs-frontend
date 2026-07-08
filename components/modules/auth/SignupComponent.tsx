@@ -38,7 +38,7 @@ const SignupComponent = () => {
 
     setLoading(true);
     try {
-      const fullName = [data.firstName, data.middleName, data.lastName]
+      const fullName = [data.firstName, data.lastName]
         .map((part: string | undefined) => part?.trim())
         .filter(Boolean)
         .join(" ");
@@ -46,7 +46,6 @@ const SignupComponent = () => {
         email: data.email,
         password: data.password,
         first_name: data.firstName,
-        middle_name: data.middleName || null,
         last_name: data.lastName,
         phone: (data.phone?.replace(/\D/g, "").length ?? 0) >= 7 ? data.phone : null,
       });

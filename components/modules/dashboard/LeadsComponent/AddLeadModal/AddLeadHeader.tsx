@@ -17,9 +17,8 @@ export const AddLeadHeader = ({
 }: TAddLeadHeaderProps) => {
     const { control } = useFormContext()
     const firstName = useWatch({ control, name: "firstName" })
-    const middleName = useWatch({ control, name: "middleName" })
     const lastName = useWatch({ control, name: "lastName" })
-    const name = [firstName, middleName, lastName]
+    const name = [firstName, lastName]
         .map((part: string | undefined) => part?.trim())
         .filter(Boolean)
         .join(" ")
