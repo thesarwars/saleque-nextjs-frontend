@@ -53,7 +53,8 @@ export const AddLeadModal = ({
 
     const methods = useForm({
         defaultValues: {
-            name: "",
+            firstName: "",
+            lastName: "",
             email: "",
             phone: "",
             linkedinUrl: "",
@@ -77,7 +78,8 @@ export const AddLeadModal = ({
         setSubmitting(true)
         try {
             const lead = await createLead({
-                full_name: data.name,
+                first_name: data.firstName,
+                last_name: data.lastName,
                 company_name: data.company || undefined,
                 title: data.position || undefined,
                 email: data.email || undefined,

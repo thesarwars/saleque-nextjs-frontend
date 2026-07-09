@@ -4,7 +4,7 @@ import React from "react";
 import InvoiceSVGComponent from "@/public/assets/saleque-icons/Invoice";
 import EyeShowSVGComponent from "@/public/assets/saleque-icons/EyeShow";
 import DownloadSVGComponent from "@/public/assets/saleque-icons/Download";
-import { TInvoice } from "./BillingDemoData";
+import { TInvoice } from "./types";
 import { cn } from "@/lib/utils";
 
 interface InvoiceListRowProps {
@@ -15,6 +15,14 @@ interface InvoiceListRowProps {
 
 const InvoiceListRow = ({ invoice, onView, onDownload }: InvoiceListRowProps) => {
   const isUpcoming = invoice.status === "Scheduled";
+  const isPaid = invoice.status === "Paid";
+  const badgeClass = isPaid
+    ? "bg-green-500/10 text-green-500"
+    : isUpcoming
+      ? "bg-orange-500/10 text-orange-500"
+      : invoice.status === "Refunded"
+        ? "bg-muted text-muted-foreground"
+        : "bg-red-500/10 text-red-500";
 
   return (
     <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-muted/20 dark:bg-white/5 border border-border dark:border-white/10 group transition-all hover:bg-muted/30 dark:hover:bg-white/10">
@@ -44,7 +52,7 @@ const InvoiceListRow = ({ invoice, onView, onDownload }: InvoiceListRowProps) =>
           </span>
           <span className={cn(
             "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider",
-            isUpcoming ? "bg-orange-500/10 text-orange-500" : "bg-green-500/10 text-green-500"
+            badgeClass
           )}>
             {invoice.status}
           </span>

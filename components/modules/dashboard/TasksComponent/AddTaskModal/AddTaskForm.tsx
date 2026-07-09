@@ -12,6 +12,7 @@ import { useWorkspaceMemberOptions } from "@/lib/workspace/useWorkspaceMemberOpt
 import { useRelatedRecordOptions } from "@/lib/task/useRelatedRecordOptions"
 import { TaskTagsInput } from "./TaskTagsInput"
 import { RichTextEditor } from "./RichTextEditor"
+import { RepeatPicker } from "./RepeatPicker"
 import { AttachmentUploader } from "@/components/shared/AttachmentUploader"
 import type { UseAttachmentUploadReturn } from "@/hooks/useAttachmentUpload"
 
@@ -118,11 +119,12 @@ export const AddTaskForm = ({ showTags = true, attachmentUploader, hideRelatedTo
                 </div>
                 <ReuseableShadcnSelect
                     name="priority"
-                    label="Priority" 
-                    placeholder="Select Priority" 
+                    label="Priority"
+                    placeholder="Select Priority"
                     options={priorityOptions}
                     labelClassName="text-sm font-semibold text-foreground dark:text-white"
                 />
+                <RepeatPicker />
                 {!hideRelatedTo && (
                     <ReuseableShadcnSelect
                         name="relatedTo"

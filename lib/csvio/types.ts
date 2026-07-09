@@ -6,6 +6,8 @@ export interface CsvJob {
   id: string
   kind: CsvJobKind
   record_type: string
+  /** Display name (uploaded file name, user-editable); null for older jobs. */
+  name: string | null
   status: CsvJobStatus
   total: number
   processed: number
@@ -29,6 +31,8 @@ export interface ImportPreviewResponse {
   sample_rows: Array<Record<string, string>>
   suggested_mappings: ColumnMapping[]
   upload_token: string
+  /** Total data rows in the file (what the import will see as `total`). */
+  total_rows: number
 }
 
 export interface ExportRunIn {
@@ -44,9 +48,56 @@ export interface DedupeConfig {
 export interface ImportRunIn {
   upload_token: string
   mappings: ColumnMapping[]
+  /** Display name for the job — prefilled with the file name, user-editable. */
+  name?: string | null
   dedupe?: DedupeConfig
   defaults?: Record<string, string>
   no_header?: boolean
+  /** Cell fixes from the Validate step: {row: {csv_column: new value}}. */
+  row_edits?: Record<number, Record<string, string>>
+  /** Rows removed in the Validate step. */
+  deleted_rows?: number[]
+}
+
+export interface ImportValidateIn {
+  upload_token: string
+  mappings: ColumnMapping[]
+  no_header?: boolean
+  /** Options-step defaults (pipeline_id/stage_id for deals) — validation resolves like the import. */
+  defaults?: Record<string, string>
+  row_edits?: Record<number, Record<string, string>>
+  deleted_rows?: number[]
+}
+
+export interface RowIssueItem {
+  column: string
+  /** Mapping target: builtin field name, "cf:<id>", or "tags". */
+  field: string
+  message: string
+  severity: "error" | "warning"
+}
+
+export interface RowIssue {
+  row: number
+  /** {csv_column: value} for the mapped columns only. */
+  values: Record<string, string>
+  errors: RowIssueItem[]
+}
+
+export interface ImportValidateResponse {
+  total_rows: number
+  valid_rows: number
+  issue_rows: number
+  /** Required fields (e.g. full_name) missing from the mappings entirely. */
+  missing_required: string[]
+  issues: RowIssue[]
+  truncated: boolean
+  /**
+   * Rows matching an existing record under the import dedupe rules (email
+   * for leads, name for accounts; 0 for deals). Handled by the Options
+   * dedupe choice at import time — informational, not issues.
+   */
+  duplicate_rows: number
 }
 
 export interface JobEnqueueResponse {

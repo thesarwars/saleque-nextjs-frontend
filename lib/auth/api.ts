@@ -77,7 +77,8 @@ export function login(email: string, password: string) {
 export function signup(payload: {
   email: string;
   password: string;
-  full_name: string;
+  first_name: string;
+  last_name: string;
   phone?: string | null;
 }) {
   return authFetch<SignupResponse>("/signup", {

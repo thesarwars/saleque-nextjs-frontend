@@ -15,6 +15,13 @@ import { TaskConflict } from "@/lib/task/types"
 import type { Task, TaskUpdatePayload } from "@/lib/task/types"
 import { attachAttachments } from "@/lib/attachment/api"
 import { useAttachmentUpload } from "@/hooks/useAttachmentUpload"
+import {
+    buildRrule,
+    parseRrule,
+    DEFAULT_RECURRENCE_SPAWN_ON,
+    RecurrenceInputError,
+    type RecurrencePreset,
+} from "@/lib/task/recurrence"
 
 interface EditTaskModalProps {
     task: Task;
@@ -36,6 +43,9 @@ const buildDefaults = (task: Task) => {
         task.parentKind && task.parentId
             ? `${task.parentKind}:${task.parentId}`
             : "";
+    // Round-trip: re-select the matching preset from the task's stored
+    // recurring_rule (or "custom" with the raw text preserved).
+    const { preset: repeatPreset, customRule: repeatCustomRule } = parseRrule(task.recurringRule);
     return {
         title: task.name,
         description: task.description ?? "",
@@ -48,6 +58,9 @@ const buildDefaults = (task: Task) => {
         priority: task.priority || "Medium",
         relatedTo,
         tags: [],
+        repeatPreset,
+        repeatCustomRule,
+        repeatSpawnOn: task.recurrenceSpawnOn || DEFAULT_RECURRENCE_SPAWN_ON,
     };
 };
 
@@ -74,8 +87,36 @@ export const EditTaskModal = ({ task, open, onOpenChange, onSaved }: EditTaskMod
             return;
         }
 
+        // Resolve the "Repeat" picker selection into an RRULE up front so a
+        // bad custom rule is caught before we touch the network.
+        const repeatPreset = (data.repeatPreset as RecurrencePreset) || "none";
+        let newRecurringRule: string | null;
+        try {
+            newRecurringRule = buildRrule(repeatPreset, data.repeatCustomRule);
+        } catch (err) {
+            toast.error(err instanceof RecurrenceInputError ? err.message : "Invalid repeat rule.");
+            return;
+        }
+
         const updates: TaskUpdatePayload = {};
         if (name !== task.name) updates.name = name;
+
+        const ruleChanged = newRecurringRule !== (task.recurringRule ?? null);
+        if (ruleChanged) {
+            updates.recurring_rule = newRecurringRule;
+            // Re-adding/changing a rule on a series that previously had none
+            // (or was paused via the detail-view off switch) must produce an
+            // ACTIVE series — otherwise the picker silently no-ops. Only
+            // touch recurrence_enabled when the rule itself is changing.
+            const wasInactive = !task.recurringRule || task.recurrenceEnabled === false;
+            if (repeatPreset !== "none" && wasInactive) {
+                updates.recurrence_enabled = true;
+            }
+        }
+        const newSpawnOn = data.repeatSpawnOn || DEFAULT_RECURRENCE_SPAWN_ON;
+        if (repeatPreset !== "none" && newSpawnOn !== (task.recurrenceSpawnOn || DEFAULT_RECURRENCE_SPAWN_ON)) {
+            updates.recurrence_spawn_on = newSpawnOn;
+        }
 
         const description = String(data.description ?? "").trim();
         if (description !== (task.description ?? "")) updates.description = description;

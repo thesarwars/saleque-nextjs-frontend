@@ -18,6 +18,7 @@ import TaskOverviewCard from "./TaskOverviewCard";
 
 import AIInsightsCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/AIInsightsCard";
 import TagGroupCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/TagGroupCard";
+import RecurrenceCard from "../../../../shared/CommonPageDetailsComponent/SidebarCard/RecurrenceCard";
 
 import { ActivityTimeline } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/ActivityTimeline";
 import { AiInsightContent } from "@/components/shared/CommonPageDetailsComponent/TabsComponent/AiInsightContent";
@@ -153,6 +154,28 @@ const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) =>
     [task.id, task.updatedAt, onRefresh]
   );
 
+  const handleToggleRecurrence = useCallback(
+    async (enabled: boolean) => {
+      try {
+        await updateTask(task.id, { recurrence_enabled: enabled }, task.updatedAt);
+        toast.success(
+          enabled
+            ? "Recurrence resumed — future occurrences will be created again."
+            : "Recurrence stopped — no further occurrences will be created."
+        );
+        onRefresh?.();
+      } catch (err) {
+        if (err instanceof TaskConflict) {
+          toast.error("This task changed elsewhere — refresh and try again.");
+        } else {
+          toast.error(err instanceof Error ? err.message : "Failed to update recurrence.");
+        }
+        throw err; // keep the switch reflecting the pre-toggle state on failure
+      }
+    },
+    [task.id, task.updatedAt, onRefresh]
+  );
+
   const handleSaveDescription = useCallback(
     async (newDescription: string) => {
       try {
@@ -258,6 +281,14 @@ const TaskDetailsComponent = ({ task, onRefresh }: TaskDetailsComponentProps) =>
           onOpenChange={setDetailsOpen}
         >
           <TaskOverviewCard data={overviewData} icons={overviewIcons} />
+          {task.recurringRule && (
+            <RecurrenceCard
+              rule={task.recurringRule}
+              enabled={task.recurrenceEnabled}
+              spawnOn={task.recurrenceSpawnOn}
+              onToggle={handleToggleRecurrence}
+            />
+          )}
           <AIInsightsCard insights={[]} />
           <TagGroupCard title="Tags" tags={task.tags} />
         </DetailsSidebar>

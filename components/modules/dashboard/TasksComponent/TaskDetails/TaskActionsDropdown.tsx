@@ -96,7 +96,6 @@ const TaskActionsDropdown = ({
         isOpen={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleDelete}
-        title="Delete Task"
         title="Move to Trash"
         message={`Move "${task.name}" to trash? You can restore it from the Trash page within 30 days.`}
         confirmLabel="Move to Trash"
