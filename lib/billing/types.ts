@@ -53,10 +53,18 @@ export interface Invoice {
 }
 
 /**
- * Credit summary (`CreditSummaryOut`). STORY-057 is not built, so the backend
- * always returns `credits: null` for now — this is an empty placeholder shape.
+ * Credit summary (`CreditSummaryOut`, STORY-057). `GET /billing/summary` now
+ * returns this populated (was always `null` before STORY-057 shipped).
  */
-export type CreditSummary = Record<string, never>;
+export interface CreditSummary {
+  monthly_free_total: number;
+  monthly_free_used: number;
+  additional_credits_total: number;
+  additional_credits_used: number;
+  auto_recharge_enabled: boolean;
+  auto_recharge_pack_size: number | null;
+  cycle_reset_at: string;
+}
 
 /** Aggregate payload for GET /billing/summary (`BillingSummaryOut`). */
 export interface BillingSummary {
@@ -94,4 +102,28 @@ export interface CheckoutUrlResponse {
 /** POST /billing/portal response (`PortalUrlOut`). */
 export interface PortalUrlResponse {
   url: string;
+}
+
+/** One purchasable credit pack (`CreditPackOut`, STORY-057). */
+export interface CreditPack {
+  pack: number;
+  credits: number;
+  price_cents: number;
+  currency: string;
+}
+
+/** GET /billing/credit-packs payload (`CreditPackCatalogOut`). */
+export interface CreditPackCatalog {
+  packs: CreditPack[];
+}
+
+/** PATCH /billing/credits/auto-recharge request body (`AutoRechargeIn`). */
+export interface AutoRechargeRequest {
+  enabled: boolean;
+  pack_size?: number | null;
+}
+
+/** POST /billing/checkout/credits request body (`CheckoutCreditsIn`). */
+export interface CreditCheckoutRequest {
+  pack: number;
 }

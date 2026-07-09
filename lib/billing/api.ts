@@ -2,14 +2,21 @@ import { API_PROXY_PREFIX } from "@/lib/api/config";
 import { getClientAccessToken } from "@/lib/auth/userProfile";
 import { getNewAccessToken } from "@/services/authServices";
 import type {
+  AutoRechargeRequest,
   BillingSummary,
   CheckoutSubscriptionRequest,
   CheckoutUrlResponse,
+  CreditCheckoutRequest,
+  CreditPackCatalog,
+  CreditSummary,
   PlanCatalog,
   PortalUrlResponse,
 } from "@/lib/billing/types";
 import {
+  BILLING_AUTO_RECHARGE,
+  BILLING_CHECKOUT_CREDITS,
   BILLING_CHECKOUT_SUBSCRIPTION,
+  BILLING_CREDIT_PACKS,
   BILLING_PLANS,
   BILLING_PORTAL,
   BILLING_SUMMARY,
@@ -121,4 +128,34 @@ export async function startSubscriptionCheckout(
  */
 export async function openBillingPortal(): Promise<PortalUrlResponse> {
   return apiFetch<PortalUrlResponse>(BILLING_PORTAL, { method: "POST" });
+}
+
+/** GET /billing/credit-packs — the purchasable credit-pack catalog (STORY-057). */
+export async function getCreditPacks(): Promise<CreditPackCatalog> {
+  return apiFetch<CreditPackCatalog>(BILLING_CREDIT_PACKS);
+}
+
+/**
+ * POST /billing/checkout/credits — buy a credit pack.
+ *
+ * On success, redirect the browser to `result.url`
+ * (`window.location.href = result.url`) — the Stripe-hosted checkout page.
+ */
+export async function buyCredits(
+  body: CreditCheckoutRequest
+): Promise<CheckoutUrlResponse> {
+  return apiFetch<CheckoutUrlResponse>(BILLING_CHECKOUT_CREDITS, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** PATCH /billing/credits/auto-recharge — enable/disable auto-recharge. */
+export async function setAutoRecharge(
+  body: AutoRechargeRequest
+): Promise<CreditSummary> {
+  return apiFetch<CreditSummary>(BILLING_AUTO_RECHARGE, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
 }

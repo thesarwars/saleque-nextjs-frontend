@@ -13,14 +13,18 @@
  *  - mapMethods: brand/last4 -> masked cardNumber, is_primary -> isPrimary
  *  - mapInvoices: amount_cents -> amount, pdf_url passthrough,
  *    description null -> ""
+ *  - mapCredits: snake_case -> camelCase field mapping, auto_recharge_enabled
+ *    true/false -> isAutoRechargeEnabled
  */
 
 import type {
   BillingMethod as ApiBillingMethod,
+  CreditSummary as ApiCreditSummary,
   Invoice as ApiInvoice,
   PlanSummary as ApiPlanSummary,
 } from "@/lib/billing/types";
 import {
+  mapCredits,
   mapInvoiceStatus,
   mapInvoices,
   mapMethods,
@@ -226,6 +230,57 @@ console.log("\nmapInvoices\n");
   );
   assertEq(mapped.description, "", "description null -> ''");
   assertEq(mapped.status, "Paid", "status mapped via mapInvoiceStatus");
+}
+
+// ─── mapCredits ───────────────────────────────────────────────────────────────
+
+console.log("\nmapCredits\n");
+
+function makeCredits(overrides: Partial<ApiCreditSummary> = {}): ApiCreditSummary {
+  return {
+    monthly_free_total: 200,
+    monthly_free_used: 50,
+    additional_credits_total: 500,
+    additional_credits_used: 120,
+    auto_recharge_enabled: false,
+    auto_recharge_pack_size: null,
+    cycle_reset_at: "2025-10-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+{
+  const credits = mapCredits(makeCredits());
+  assertEq(credits.monthlyFreeUsed, 50, "monthly_free_used -> monthlyFreeUsed");
+  assertEq(credits.monthlyFreeTotal, 200, "monthly_free_total -> monthlyFreeTotal");
+  assertEq(
+    credits.additionalCreditsUsed,
+    120,
+    "additional_credits_used -> additionalCreditsUsed"
+  );
+  assertEq(
+    credits.additionalCreditsTotal,
+    500,
+    "additional_credits_total -> additionalCreditsTotal"
+  );
+}
+
+{
+  const credits = mapCredits(makeCredits({ auto_recharge_enabled: true }));
+  assertEq(
+    credits.isAutoRechargeEnabled,
+    true,
+    "auto_recharge_enabled true -> isAutoRechargeEnabled true"
+  );
+}
+
+{
+  const credits = mapCredits(makeCredits({ auto_recharge_enabled: false }));
+  assertEq(
+    credits.isAutoRechargeEnabled,
+    false,
+    "auto_recharge_enabled false -> isAutoRechargeEnabled false"
+  );
 }
 
 // ─── Summary ──────────────────────────────────────────────────────────────────

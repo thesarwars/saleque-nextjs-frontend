@@ -23,3 +23,15 @@ export const BILLING_CHECKOUT_SUBSCRIPTION = "/billing/checkout/subscription" as
 
 /** Path for POST /billing/portal — open the Stripe billing portal. */
 export const BILLING_PORTAL = "/billing/portal" as const;
+
+/** Path for GET /billing/credits — the credit balance (STORY-057). */
+export const BILLING_CREDITS = "/billing/credits" as const;
+
+/** Path for GET /billing/credit-packs — the purchasable credit-pack catalog. */
+export const BILLING_CREDIT_PACKS = "/billing/credit-packs" as const;
+
+/** Path for POST /billing/checkout/credits — buy a credit pack. */
+export const BILLING_CHECKOUT_CREDITS = "/billing/checkout/credits" as const;
+
+/** Path for PATCH /billing/credits/auto-recharge — enable/disable auto-recharge. */
+export const BILLING_AUTO_RECHARGE = "/billing/credits/auto-recharge" as const;

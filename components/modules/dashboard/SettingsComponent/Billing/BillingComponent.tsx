@@ -6,20 +6,28 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { AppApiError, getBillingSummary, openBillingPortal } from "@/lib/billing/api";
+import {
+  AppApiError,
+  getBillingSummary,
+  openBillingPortal,
+  setAutoRecharge,
+} from "@/lib/billing/api";
 import type { BillingSummary } from "@/lib/billing/types";
 
 import PlanSummary from "./PlanSummary";
+import CreditBalance from "./CreditBalance";
 import BillingMethod from "./BillingMethod";
 import InvoiceComponent from "./InvoiceComponent";
 import PlanSelectDialog from "./PlanSelectDialog";
-import { mapInvoices, mapMethods, mapPlan } from "./mappers";
+import CreditPackDialog from "./CreditPackDialog";
+import { mapCredits, mapInvoices, mapMethods, mapPlan } from "./mappers";
 
 const BillingComponent = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
 
   // ── ?checkout=success|cancel toast on return from Stripe Checkout ──────────
   useEffect(() => {
@@ -30,6 +38,21 @@ const BillingComponent = () => {
     else if (checkout === "cancel") toast("Checkout canceled.");
     if (checkout) {
       params.delete("checkout");
+      const url = new URL(window.location.href);
+      url.search = params.toString();
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
+
+  // ── ?credits=success|cancel toast on return from Stripe Checkout ───────────
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const credits = params.get("credits");
+    if (credits === "success") toast.success("Credits added.");
+    else if (credits === "cancel") toast("Purchase canceled.");
+    if (credits) {
+      params.delete("credits");
       const url = new URL(window.location.href);
       url.search = params.toString();
       window.history.replaceState({}, "", url.toString());
@@ -69,6 +92,21 @@ const BillingComponent = () => {
       else toast.error("Could not open the billing portal.");
     }
   }, []);
+
+  // Auto-recharge on/off. Enabling defaults to the smallest pack (100
+  // credits); disabling clears the saved pack size (STORY-057).
+  const handleToggleAutoRecharge = useCallback(
+    async (enabled: boolean) => {
+      try {
+        await setAutoRecharge({ enabled, pack_size: enabled ? 100 : null });
+        await fetchSummary();
+      } catch (err: unknown) {
+        if (err instanceof AppApiError) toast.error(err.message);
+        else toast.error("Could not update auto-recharge.");
+      }
+    },
+    [fetchSummary]
+  );
 
   const handleOpenInvoice = (id: string) => {
     const inv = summary?.invoices.find((i) => i.id === id);
@@ -115,11 +153,13 @@ const BillingComponent = () => {
         onResume={() => void goToPortal()}
       />
 
-      {/*
-        Credit Balance card is intentionally hidden until STORY-057 (credit
-        balance & purchase) ships — the backend returns `credits: null` for
-        now. When credits data lands, render <CreditBalance /> here.
-      */}
+      {summary.credits && (
+        <CreditBalance
+          balance={mapCredits(summary.credits)}
+          onBuyCredits={() => setCreditsOpen(true)}
+          onToggleAutoRecharge={(enabled) => void handleToggleAutoRecharge(enabled)}
+        />
+      )}
 
       <BillingMethod
         methods={methods}
@@ -136,6 +176,7 @@ const BillingComponent = () => {
       />
 
       <PlanSelectDialog open={upgradeOpen} onOpenChange={setUpgradeOpen} />
+      <CreditPackDialog open={creditsOpen} onOpenChange={setCreditsOpen} />
     </div>
   );
 };

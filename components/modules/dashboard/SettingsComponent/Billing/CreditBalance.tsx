@@ -1,11 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { TCreditBalance } from "./types";
 import InfoSVGComponent from "@/public/assets/saleque-icons/Info";
-import ReuseableShadcnSwitch from "@/components/shared/Form/ReuseableShadcnSwitch";
-import { FormProvider, useForm } from "react-hook-form";
 
 
 interface CreditBalanceProps {
@@ -14,12 +13,20 @@ interface CreditBalanceProps {
   onToggleAutoRecharge?: (enabled: boolean) => void;
 }
 
-const CreditBalance = ({ balance, onBuyCredits }: CreditBalanceProps) => {
-  const methods = useForm({
-    defaultValues: {
-      autoRecharge: balance.isAutoRechargeEnabled
-    }
-  });
+const CreditBalance = ({ balance, onBuyCredits, onToggleAutoRecharge }: CreditBalanceProps) => {
+  // Controlled by `balance.isAutoRechargeEnabled`, but held in local state so
+  // the switch flips immediately while the parent re-fetches the summary.
+  const [autoRecharge, setAutoRecharge] = useState(balance.isAutoRechargeEnabled);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAutoRecharge(balance.isAutoRechargeEnabled);
+  }, [balance.isAutoRechargeEnabled]);
+
+  const handleToggleAutoRecharge = (enabled: boolean) => {
+    setAutoRecharge(enabled);
+    onToggleAutoRecharge?.(enabled);
+  };
 
   return (
     <div className="p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#111110] border border-border dark:border-white/10 shadow-sm overflow-hidden">
@@ -61,16 +68,17 @@ const CreditBalance = ({ balance, onBuyCredits }: CreditBalanceProps) => {
             <InfoSVGComponent width={18} height={18} className="text-muted-foreground" />
           </div>
           <p className="text-sm text-muted-foreground max-w-md">
-            Auto recharge is disabled. Enable it to automatically add credits when your balance runs low.
+            {autoRecharge
+              ? "Auto recharge is enabled. We'll automatically add credits when your balance runs low."
+              : "Auto recharge is disabled. Enable it to automatically add credits when your balance runs low."}
           </p>
         </div>
-        <FormProvider {...methods}>
-          <ReuseableShadcnSwitch
-            name="autoRecharge"
-            label=""
-            switchClassName="data-[state=checked]:bg-[#f8a982] dark:data-[state=checked]:bg-[#f8a982] data-[state=checked]:border-[#f8a982] dark:[&_[data-slot=switch-thumb]]:bg-white"
-          />
-        </FormProvider>
+        <Switch
+          checked={autoRecharge}
+          onCheckedChange={handleToggleAutoRecharge}
+          aria-label="Auto recharge"
+          className="data-[state=checked]:bg-[#f8a982] dark:data-[state=checked]:bg-[#f8a982] data-[state=checked]:border-[#f8a982] dark:[&_[data-slot=switch-thumb]]:bg-white"
+        />
       </div>
     </div>
   );

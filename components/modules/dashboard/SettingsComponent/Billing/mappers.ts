@@ -6,10 +6,17 @@
 
 import type {
   BillingMethod as ApiBillingMethod,
+  CreditSummary as ApiCreditSummary,
   Invoice as ApiInvoice,
   PlanSummary as ApiPlanSummary,
 } from "@/lib/billing/types";
-import type { TBillingMethod, TInvoice, TInvoiceStatus, TPlan } from "./types";
+import type {
+  TBillingMethod,
+  TCreditBalance,
+  TInvoice,
+  TInvoiceStatus,
+  TPlan,
+} from "./types";
 
 /** ISO-8601 → "Sep 25, 2025", or "—" when null/unparseable. */
 export function formatDate(iso: string | null): string {
@@ -43,6 +50,16 @@ export function mapPlan(p: ApiPlanSummary): TPlan {
     nextBilling: formatDate(p.current_period_end),
     status: willCancel ? "canceled" : "active",
     isFree,
+  };
+}
+
+export function mapCredits(c: ApiCreditSummary): TCreditBalance {
+  return {
+    monthlyFreeUsed: c.monthly_free_used,
+    monthlyFreeTotal: c.monthly_free_total,
+    additionalCreditsUsed: c.additional_credits_used,
+    additionalCreditsTotal: c.additional_credits_total,
+    isAutoRechargeEnabled: c.auto_recharge_enabled,
   };
 }
 
