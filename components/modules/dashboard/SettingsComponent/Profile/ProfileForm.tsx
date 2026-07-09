@@ -172,15 +172,6 @@ const ProfileForm = ({ defaultValues }: { defaultValues: any }) => {
 
          <hr className="mt-12 border-border/50 dark:border-white/5" />
       </ReuseableForm>
-
-      <style jsx global>{`
-        .phone-input-container .react-international-phone-input {
-          flex: 1;
-        }
-        .phone-input-container .react-international-phone-country-selector {
-          background-color: transparent !important;
-        }
-      `}</style>
     </div>
   );
 };
