@@ -31,7 +31,3 @@ export function subscribePermissions(listener: () => void): () => void {
   _listeners.add(listener);
   return () => _listeners.delete(listener);
 }
-
-export function getSnapshot(): boolean {
-  return _loaded;
-}

@@ -26,8 +26,6 @@ export type SignupResponse = {
   email_sent: boolean;
 };
 
-export type RefreshResponse = { access_token: string };
-
 export type SessionItem = {
   id: string;
   ip_address: string | null;

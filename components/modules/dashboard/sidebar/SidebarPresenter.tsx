@@ -246,16 +246,11 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
             {isOpen && (
               <span className="hidden xl:flex flex-1 items-center justify-between text-sm whitespace-nowrap animate-in fade-in duration-500">
                 Search
-                {/* <kbd className="text-[10px] text-muted-foreground bg-muted dark:bg-white/5 border border-border/60 px-1.5 py-0.5 rounded font-mono mr-1">
-                  ⌘K
-                </kbd> */}
               </span>
             )}
-            {(!isOpen || true) && (
-              <div className={cn("absolute left-full ml-4 px-2 py-1 bg-popover text-popover-foreground text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 whitespace-nowrap border shadow-md", isOpen && "xl:hidden")}>
-                Search <span className="ml-1 text-muted-foreground">⌘K</span>
-              </div>
-            )}
+            <div className={cn("absolute left-full ml-4 px-2 py-1 bg-popover text-popover-foreground text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 whitespace-nowrap border shadow-md", isOpen && "xl:hidden")}>
+              Search <span className="ml-1 text-muted-foreground">⌘K</span>
+            </div>
           </button>
           <MenuItem icon={<HomeIcon />} label="Home" href="/" isOpen={isOpen} isActive={pathname === "/"} />
           <MenuItem icon={<Inbox />} label="Mailbox" href="/mail/inbox" isOpen={isOpen} isActive={pathname.startsWith("/mail")} />
@@ -287,20 +282,6 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
             <MenuItem icon={<ListChecks />} label="Tasks" href="/tasks/grid" isOpen={isOpen} isActive={pathname.startsWith("/tasks") || pathname.startsWith("/task/")} />
           </div>
         </div>
-
-        {/* Haven Section */}
-        {/* <div className="mt-6">
-          {isOpen ? (
-            <h3 className="hidden xl:block px-6 text-[10px] font-bold text-foreground uppercase tracking-widest mb-3">
-              Haven
-            </h3>
-          ) : (
-            <div className="mx-4 h-px bg-border/50 mb-4 xl:block" /> // Figma style Divider when closed
-          )}
-          <div className="space-y-1">
-            <MenuItem icon={<Plus />} label="Add New" href="/add-new" isOpen={isOpen} isActive={pathname.startsWith("/add-new")} />
-          </div>
-        </div> */}
       </div>
 
       {/* Footer Section */}

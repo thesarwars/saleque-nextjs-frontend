@@ -109,9 +109,6 @@ export const QuickActions = () => {
 
                   {/* Bottom: Action Button */}
                   <button className="flex items-center gap-1.5 text-xs font-medium text-blue-500 hover:text-blue-400 transition-colors group">
-                    {/* <span className="flex items-center justify-center w-4 h-4 rounded-full border border-blue-500 group-hover:border-blue-400 text-[10px] leading-none font-bold">
-                      +
-                    </span> */}
                     <Plus className="w-4 h-4 text-blue-500" />
                     {action.actionLabel}
                   </button>

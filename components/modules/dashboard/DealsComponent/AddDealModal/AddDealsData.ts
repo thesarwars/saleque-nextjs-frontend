@@ -1,12 +1,3 @@
-export const stageOptions = [
-    { label: "Discovery", value: "Discovery" },
-    { label: "Qualification", value: "Qualification" },
-    { label: "Proposal", value: "Proposal" },
-    { label: "Negotiation", value: "Negotiation" },
-    { label: "Closed Won", value: "Closed Won" },
-    { label: "Closed Lost", value: "Closed Lost" },
-];
-
 export const priorityOptions = [
     { label: "High", value: "High" },
     { label: "Medium", value: "Medium" },
@@ -39,12 +30,4 @@ export const customFieldsDemoData: TCustomField[] = [
     { id: "cf5", name: "Technical Requirements", type: "text", isRequired: false },
     { id: "cf6", name: "Competitors", type: "text", isRequired: false },
     { id: "cf7", name: "Decision Timeline", type: "select", isRequired: false, options: [{ label: "Immediate", value: "immediate" }, { label: "1-3 Months", value: "1-3 months" }, { label: "6+ Months", value: "6+ months" }] },
-];
-
-export const defaultTags = [
-    { label: "Enterprise", value: "Enterprise" },
-    { label: "SMB", value: "SMB" },
-    { label: "New Logo", value: "New Logo" },
-    { label: "Expansion", value: "Expansion" },
-    { label: "Urgent", value: "Urgent" },
 ];

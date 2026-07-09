@@ -24,7 +24,6 @@ interface TopbarPresenterProps {
   isRemindersOpen: boolean;
   onToggleReminders: () => void;
   onCloseReminders: () => void;
-  theme?: string;
   onToggleTheme: () => void;
   /** Number of unread notifications; badge is hidden when 0 */
   unreadCount?: number;
