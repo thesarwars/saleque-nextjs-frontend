@@ -258,7 +258,7 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
             )}
           </button>
           <MenuItem icon={<HomeIcon />} label="Home" href="/" isOpen={isOpen} isActive={pathname === "/"} />
-          <MenuItem icon={<Inbox />} label="Mailbox" href="/mail/inbox" isOpen={isOpen} isActive={pathname.startsWith("/mail")} />
+          <MenuItem icon={<Inbox />} label="Mailbox" href="/mail/inbox" isOpen={isOpen} isActive={pathname.startsWith("/mail") && pathname !== "/mail/unmatched"} />
           <MenuItem icon={<NotificationBell />} label="Inbox" href="/inbox" isOpen={isOpen} isActive={pathname === "/inbox"} />
           <MenuItem icon={<Email />} label="Unmatched" href="/mail/unmatched" isOpen={isOpen} isActive={pathname === "/mail/unmatched"} />
           <MenuItem icon={<CalendarNew />} label="Calendar" href="/calendar" isOpen={isOpen} isActive={pathname.startsWith("/calendar")} />

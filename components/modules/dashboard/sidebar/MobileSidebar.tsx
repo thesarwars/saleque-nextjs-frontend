@@ -50,7 +50,7 @@ interface NavLink {
 
 const MAIN_LINKS: NavLink[] = [
   { icon: <HomeIcon />, label: "Home", href: "/", match: (p) => p === "/" },
-  { icon: <Inbox />, label: "Mailbox", href: "/mail/inbox", match: (p) => p.startsWith("/mail") },
+  { icon: <Inbox />, label: "Mailbox", href: "/mail/inbox", match: (p) => p.startsWith("/mail") && p !== "/mail/unmatched" },
   { icon: <NotificationBell />, label: "Inbox", href: "/inbox", match: (p) => p === "/inbox" },
   { icon: <Email />, label: "Unmatched", href: "/mail/unmatched", match: (p) => p === "/mail/unmatched" },
   { icon: <CalendarNew />, label: "Calendar", href: "/calendar", match: (p) => p.startsWith("/calendar") },
