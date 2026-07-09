@@ -63,13 +63,26 @@ export function mapCredits(c: ApiCreditSummary): TCreditBalance {
   };
 }
 
+/** Uppercases the first letter, e.g. "link" -> "Link". */
+function capitalize(s: string): string {
+  return s.length ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
 export function mapMethods(methods: ApiBillingMethod[]): TBillingMethod[] {
-  return methods.map((m) => ({
-    id: m.id,
-    type: m.brand,
-    cardNumber: `**** **** ${m.last4}`,
-    isPrimary: m.is_primary,
-  }));
+  return methods.map((m) => {
+    const isCard = m.last4 !== "";
+    return {
+      id: m.id,
+      type: m.brand,
+      cardNumber: isCard
+        ? `**** **** ${m.last4}`
+        : m.brand
+        ? capitalize(m.brand)
+        : "Saved method",
+      isCard,
+      isPrimary: m.is_primary,
+    };
+  });
 }
 
 // Stripe invoice status → the card's limited status vocabulary.

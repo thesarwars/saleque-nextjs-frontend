@@ -32,10 +32,12 @@ export type TCreditBalance = {
 
 export type TBillingMethod = {
   id: string;
-  /** Stripe card brand, e.g. "visa", "mastercard". */
+  /** Stripe card brand, e.g. "visa", "mastercard", or "link" for non-card methods. */
   type: string;
-  /** Masked card number, e.g. "**** **** 4758". */
+  /** Masked card number, e.g. "**** **** 4758", or a friendly label for non-card methods. */
   cardNumber: string;
+  /** False for non-card methods (e.g. Stripe Link), which have no `last4`. */
+  isCard: boolean;
   isPrimary: boolean;
 };
 

@@ -10,7 +10,9 @@
  *    formatting + null -> "—"
  *  - mapInvoiceStatus: paid / open / draft / void / uncollectible / refunded /
  *    unknown -> the card's limited status vocabulary
- *  - mapMethods: brand/last4 -> masked cardNumber, is_primary -> isPrimary
+ *  - mapMethods: brand/last4 -> masked cardNumber, is_primary -> isPrimary,
+ *    empty last4 (non-card methods, e.g. Stripe Link) -> friendly label +
+ *    isCard false
  *  - mapInvoices: amount_cents -> amount, pdf_url passthrough,
  *    description null -> ""
  *  - mapCredits: snake_case -> camelCase field mapping, auto_recharge_enabled
@@ -201,6 +203,24 @@ console.log("\nmapMethods\n");
   assertEq(primary.isPrimary, true, "is_primary true -> isPrimary true");
   assertEq(secondary.isPrimary, false, "is_primary false -> isPrimary false");
   assertEq(primary.type, "visa", "brand passthrough");
+  assertEq(primary.isCard, true, "card method: isCard true");
+}
+
+{
+  const methods: ApiBillingMethod[] = [
+    {
+      id: "pm_link",
+      brand: "link",
+      last4: "",
+      exp_month: 0,
+      exp_year: 0,
+      is_primary: false,
+    },
+  ];
+  const [link] = mapMethods(methods);
+  assertEq(link.isCard, false, "Link method: isCard false");
+  assertEq(link.cardNumber, "Link", "Link method: cardNumber 'Link'");
+  assertEq(link.type, "link", "Link method: type passthrough");
 }
 
 // ─── mapInvoices ──────────────────────────────────────────────────────────────

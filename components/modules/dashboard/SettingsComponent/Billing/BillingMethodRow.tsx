@@ -2,6 +2,7 @@
 
 
 import Image from "next/image";
+import { Wallet } from "lucide-react";
 import { TBillingMethod } from "./types";
 
 
@@ -20,13 +21,17 @@ const BillingMethodRow = ({ method, onSetPrimary, onEdit, onRemove }: BillingMet
     <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-muted/20 dark:bg-white/5 border border-border dark:border-white/10 group transition-all hover:bg-muted/30 dark:hover:bg-white/10">
       <div className="flex items-center gap-4">
         <div className="relative w-12 h-8 rounded-lg bg-white dark:bg-black/40 border border-border dark:border-white/10 flex items-center justify-center p-1 overflow-hidden shrink-0">
-          <Image 
-            src={logoSrc} 
-            alt={method.type} 
-            width={32} 
-            height={20} 
-            className="object-contain"
-          />
+          {method.isCard ? (
+            <Image
+              src={logoSrc}
+              alt={method.type}
+              width={32}
+              height={20}
+              className="object-contain"
+            />
+          ) : (
+            <Wallet className="w-4 h-4 text-muted-foreground dark:text-white/60" />
+          )}
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm font-bold text-foreground dark:text-white tracking-widest">
