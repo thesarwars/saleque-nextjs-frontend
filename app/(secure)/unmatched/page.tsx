@@ -6,6 +6,6 @@ export const metadata: Metadata = {
   description: "Unmatched inbound emails awaiting triage.",
 };
 
-export default function UnmatchedMailPage() {
+export default function UnmatchedPage() {
   return <UnmatchedInboxPage />;
 }
