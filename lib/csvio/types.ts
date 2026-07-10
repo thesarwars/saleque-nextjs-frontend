@@ -17,6 +17,12 @@ export interface CsvJob {
   error: number
   download_url: string | null
   error_message: string | null
+  /**
+   * A failed import that kept its file and column mapping, so it can be run
+   * again without re-uploading. False for exports, for anything not failed,
+   * and for imports created before the settings were stored.
+   */
+  can_retry: boolean
   created_at: string
   updated_at: string
 }

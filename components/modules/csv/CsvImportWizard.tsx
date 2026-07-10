@@ -1,11 +1,11 @@
 "use client"
 
 import React, { useEffect, useRef, useState } from "react"
-import { CheckCircle2, ChevronLeft, Download, FileSpreadsheet, Loader2, Upload, XCircle } from "lucide-react"
+import { CheckCircle2, ChevronLeft, Download, FileSpreadsheet, Loader2, RotateCcw, Upload, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { discardImport, listCsvJobs, previewImport, runImport, resolveJobDownloadUrl, validateImport } from "@/lib/csvio/api"
+import { discardImport, listCsvJobs, previewImport, retryImport, runImport, resolveJobDownloadUrl, validateImport } from "@/lib/csvio/api"
 import { listCustomFields } from "@/lib/custom-field/api"
 import { listPipelines } from "@/lib/pipeline/api"
 import { useCsvJobPolling } from "@/hooks/useCsvJobPolling"
@@ -388,6 +388,23 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
     }
   }
 
+  // Run a failed import again with the file and mapping it already has. The job
+  // keeps its id, so the progress step polls the same row.
+  const [retryingJobId, setRetryingJobId] = useState<string | null>(null)
+
+  const handleRetry = async (job: CsvJob) => {
+    setRetryingJobId(job.id)
+    try {
+      const res = await retryImport(recordType, job.id)
+      setJobId(res.job_id)
+      setStep("progress")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not retry the import")
+    } finally {
+      setRetryingJobId(null)
+    }
+  }
+
   const handleRunImport = async () => {
     if (!preview) return
     setStep("progress")
@@ -631,6 +648,26 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                             >
                               <Download className="w-3.5 h-3.5" />
                             </a>
+                          )}
+                          {j.can_retry && (
+                            <button
+                              type="button"
+                              onClick={() => handleRetry(j)}
+                              disabled={retryingJobId === j.id}
+                              title={
+                                j.error_message
+                                  ? `Retry — previously failed: ${j.error_message}`
+                                  : "Run this import again with the same file and mapping"
+                              }
+                              className="shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/60 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+                            >
+                              {retryingJobId === j.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <RotateCcw className="w-3 h-3" />
+                              )}
+                              Retry
+                            </button>
                           )}
                           <span
                             className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border capitalize ${JOB_STATUS_STYLES[j.status]}`}

@@ -127,6 +127,21 @@ export async function runImport(
   })
 }
 
+/**
+ * Run a failed import again with its stored file and mapping.
+ *
+ * The worker resumes after the rows an earlier attempt committed, so retrying a
+ * partially-imported job does not duplicate them.
+ */
+export async function retryImport(
+  recordType: string,
+  jobId: string
+): Promise<JobEnqueueResponse> {
+  return apiFetch<JobEnqueueResponse>(`/${recordType}/import/jobs/${jobId}/retry`, {
+    method: "POST",
+  })
+}
+
 /** Dry-run validation of the mapped columns against the stored upload. */
 export async function validateImport(
   recordType: string,
