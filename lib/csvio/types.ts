@@ -46,6 +46,10 @@ export interface ImportPreviewResponse {
   upload_token: string
   /** Total data rows in the file (what the import will see as `total`). */
   total_rows: number
+  /** Worksheet names — XLSX uploads only; empty for CSV. */
+  sheets: string[]
+  /** The sheet the columns and rows came from. Null for CSV. */
+  sheet: string | null
 }
 
 export interface ExportRunIn {
@@ -66,6 +70,8 @@ export interface ImportRunIn {
   dedupe?: DedupeConfig
   defaults?: Record<string, string>
   no_header?: boolean
+  /** XLSX worksheet to import; omit to read the first sheet with data. */
+  sheet?: string | null
   /** Cell fixes from the Validate step: {row: {csv_column: new value}}. */
   row_edits?: Record<number, Record<string, string>>
   /** Rows removed in the Validate step. */
@@ -76,6 +82,8 @@ export interface ImportValidateIn {
   upload_token: string
   mappings: ColumnMapping[]
   no_header?: boolean
+  /** Must match the sheet the import will read, or the preview lies. */
+  sheet?: string | null
   /** Options-step defaults (pipeline_id/stage_id for deals) — validation resolves like the import. */
   defaults?: Record<string, string>
   row_edits?: Record<number, Record<string, string>>
