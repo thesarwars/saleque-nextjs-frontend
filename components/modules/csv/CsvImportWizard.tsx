@@ -28,8 +28,8 @@ const RECORD_LABEL: Record<CsvRecordType, string> = {
 
 const TEMPLATE_ROWS: Record<CsvRecordType, { headers: string; example: string }> = {
   leads: {
-    headers: "full_name,email,phone,company_name,title,status,source,deal_potential,linkedin_url,notes",
-    example: "Jane Doe,jane@acme.com,+1234567890,Acme Corp,VP Sales,Hot,Referral,50000,https://linkedin.com/in/janedoe,Key contact",
+    headers: "first_name,last_name,email,phone,company_name,title,status,source,deal_potential,linkedin_url,notes",
+    example: "Jane,Doe,jane@acme.com,+1234567890,Acme Corp,VP Sales,Hot,Referral,50000,https://linkedin.com/in/janedoe,Key contact",
   },
   accounts: {
     headers: "name,region,industry,segment,status,size_employees,revenue,email,phone,website,address",
@@ -396,9 +396,9 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                     CSV / XLSX Template
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Required column:{" "}
+                    Required column{recordType === "leads" ? "s" : ""}:{" "}
                     <code className="font-mono">
-                      {recordType === "leads" ? "full_name" : "name"}
+                      {recordType === "leads" ? "first_name + last_name (or full_name)" : "name"}
                     </code>
                   </p>
                 </div>
