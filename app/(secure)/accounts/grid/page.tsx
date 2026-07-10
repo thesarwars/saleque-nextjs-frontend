@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import { GridAccounts } from "@/components/modules/dashboard/AccountsComponent/GridAccounts";
 import { FilterDropdownItems } from "@/components/modules/dashboard/AccountsComponent/FilterDropdown";
 import useDebounce from "@/hooks/useDebounce";
-import { useAsyncData } from "@/hooks/useAsyncData";
+import { useAccountsPagination } from "@/hooks/useAccountsPagination";
 import FilterTag from "@/components/shared/FilterTag";
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
@@ -12,14 +12,15 @@ import { useRouter } from "next/navigation";
 import ListIcon from "@/public/assets/saleque-icons/List";
 import GridIcon from "@/public/assets/saleque-icons/Grid";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
-import { listAccounts } from "@/lib/account/api";
-import type { Account } from "@/lib/account/types";
-import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const accountTabs: TabOption<"list" | "grid">[] = [
   { id: "list", label: "List", icon: <ListIcon /> },
   { id: "grid", label: "Grid", icon: <GridIcon /> },
 ];
+
+const PAGE_SIZE = 50;
 
 const AccountsGridPage = () => {
   const router = useRouter();
@@ -40,12 +41,8 @@ const AccountsGridPage = () => {
     q: debouncedSearch || undefined,
   }), [activeFilters.status, activeFilters.industry, activeFilters.segment, debouncedSearch]);
 
-  const { data, loading } = useAsyncData(
-    () => listAccounts(query),
-    JSON.stringify(query),
-    (err) => toast.error(err instanceof Error ? err.message : "Failed to load accounts")
-  );
-  const accounts: Account[] = useMemo(() => data?.items ?? [], [data]);
+  const { accounts, total, hasMore, loading, loadingMore, loadMore } =
+    useAccountsPagination(query, PAGE_SIZE);
 
   const handleFilterChange = (type: "status" | "industry" | "segment" | "region" | "tag", value: string) => {
     setActiveFilters((prev) => ({ ...prev, [type]: value }));
@@ -107,7 +104,33 @@ const AccountsGridPage = () => {
             Loading accounts...
           </div>
         ) : (
-          <GridAccounts accounts={filteredAccounts} />
+          <>
+            <GridAccounts accounts={filteredAccounts} />
+
+            {/* Pagination footer */}
+            <div className="flex flex-col items-center gap-3 py-6">
+              <p className="text-xs text-muted-foreground">
+                Showing <span className="font-medium text-foreground dark:text-white">{filteredAccounts.length}</span>
+                {" "}of{" "}
+                <span className="font-medium text-foreground dark:text-white">{total}</span> accounts
+              </p>
+              {hasMore && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={loadMore}
+                  disabled={loadingMore}
+                  className="h-8 px-6 dark:border-white/10"
+                >
+                  {loadingMore ? (
+                    <><Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />Loading…</>
+                  ) : (
+                    "Load more"
+                  )}
+                </Button>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>
