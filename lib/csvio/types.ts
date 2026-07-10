@@ -109,8 +109,6 @@ export const BUILTIN_FIELD_LABELS: Record<CsvRecordType, Record<string, string>>
   leads: {
     first_name: "First Name",
     last_name: "Last Name",
-    // Fallback for single-column names; the backend splits it into first/last.
-    full_name: "Full Name",
     company_name: "Company Name",
     title: "Job Title",
     email: "Email",

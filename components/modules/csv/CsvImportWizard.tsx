@@ -402,7 +402,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Required column{recordType === "leads" ? "s" : ""}:{" "}
                     <code className="font-mono">
-                      {recordType === "leads" ? "first_name + last_name (or full_name)" : "name"}
+                      {recordType === "leads" ? "first_name, last_name" : "name"}
                     </code>
                   </p>
                 </div>
