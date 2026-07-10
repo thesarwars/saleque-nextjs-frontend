@@ -92,7 +92,9 @@ export const TopbarPresenter = ({
           >
             <NotificationBell className="w-6 h-6 text-muted-foreground hover:text-foreground" />
             {unreadCount > 0 && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#576BFF] ring-1 ring-white dark:ring-[#040404]" />
+              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-[3px] flex items-center justify-center rounded-full bg-[#576BFF] ring-1 ring-white dark:ring-[#040404] text-[9px] font-bold leading-none text-white">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
             )}
           </button>
           <NotificationDropdown
