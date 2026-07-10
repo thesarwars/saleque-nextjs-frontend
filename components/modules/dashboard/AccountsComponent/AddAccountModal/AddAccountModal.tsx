@@ -16,9 +16,10 @@ import { TCustomField } from "./AddAccountDemoData"
 import { AddAccountModalContent } from "./AddAccountModalContent"
 import { createAccount } from "@/lib/account/api"
 import { tagRecord } from "@/lib/tag/api"
-import { setCustomFieldValue } from "@/lib/custom-field/api"
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
 import { usePermission } from "@/lib/permissions/usePermission"
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 interface AddAccountModalProps {
     /** Controlled trigger content (e.g. topbar quick-add launcher); omit to use the default button UI. */
@@ -68,6 +69,16 @@ export const AddAccountModal = ({ children, onSuccess, controlledOpen, onControl
             toast.error("No active workspace selected")
             return
         }
+        // Collect dynamic custom-field values into a {custom_field_id: value} map;
+        // required fields are enforced by the backend on create.
+        const customFields: Record<string, unknown> = {}
+        dynamicFields.forEach((field) => {
+            if (!UUID_RE.test(field.id)) return
+            const val = data[`custom_${field.id}`]
+            if (val === undefined || val === "" || val === null) return
+            customFields[field.id] = val
+        })
+
         setSubmitting(true)
         try {
             const account = await createAccount({
@@ -83,22 +94,12 @@ export const AddAccountModal = ({ children, onSuccess, controlledOpen, onControl
                     : undefined,
                 region: data.region || undefined,
                 status: data.status || "Seed",
+                ...(Object.keys(customFields).length > 0 ? { custom_fields: customFields } : {}),
             })
             // Market segments are saved as tags alongside regular tags
             const selectedTags: string[] = [...(data.tags ?? []), ...(data.marketSegments ?? [])]
             await Promise.allSettled(
                 selectedTags.map((name) => tagRecord("account", account.id, { name }))
-            )
-            const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-            await Promise.allSettled(
-                dynamicFields
-                    .filter((field) => {
-                        const val = data[`custom_${field.id}`]
-                        return UUID_RE.test(field.id) && val !== undefined && val !== "" && val !== null
-                    })
-                    .map((field) =>
-                        setCustomFieldValue("account", account.id, field.id, data[`custom_${field.id}`])
-                    )
             )
             toast.success("Account created successfully")
             handleClose()
