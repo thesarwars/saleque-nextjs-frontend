@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import type { Lead } from "@/lib/lead/types";
 
@@ -45,6 +45,11 @@ import { AddDealModal, type DealPrefill } from "@/components/modules/dashboard/D
 import { usePermission } from "@/lib/permissions/usePermission";
 
 const TAB_NAMES = ["Overview", "AI Insights", "Email", "Media", "Notes"];
+
+// Tab <-> URL slug (?tab=ai-insights). Keeps the active tab across refreshes.
+const tabToSlug = (tab: string) => tab.toLowerCase().replace(/\s+/g, "-");
+const slugToTab = (slug: string | null): string =>
+  TAB_NAMES.find((t) => tabToSlug(t) === slug) ?? "Overview";
 
 const getStatusColorClass = (status: Lead["status"]) => {
   switch (status) {
@@ -92,7 +97,20 @@ interface LeadDetailsComponentProps {
 
 const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps) => {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState("Overview");
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => slugToTab(searchParams.get("tab")));
+
+  const handleTabChange = useCallback(
+    (tab: string) => {
+      setActiveTab(tab);
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("tab", tabToSlug(tab));
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [router, pathname, searchParams]
+  );
+
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [customFieldValues, setCustomFieldValues] = useState<CustomFieldValue[]>([]);
@@ -209,7 +227,7 @@ const LeadDetailsComponent = ({ lead, onLeadUpdated }: LeadDetailsComponentProps
       <DetailsTabs
         tabs={TAB_NAMES}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         rightSlot={
           <button
             type="button"
