@@ -72,7 +72,7 @@ const TabContentRenderer = ({ activeTab, lead }: TabContentRendererProps) => {
         />
       );
     case "AI Insights": return <AiInsightContent insights={lead.aiInsights} />;
-    case "Email": return <EmailContent emails={lead.emails} />;
+    case "Email": return <EmailContent parentKind="lead" parentId={lead.id} />;
     case "Media": return <AttachmentsContent parentKind="lead" parentId={lead.id} />;
     case "Notes": return <NotesContent parentKind="lead" parentId={lead.id} />;
     default:

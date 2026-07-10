@@ -14,3 +14,13 @@ export const defaultTaskTags = [
     { label: "Tag 7", value: "tag-7" },
     { label: "Tag 8", value: "tag-8" },
 ];
+
+export type TCustomFieldType = 'text' | 'number' | 'date' | 'boolean' | 'select';
+
+export type TCustomField = {
+    id: string;
+    name: string;
+    type: TCustomFieldType;
+    isRequired: boolean;
+    options?: { label: string, value: string }[];
+};

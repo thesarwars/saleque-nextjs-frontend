@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { FormProvider, useForm, FieldValues } from "react-hook-form"
 import { toast } from "sonner"
 import { Download, Upload } from "lucide-react"
@@ -26,6 +26,8 @@ import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
 import { usePermission } from "@/lib/permissions/usePermission"
 
 interface AddLeadModalProps {
+    /** Controlled trigger content (e.g. topbar quick-add launcher); omit to use the default button UI. */
+    children?: ReactNode;
     onSuccess?: () => void;
     onImportSuccess?: () => void;
     /** Button text — e.g. "Add Contact" when used from an account page */
@@ -34,16 +36,30 @@ interface AddLeadModalProps {
     defaultAccountId?: string | null;
     /** Hide the CSV import dropdown arrow */
     showImport?: boolean;
+    /** Fully-controlled open state (optional — omit to let the modal self-manage) */
+    controlledOpen?: boolean;
+    onControlledOpenChange?: (open: boolean) => void;
 }
 
 export const AddLeadModal = ({
+    children,
     onSuccess,
     onImportSuccess,
     label = "Add Lead",
     defaultAccountId = null,
     showImport = true,
+    controlledOpen,
+    onControlledOpenChange,
 }: AddLeadModalProps) => {
-    const [open, setOpen] = useState(false)
+    const [internalOpen, setInternalOpen] = useState(false)
+    const open = controlledOpen !== undefined ? controlledOpen : internalOpen
+    const setOpen = (val: boolean) => {
+        if (controlledOpen !== undefined) {
+            onControlledOpenChange?.(val)
+        } else {
+            setInternalOpen(val)
+        }
+    }
     const [importOpen, setImportOpen] = useState(false)
     const [exportOpen, setExportOpen] = useState(false)
     const canCreate = usePermission("create:lead")
@@ -128,6 +144,36 @@ export const AddLeadModal = ({
     // Requires create permission to add leads/contacts.
     // null = still loading — keep visible; false = loaded and denied — hide.
     if (canCreate === false) return null
+
+    if (children) {
+        // Controlled trigger mode (e.g. topbar quick-add launcher) — no CSV
+        // import/export UI, just the create form driven by controlledOpen.
+        return (
+            <ReuseableModal
+                isOpen={open}
+                onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}
+                trigger={<span onClick={() => setOpen(true)}>{children}</span>}
+                maxWidth="1200px"
+                className="w-[90vw]"
+                title="Add New Lead"
+                description="Fill in the form to add a new lead to your pipeline."
+                showHeader={false}
+            >
+                <FormProvider {...methods}>
+                    <form onSubmit={methods.handleSubmit(onSubmit)}>
+                        <AddLeadModalContent
+                            onClose={handleClose}
+                            imagePreview={imagePreview}
+                            setImagePreview={setImagePreview}
+                            dynamicFields={dynamicFields}
+                            setDynamicFields={setDynamicFields}
+                            submitting={submitting}
+                        />
+                    </form>
+                </FormProvider>
+            </ReuseableModal>
+        )
+    }
 
     return (
         <>

@@ -5,7 +5,8 @@ import type {
 } from "@/lib/custom-field/types";
 import type { TCustomField, TCustomFieldType, TOption } from "./CustomFieldsDemoData";
 
-// New custom fields created from the Settings page apply to every entity type.
+// Default selection for the applies_to record-type picker — the user can
+// narrow this before creating the field.
 export const DEFAULT_APPLIES_TO = ["lead", "account", "deal", "task"];
 
 const API_TO_UI_TYPE: Record<CustomField["fieldType"], TCustomFieldType> = {
@@ -33,6 +34,7 @@ export interface CustomFieldFormData {
   type: TCustomFieldType;
   isRequired: boolean;
   options?: TOption[];
+  appliesTo: string[];
 }
 
 export function toTCustomField(cf: CustomField): TCustomField {
@@ -42,6 +44,7 @@ export function toTCustomField(cf: CustomField): TCustomField {
     type: API_TO_UI_TYPE[cf.fieldType] ?? "text",
     isRequired: cf.isRequired,
     options: cf.options ? cf.options.map((o) => ({ label: o, value: o })) : undefined,
+    appliesTo: cf.appliesTo,
   };
 }
 
@@ -51,7 +54,7 @@ export function toCreatePayload(data: CustomFieldFormData): CustomFieldCreatePay
     name: data.name.trim(),
     field_type: UI_TO_API_TYPE[data.type],
     is_required: data.isRequired,
-    applies_to: DEFAULT_APPLIES_TO,
+    applies_to: data.appliesTo.length > 0 ? data.appliesTo : DEFAULT_APPLIES_TO,
     options: needsOptions ? (data.options ?? []).map((o) => o.label) : undefined,
   };
 }
@@ -62,5 +65,6 @@ export function toUpdatePayload(field: TCustomField): CustomFieldUpdatePayload {
     name: field.name.trim(),
     is_required: field.isRequired,
     options: needsOptions ? (field.options ?? []).map((o) => o.label) : undefined,
+    applies_to: field.appliesTo,
   };
 }

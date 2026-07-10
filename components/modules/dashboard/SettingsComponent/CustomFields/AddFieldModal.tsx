@@ -8,9 +8,10 @@ import ReuseableModal from "@/components/shared/CommonPageComponent/ReuseableMod
 import ReuseableShadcnInput from "@/components/shared/Form/ReuseableShadcnInput";
 import ReuseableShadcnSelect from "@/components/shared/Form/ReuseableShadcnSelect";
 import ReuseableShadcnSwitch from "@/components/shared/Form/ReuseableShadcnSwitch";
+import ReuseableShadcnMultiSelect from "@/components/shared/Form/ReuseableShadcnMultiSelect";
 import { Button } from "@/components/ui/button";
-import { FIELD_TYPES, TOption } from "./CustomFieldsDemoData";
-import { CustomFieldFormData } from "./customFieldMapper";
+import { APPLIES_TO_OPTIONS, FIELD_TYPES, TOption } from "./CustomFieldsDemoData";
+import { CustomFieldFormData, DEFAULT_APPLIES_TO } from "./customFieldMapper";
 
 interface AddFieldModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ const AddFieldModal = ({ isOpen, onOpenChange, onAdd, saving = false }: AddField
       name: "",
       type: "",
       isRequired: false,
+      appliesTo: DEFAULT_APPLIES_TO,
     },
   });
 
@@ -36,7 +38,7 @@ const AddFieldModal = ({ isOpen, onOpenChange, onAdd, saving = false }: AddField
   const showOptions = fieldType === "single-select" || fieldType === "multi-select";
 
   const resetAll = useCallback(() => {
-    reset({ name: "", type: "", isRequired: false });
+    reset({ name: "", type: "", isRequired: false, appliesTo: DEFAULT_APPLIES_TO });
     setOptions([]);
     setNewOption("");
   }, [reset]);
@@ -69,11 +71,17 @@ const AddFieldModal = ({ isOpen, onOpenChange, onAdd, saving = false }: AddField
         toast.error("Add at least one option");
         return;
       }
+      const appliesTo: string[] = Array.isArray(data.appliesTo) ? data.appliesTo : [];
+      if (appliesTo.length === 0) {
+        toast.error("Select at least one record type");
+        return;
+      }
       const ok = await onAdd({
         name: data.name,
         type: data.type,
         isRequired: data.isRequired,
         options: showOptions ? options : undefined,
+        appliesTo,
       });
       if (ok) {
         resetAll();
@@ -110,6 +118,15 @@ const AddFieldModal = ({ isOpen, onOpenChange, onAdd, saving = false }: AddField
                 label="Field Type"
                 placeholder="Select field type"
                 options={fieldTypeOptions}
+              />
+            </div>
+
+            <div className="mb-6">
+              <ReuseableShadcnMultiSelect
+                name="appliesTo"
+                label="Applies To"
+                placeholder="Select record types"
+                options={APPLIES_TO_OPTIONS}
               />
             </div>
 

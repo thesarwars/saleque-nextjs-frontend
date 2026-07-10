@@ -4,12 +4,14 @@
 import React, { useCallback, useState, useEffect } from "react";
 import { FieldValues, SubmitHandler, useForm, FormProvider, useWatch } from "react-hook-form";
 import { Plus, Trash2} from "lucide-react";
+import { toast } from "sonner";
 import ReuseableModal from "@/components/shared/CommonPageComponent/ReuseableModal";
 import ReuseableShadcnInput from "@/components/shared/Form/ReuseableShadcnInput";
 import ReuseableShadcnSelect from "@/components/shared/Form/ReuseableShadcnSelect";
 import ReuseableShadcnSwitch from "@/components/shared/Form/ReuseableShadcnSwitch";
+import ReuseableShadcnMultiSelect from "@/components/shared/Form/ReuseableShadcnMultiSelect";
 import { Button } from "@/components/ui/button";
-import { TCustomField, FIELD_TYPES, TOption } from "./CustomFieldsDemoData";
+import { TCustomField, FIELD_TYPES, TOption, APPLIES_TO_OPTIONS } from "./CustomFieldsDemoData";
 
 interface EditCustomFieldCardModalProps {
   isOpen: boolean;
@@ -29,6 +31,7 @@ const EditCustomFieldCardModal = ({ isOpen, onOpenChange, field, onSave, saving 
       name: "",
       type: "" as any,
       isRequired: false,
+      appliesTo: [] as string[],
     }
   });
 
@@ -50,6 +53,7 @@ const EditCustomFieldCardModal = ({ isOpen, onOpenChange, field, onSave, saving 
         name: field.name,
         type: field.type,
         isRequired: field.isRequired,
+        appliesTo: field.appliesTo,
       });
     }
   }, [field, reset]);
@@ -68,12 +72,19 @@ const EditCustomFieldCardModal = ({ isOpen, onOpenChange, field, onSave, saving 
   const handleSave: SubmitHandler<FieldValues> = useCallback(async (data) => {
     if (!field) return;
 
+    const appliesTo: string[] = Array.isArray(data.appliesTo) ? data.appliesTo : [];
+    if (appliesTo.length === 0) {
+      toast.error("Select at least one record type");
+      return;
+    }
+
     const updatedField: TCustomField = {
       ...field,
       name: data.name,
       type: data.type,
       isRequired: data.isRequired,
       options: (data.type === 'single-select' || data.type === 'multi-select') ? options : undefined,
+      appliesTo,
     };
 
     const ok = await onSave(updatedField);
@@ -109,6 +120,15 @@ const EditCustomFieldCardModal = ({ isOpen, onOpenChange, field, onSave, saving 
                 label="Field Type"
                 placeholder="Select field type"
                 options={fieldTypeOptions}
+              />
+            </div>
+
+            <div className="mb-6">
+              <ReuseableShadcnMultiSelect
+                name="appliesTo"
+                label="Applies To"
+                placeholder="Select record types"
+                options={APPLIES_TO_OPTIONS}
               />
             </div>
 

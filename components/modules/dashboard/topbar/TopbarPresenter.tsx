@@ -3,7 +3,6 @@
 
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { cn } from "@/lib/utils";
-import PlusCircle from "@/public/assets/saleque-icons/PlusCircle";
 import Coin from "@/public/assets/saleque-icons/Coin";
 import AIChatAAssitance from "@/public/assets/saleque-icons/AIChatAAssitance";
 import NotificationBell from "@/public/assets/saleque-icons/NotificationBell";
@@ -11,6 +10,7 @@ import Alarm from "@/public/assets/saleque-icons/Alarm";
 import { ProfileDropdown } from "./ProfileDropdown";
 import { NotificationDropdown } from "@/components/modules/dashboard/Notifications/NotificationDropdown";
 import { ReminderDropdown } from "@/components/modules/dashboard/Reminder/ReminderDropdown";
+import { QuickAddMenu } from "./QuickAddMenu";
 import { Sun, Moon } from "lucide-react";
 import type { Notification } from "@/lib/notification/types";
 
@@ -56,9 +56,7 @@ export const TopbarPresenter = ({
 
       <div className="flex items-center gap-2">
         {/* Action Buttons */}
-        <button className="p-2.5 hover:bg-(--topbar-item-active) rounded-xl transition-colors">
-          <PlusCircle className="w-6 h-6 text-muted-foreground hover:text-foreground" />
-        </button>
+        <QuickAddMenu />
 
         <button className="flex items-center gap-2 px-4 py-2 bg-muted dark:bg-[#1d1d1d] text-foreground dark:text-white rounded-xl hover:bg-opacity-80 transition-all border border-transparent hover:border-border">
           <Coin className="w-6 h-6" />

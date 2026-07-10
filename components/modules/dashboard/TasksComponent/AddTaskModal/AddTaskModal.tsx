@@ -25,6 +25,7 @@ import {
     RecurrenceInputError,
     type RecurrencePreset,
 } from "@/lib/task/recurrence"
+import type { TCustomField } from "./AddTaskData"
 
 interface AddTaskModalProps {
     children?: React.ReactNode;
@@ -32,16 +33,28 @@ interface AddTaskModalProps {
     /** When provided, the created task is pre-linked to this parent record. */
     parentKind?: string;
     parentId?: string;
+    /** Fully-controlled open state (optional — omit to let the modal self-manage) */
+    controlledOpen?: boolean;
+    onControlledOpenChange?: (open: boolean) => void;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Matches the encoded "kind:uuid" value produced by useRelatedRecordOptions.
 const REL_RE = /^(lead|account|deal):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
-export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }: AddTaskModalProps) => {
-    const [open, setOpen] = useState(false)
+export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId, controlledOpen, onControlledOpenChange }: AddTaskModalProps) => {
+    const [internalOpen, setInternalOpen] = useState(false)
+    const open = controlledOpen !== undefined ? controlledOpen : internalOpen
+    const setOpen = (val: boolean) => {
+        if (controlledOpen !== undefined) {
+            onControlledOpenChange?.(val)
+        } else {
+            setInternalOpen(val)
+        }
+    }
     const [submitting, setSubmitting] = useState(false)
     const attachmentUploader = useAttachmentUpload()
+    const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([])
 
     const methods = useForm({
         defaultValues: {
@@ -64,6 +77,7 @@ export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }
         setOpen(false)
         methods.reset()
         attachmentUploader.reset()
+        setDynamicFields([])
     }
 
     const onSubmit = async (data: FieldValues) => {
@@ -137,6 +151,19 @@ export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }
                 payload.assignee_user_id = data.assignTo;
             }
 
+            // Collect dynamic custom-field values into a {custom_field_id: value}
+            // map; required fields are enforced by the backend on create.
+            const customFields: Record<string, unknown> = {};
+            dynamicFields.forEach((field) => {
+                if (!UUID_RE.test(field.id)) return;
+                const val = data[`custom_${field.id}`];
+                if (val === undefined || val === "" || val === null) return;
+                customFields[field.id] = val;
+            });
+            if (Object.keys(customFields).length > 0) {
+                payload.custom_fields = customFields;
+            }
+
             const created = await createTask(payload);
 
             // Tags are linked after create (createTask doesn't accept them).
@@ -197,6 +224,8 @@ export const AddTaskModal = ({ children, defaultPriority, parentKind, parentId }
                             submitting={submitting}
                             attachmentUploader={attachmentUploader}
                             hideRelatedTo={Boolean(parentKind && parentId)}
+                            dynamicFields={dynamicFields}
+                            setDynamicFields={setDynamicFields}
                         />
                     </form>
                 </FormProvider>

@@ -21,12 +21,25 @@ import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
 import { usePermission } from "@/lib/permissions/usePermission"
 
 interface AddAccountModalProps {
+    /** Controlled trigger content (e.g. topbar quick-add launcher); omit to use the default button UI. */
+    children?: React.ReactNode;
     onSuccess?: () => void;
+    /** Fully-controlled open state (optional — omit to let the modal self-manage) */
+    controlledOpen?: boolean;
+    onControlledOpenChange?: (open: boolean) => void;
 }
 
-export const AddAccountModal = ({ onSuccess }: AddAccountModalProps) => {
+export const AddAccountModal = ({ children, onSuccess, controlledOpen, onControlledOpenChange }: AddAccountModalProps) => {
     const canCreate = usePermission("create:account")
-    const [open, setOpen] = useState(false)
+    const [internalOpen, setInternalOpen] = useState(false)
+    const open = controlledOpen !== undefined ? controlledOpen : internalOpen
+    const setOpen = (val: boolean) => {
+        if (controlledOpen !== undefined) {
+            onControlledOpenChange?.(val)
+        } else {
+            setInternalOpen(val)
+        }
+    }
     const [submitting, setSubmitting] = useState(false)
     const [imagePreview, setImagePreview] = useState<string | null>(null)
     const [dynamicFields, setDynamicFields] = useState<TCustomField[]>([])
@@ -111,12 +124,14 @@ export const AddAccountModal = ({ onSuccess }: AddAccountModalProps) => {
     return (
         <Dialog open={open} onOpenChange={(isOpen) => { if (isOpen) setOpen(true); else handleClose() }}>
             <DialogTrigger asChild>
-                <div className="flex items-center bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white rounded-lg border border-border dark:border-white/10 overflow-hidden shadow-sm shadow-black/5 dark:shadow-black/20 group transition-all cursor-pointer">
-                    <button className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm">
-                        <Plus width={16} height={16} color="currentColor" />
-                        Add Account
-                    </button>
-                </div>
+                {children ? children : (
+                    <div className="flex items-center bg-white dark:bg-[#1c1c1b] text-foreground dark:text-white rounded-lg border border-border dark:border-white/10 overflow-hidden shadow-sm shadow-black/5 dark:shadow-black/20 group transition-all cursor-pointer">
+                        <button className="flex items-center gap-2 px-5 py-2.5 hover:bg-muted dark:hover:bg-white/5 transition-all font-semibold text-sm">
+                            <Plus width={16} height={16} color="currentColor" />
+                            Add Account
+                        </button>
+                    </div>
+                )}
             </DialogTrigger>
             <DialogContent
                 overlayClassName="bg-black/40 backdrop-blur-sm"

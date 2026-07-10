@@ -21,13 +21,3 @@ export type TCustomField = {
     isRequired: boolean;
     options?: { label: string, value: string }[];
 };
-
-export const customFieldsDemoData: TCustomField[] = [
-    { id: "cf1", name: "Industry", type: "select", isRequired: true, options: [{ label: "Tech", value: "tech" }, { label: "Finance", value: "finance" }, { label: "Manufacturing", value: "manufacturing" }] },
-    { id: "cf2", name: "Actual Amount", type: "number", isRequired: false },
-    { id: "cf3", name: "Project Start Date", type: "date", isRequired: false },
-    { id: "cf4", name: "Contract Signed", type: "boolean", isRequired: false },
-    { id: "cf5", name: "Technical Requirements", type: "text", isRequired: false },
-    { id: "cf6", name: "Competitors", type: "text", isRequired: false },
-    { id: "cf7", name: "Decision Timeline", type: "select", isRequired: false, options: [{ label: "Immediate", value: "immediate" }, { label: "1-3 Months", value: "1-3 months" }, { label: "6+ Months", value: "6+ months" }] },
-];
