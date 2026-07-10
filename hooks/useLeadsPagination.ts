@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { listLeads } from "@/lib/lead/api";
+import type { LeadSort } from "@/lib/lead/api";
 import type { Lead } from "@/lib/lead/types";
 
 interface Filters {
   status?: string;
   source?: string;
   q?: string;
+  sort?: LeadSort;
 }
 
 export function useLeadsPagination(filters: Filters, pageSize: number) {

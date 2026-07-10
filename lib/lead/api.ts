@@ -48,6 +48,9 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   return text ? (JSON.parse(text) as T) : ({} as T);
 }
 
+/** Server-side sort keys; direction is fixed per key by the backend keyset cursor. */
+export type LeadSort = "updated_at" | "name" | "deal_potential";
+
 export interface ListLeadsParams {
   status?: string;
   source?: string;
@@ -55,6 +58,7 @@ export interface ListLeadsParams {
   accountId?: string;
   tagId?: string;
   q?: string;
+  sort?: LeadSort;
   cursor?: string;
   limit?: number;
 }
@@ -67,6 +71,7 @@ export async function listLeads(params: ListLeadsParams = {}): Promise<{ items: 
   if (params.accountId) qs.set("account_id", params.accountId);
   if (params.tagId) qs.set("tag_id", params.tagId);
   if (params.q) qs.set("q", params.q);
+  if (params.sort) qs.set("sort", params.sort);
   if (params.cursor) qs.set("cursor", params.cursor);
   if (params.limit) qs.set("limit", String(params.limit));
 
