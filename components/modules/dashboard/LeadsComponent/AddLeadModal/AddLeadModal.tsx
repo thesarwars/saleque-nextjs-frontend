@@ -21,9 +21,10 @@ import { CsvImportWizard } from "@/components/modules/csv/CsvImportWizard"
 import { CsvExportModal } from "@/components/modules/csv/CsvExportModal"
 import { createLead } from "@/lib/lead/api"
 import { tagRecord } from "@/lib/tag/api"
-import { setCustomFieldValue } from "@/lib/custom-field/api"
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile"
 import { usePermission } from "@/lib/permissions/usePermission"
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 interface AddLeadModalProps {
     /** Controlled trigger content (e.g. topbar quick-add launcher); omit to use the default button UI. */
@@ -91,6 +92,16 @@ export const AddLeadModal = ({
             toast.error("No active workspace selected")
             return
         }
+        // Collect dynamic custom-field values into a {custom_field_id: value} map;
+        // required fields are enforced by the backend on create.
+        const customFields: Record<string, unknown> = {}
+        dynamicFields.forEach((field) => {
+            if (!UUID_RE.test(field.id)) return
+            const val = data[`custom_${field.id}`]
+            if (val === undefined || val === "" || val === null) return
+            customFields[field.id] = val
+        })
+
         setSubmitting(true)
         try {
             const lead = await createLead({
@@ -108,21 +119,11 @@ export const AddLeadModal = ({
                 linkedin_url: data.linkedinUrl || undefined,
                 notes: data.notes || undefined,
                 account_id: data.accountId || undefined,
+                ...(Object.keys(customFields).length > 0 ? { custom_fields: customFields } : {}),
             })
             const selectedTags: string[] = data.tags ?? []
             await Promise.allSettled(
                 selectedTags.map((name) => tagRecord("lead", lead.id, { name }))
-            )
-            const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-            await Promise.allSettled(
-                dynamicFields
-                    .filter((field) => {
-                        const val = data[`custom_${field.id}`]
-                        return UUID_RE.test(field.id) && val !== undefined && val !== "" && val !== null
-                    })
-                    .map((field) =>
-                        setCustomFieldValue("lead", lead.id, field.id, data[`custom_${field.id}`])
-                    )
             )
             toast.success("Lead created successfully")
             handleClose()
