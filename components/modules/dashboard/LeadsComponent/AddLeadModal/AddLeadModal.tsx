@@ -128,6 +128,8 @@ export const AddLeadModal = ({
             toast.success("Lead created successfully")
             handleClose()
             onSuccess?.()
+            // Refresh any mounted list/grid views.
+            window.dispatchEvent(new Event("data-refresh"))
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to create lead")
         } finally {
@@ -241,7 +243,10 @@ export const AddLeadModal = ({
                 open={importOpen}
                 onOpenChange={setImportOpen}
                 recordType="leads"
-                onSuccess={onImportSuccess}
+                onSuccess={() => {
+                    onImportSuccess?.()
+                    window.dispatchEvent(new Event("data-refresh"))
+                }}
             />
             <CsvExportModal
                 open={exportOpen}

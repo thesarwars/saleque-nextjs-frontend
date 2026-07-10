@@ -12,7 +12,6 @@ import { useRouter } from "next/navigation";
 import ListIcon from "@/public/assets/saleque-icons/List";
 import GridIcon from "@/public/assets/saleque-icons/Grid";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
-import { AddLeadModal } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadModal";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { LeadSort } from "@/lib/lead/api";
@@ -107,7 +106,6 @@ const LeadsListPage = () => {
               ))}
             </select>
           </div>
-          <AddLeadModal onSuccess={refetch} onImportSuccess={refetch} />
           <PageActionToolbar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}

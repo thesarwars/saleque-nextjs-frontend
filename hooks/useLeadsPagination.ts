@@ -44,6 +44,13 @@ export function useLeadsPagination(filters: Filters, pageSize: number) {
     fetchFirst();
   }, [fetchFirst]);
 
+  // Re-fetch when a lead is created anywhere (AddLeadModal dispatches "data-refresh").
+  useEffect(() => {
+    const handler = () => fetchFirst();
+    window.addEventListener("data-refresh", handler);
+    return () => window.removeEventListener("data-refresh", handler);
+  }, [fetchFirst]);
+
   const loadMore = useCallback(async () => {
     const cursor = cursorRef.current;
     if (!cursor || loadingMore) return;
