@@ -26,6 +26,10 @@ const RECORD_LABEL: Record<CsvRecordType, string> = {
   deals: "Deals",
 }
 
+// The step body scrolls; the Back/Next row stays pinned to the bottom of it.
+const STEP_FOOTER =
+  "sticky bottom-0 z-10 flex gap-2 bg-background dark:bg-[#1a1a19] pt-3 pb-1"
+
 const TEMPLATE_ROWS: Record<CsvRecordType, { headers: string; example: string }> = {
   leads: {
     headers: "first_name,last_name,email,phone,company_name,title,status,source,deal_potential,linkedin_url,notes",
@@ -519,7 +523,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                 </div>
               )}
 
-              <div className="flex gap-2">
+              <div className={STEP_FOOTER}>
                 <Button
                   type="button"
                   variant="outline"
@@ -649,7 +653,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                 })}
               </div>
 
-              <div className="flex gap-2">
+              <div className={STEP_FOOTER}>
                 <Button
                   type="button"
                   variant="outline"
@@ -805,7 +809,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                 </div>
               )}
 
-              <div className="flex gap-2">
+              <div className={STEP_FOOTER}>
                 <Button
                   type="button"
                   variant="outline"
@@ -1071,7 +1075,7 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                     </>
                   )}
 
-                  <div className="flex gap-2">
+                  <div className={STEP_FOOTER}>
                     <Button
                       type="button"
                       variant="outline"
