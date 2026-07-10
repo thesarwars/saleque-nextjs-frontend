@@ -26,10 +26,23 @@ export interface ColumnMapping {
   target: string
 }
 
+/**
+ * How sure the mapping engine is about a suggestion.
+ *
+ * `exact`/`high` came from the column header and can be applied silently.
+ * `medium` (a typo like "emial") and `low` (inferred from the cell values
+ * alone, e.g. a headerless file) want the user's eye before import.
+ */
+export type MappingConfidence = "exact" | "high" | "medium" | "low" | "unmapped"
+
+export interface SuggestedMapping extends ColumnMapping {
+  confidence: MappingConfidence
+}
+
 export interface ImportPreviewResponse {
   columns: string[]
   sample_rows: Array<Record<string, string>>
-  suggested_mappings: ColumnMapping[]
+  suggested_mappings: SuggestedMapping[]
   upload_token: string
   /** Total data rows in the file (what the import will see as `total`). */
   total_rows: number

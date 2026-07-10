@@ -16,6 +16,7 @@ import type {
   CsvRecordType,
   ImportPreviewResponse,
   ImportValidateResponse,
+  MappingConfidence,
 } from "@/lib/csvio/types"
 import { BUILTIN_FIELD_LABELS } from "@/lib/csvio/types"
 import type { Pipeline } from "@/lib/pipeline/types"
@@ -29,6 +30,64 @@ const RECORD_LABEL: Record<CsvRecordType, string> = {
 // The step body scrolls; the Back/Next row stays pinned to the bottom of it.
 const STEP_FOOTER =
   "sticky bottom-0 z-10 flex gap-2 bg-background dark:bg-[#1a1a19] pt-3 pb-1"
+
+/** How a field got its column: the engine's confidence, or the user's own pick. */
+type FieldSource = MappingConfidence | "manual"
+
+type BadgeTone = "confident" | "confirm" | "manual"
+
+/**
+ * Green means the header named the field, so the suggestion can stand.
+ * Amber means the engine guessed — from a typo, or from the cell values alone
+ * on a headerless file — and the user should look before importing.
+ */
+const SOURCE_TONE: Record<FieldSource, BadgeTone> = {
+  exact: "confident",
+  high: "confident",
+  medium: "confirm",
+  low: "confirm",
+  unmapped: "confirm",
+  manual: "manual",
+}
+
+const TONE_STYLES: Record<BadgeTone, { row: string; icon: string; badge: string; select: string }> = {
+  confident: {
+    row: "bg-emerald-500/5 border-emerald-500/30",
+    icon: "text-emerald-500",
+    badge: "text-emerald-600 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/10",
+    select: "border-emerald-500/30",
+  },
+  confirm: {
+    row: "bg-amber-500/5 border-amber-500/30",
+    icon: "text-amber-500",
+    badge: "text-amber-600 dark:text-amber-400 border-amber-500/40 bg-amber-500/10",
+    select: "border-amber-500/30",
+  },
+  manual: {
+    row: "bg-sky-500/5 border-sky-500/30",
+    icon: "text-sky-500",
+    badge: "text-sky-600 dark:text-sky-400 border-sky-500/40 bg-sky-500/10",
+    select: "border-sky-500/30",
+  },
+}
+
+const SOURCE_LABEL: Record<FieldSource, string> = {
+  exact: "Auto",
+  high: "Auto",
+  medium: "Confirm",
+  low: "Confirm",
+  unmapped: "Confirm",
+  manual: "Manual",
+}
+
+const SOURCE_TITLE: Record<FieldSource, string> = {
+  exact: "The column header matches this field exactly.",
+  high: "The column header contains this field's name.",
+  medium: "The header looks like a typo of this field — please confirm.",
+  low: "Guessed from the column's values, not its header — please confirm.",
+  unmapped: "Please confirm this mapping.",
+  manual: "You chose this column.",
+}
 
 const TEMPLATE_ROWS: Record<CsvRecordType, { headers: string; example: string }> = {
   leads: {
@@ -101,8 +160,9 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
   // target field -> CSV column. The fields are fixed per record type; the CSV
   // columns vary file by file, so each field row gets a column dropdown.
   const [fieldColumns, setFieldColumns] = useState<Record<string, string>>({})
-  // target field -> how it got mapped, so the UI can badge Auto vs Manual.
-  const [fieldSources, setFieldSources] = useState<Record<string, "auto" | "manual">>({})
+  // target field -> how it got mapped: the engine's confidence, or "manual"
+  // once the user has picked the column themselves.
+  const [fieldSources, setFieldSources] = useState<Record<string, FieldSource>>({})
   // Display name for the import, prefilled with the uploaded file's name and
   // editable on the Options step.
   const [importName, setImportName] = useState("")
@@ -205,13 +265,15 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
       // Invert the suggested column->target mappings; first suggestion wins
       // when several columns point at the same field.
       const suggested: Record<string, string> = {}
+      const sources: Record<string, FieldSource> = {}
       for (const m of result.suggested_mappings) {
-        if (m.target && !suggested[m.target]) suggested[m.target] = m.column
+        if (m.target && !suggested[m.target]) {
+          suggested[m.target] = m.column
+          sources[m.target] = m.confidence
+        }
       }
       setFieldColumns(suggested)
-      setFieldSources(
-        Object.fromEntries(Object.keys(suggested).map((t) => [t, "auto" as const]))
-      )
+      setFieldSources(sources)
       setImportName(file.name)
       setStep("map")
     } catch (err) {
@@ -593,40 +655,32 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
               )}
 
               {/* Mapping rows — fixed fields on the left, file columns in the
-                  dropdown. Mapped rows are coloured by how they were mapped:
-                  green = auto-suggested, blue = set by the user. */}
+                  dropdown. Coloured by how sure the mapping is: green = the
+                  header named the field, amber = guessed, blue = you chose it. */}
               <div className="flex flex-col gap-2">
                 {fieldRows.map(({ value, label }) => {
                   const source = fieldColumns[value] ? fieldSources[value] ?? "manual" : null
+                  const tone = source ? TONE_STYLES[SOURCE_TONE[source]] : null
                   return (
                     <div
                       key={value}
                       className={`grid grid-cols-2 gap-3 items-center px-3 py-2 rounded-lg border transition-colors ${
-                        source === "auto"
-                          ? "bg-emerald-500/5 border-emerald-500/30"
-                          : source === "manual"
-                          ? "bg-sky-500/5 border-sky-500/30"
+                        tone
+                          ? tone.row
                           : "bg-muted/30 dark:bg-white/3 border-border/30 dark:border-white/5"
                       }`}
                     >
                       <span className="flex items-center gap-1.5 text-xs font-medium text-foreground dark:text-white min-w-0">
-                        {source && (
-                          <CheckCircle2
-                            className={`w-3.5 h-3.5 shrink-0 ${
-                              source === "auto" ? "text-emerald-500" : "text-sky-500"
-                            }`}
-                          />
+                        {source && tone && (
+                          <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${tone.icon}`} />
                         )}
                         <span className="truncate">{label}</span>
-                        {source && (
+                        {source && tone && (
                           <span
-                            className={`ml-auto mr-1 shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
-                              source === "auto"
-                                ? "text-emerald-600 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/10"
-                                : "text-sky-600 dark:text-sky-400 border-sky-500/40 bg-sky-500/10"
-                            }`}
+                            title={SOURCE_TITLE[source]}
+                            className={`ml-auto mr-1 shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${tone.badge}`}
                           >
-                            {source === "auto" ? "Auto" : "Manual"}
+                            {SOURCE_LABEL[source]}
                           </span>
                         )}
                       </span>
@@ -634,10 +688,8 @@ export function CsvImportWizard({ open, onOpenChange, recordType, onSuccess }: P
                         value={fieldColumns[value] ?? ""}
                         onChange={(e) => setFieldColumn(value, e.target.value)}
                         className={`h-8 px-2 rounded-md border bg-white dark:bg-[#1c1c1b] text-xs outline-none cursor-pointer transition-colors ${
-                          source === "auto"
-                            ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 font-medium"
-                            : source === "manual"
-                            ? "border-sky-500/40 text-sky-600 dark:text-sky-400 font-medium"
+                          tone
+                            ? `${tone.select} font-medium`
                             : "border-border dark:border-white/10 text-foreground dark:text-white"
                         }`}
                       >
