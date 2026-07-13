@@ -9,6 +9,7 @@ import type { Deal } from "@/lib/deal/types";
 import type { CustomFieldValue } from "@/lib/custom-field/types";
 import { deleteAccount, getAccountContacts, getAccountDeals } from "@/lib/account/api";
 import { getCustomFieldValues } from "@/lib/custom-field/api";
+import { useRelatedPage } from "@/hooks/useRelatedPage";
 import { EditAccountModal } from "../EditAccountModal/EditAccountModal";
 import DeleteConfirmationModal from "@/components/shared/CommonPageComponent/DeleteConfirmationModal";
 import { usePermission } from "@/lib/permissions/usePermission";
@@ -58,6 +59,10 @@ const getStatusColorClass = (status: string) => {
   }
 };
 
+const RELATED_PAGE_SIZE = 10;
+/** How many contacts the sidebar's Key Contacts card shows (see KeyContactsCard). */
+const MAX_KEY_CONTACTS = 4;
+
 const formatRevenue = (cents: number | null) => {
   if (cents == null) return "N/A";
   const dollars = cents / 100;
@@ -66,11 +71,20 @@ const formatRevenue = (cents: number | null) => {
   return `$${dollars.toLocaleString()}`;
 };
 
+/** Numbered-page state for one related list, as returned by useRelatedPage. */
+interface RelatedPage<T> {
+  items: T[];
+  page: number;
+  totalPages: number;
+  loading: boolean;
+  setPage: (page: number) => void;
+}
+
 interface TabContentRendererProps {
   activeTab: string;
   account: Account;
-  contacts: Lead[];
-  deals: Deal[];
+  contactsPage: RelatedPage<Lead>;
+  dealsPage: RelatedPage<Deal>;
   onContactsChanged: () => void;
   onDealsChanged: () => void;
 }
@@ -78,8 +92,8 @@ interface TabContentRendererProps {
 const TabContentRenderer = ({
   activeTab,
   account,
-  contacts,
-  deals,
+  contactsPage,
+  dealsPage,
   onContactsChanged,
   onDealsChanged,
 }: TabContentRendererProps) => {
@@ -99,16 +113,24 @@ const TabContentRenderer = ({
     case "Deals":
       return (
         <DealsContent
-          deals={deals}
+          deals={dealsPage.items}
           onAddDeal={onDealsChanged}
+          page={dealsPage.page}
+          totalPages={dealsPage.totalPages}
+          onPageChange={dealsPage.setPage}
+          loading={dealsPage.loading}
         />
       );
     case "Contacts":
       return (
         <AccountContactsContent
           accountId={account.id}
-          contacts={contacts}
+          contacts={contactsPage.items}
           onContactsChanged={onContactsChanged}
+          page={contactsPage.page}
+          totalPages={contactsPage.totalPages}
+          onPageChange={contactsPage.setPage}
+          loading={contactsPage.loading}
         />
       );
     case "Notes":
@@ -132,8 +154,8 @@ interface AccountDetailsComponentProps {
 
 const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsComponentProps) => {
   const router = useRouter();
-  const [contacts, setContacts] = useState<Lead[]>([]);
-  const [deals, setDeals] = useState<Deal[]>([]);
+  const [keyContacts, setKeyContacts] = useState<Lead[]>([]);
+  const [contactsTotal, setContactsTotal] = useState(0);
   const [customFieldValues, setCustomFieldValues] = useState<CustomFieldValue[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [contactsVersion, setContactsVersion] = useState(0);
@@ -145,17 +167,31 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
   const canDelete = usePermission("delete:account:workspace");
   const canCreateDeal = usePermission("create:deal");
 
+  // The Contacts tab is paged, so its rows change as the user navigates. The
+  // sidebar card and the tab-label count must NOT — they always describe the
+  // whole set — so they come from their own small fetch (first page + total).
   useEffect(() => {
-    getAccountContacts(account.id)
-      .then((res) => setContacts(res.items))
+    getAccountContacts(account.id, { offset: 0, limit: MAX_KEY_CONTACTS })
+      .then((res) => {
+        setKeyContacts(res.items);
+        setContactsTotal(res.total);
+      })
       .catch(() => {});
   }, [account.id, contactsVersion]);
 
-  useEffect(() => {
-    getAccountDeals(account.id)
-      .then((res) => setDeals(res.items))
-      .catch(() => {});
-  }, [account.id, dealsVersion]);
+  const contactsPage = useRelatedPage<Lead>(
+    (offset, limit) => getAccountContacts(account.id, { offset, limit }),
+    RELATED_PAGE_SIZE,
+    `${account.id}:${contactsVersion}`,
+    "Failed to load contacts"
+  );
+
+  const dealsPage = useRelatedPage<Deal>(
+    (offset, limit) => getAccountDeals(account.id, { offset, limit }),
+    RELATED_PAGE_SIZE,
+    `${account.id}:${dealsVersion}`,
+    "Failed to load deals"
+  );
 
   useEffect(() => {
     getCustomFieldValues("account", account.id)
@@ -167,7 +203,7 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
     "Overview",
     "AI Insights",
     `Deals (${account.openDeals || 0})`,
-    `Contacts (${contacts.length})`,
+    `Contacts (${contactsTotal})`,
     "Notes",
     "Media",
   ];
@@ -294,8 +330,8 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
           <TabContentRenderer
             activeTab={activeTab}
             account={account}
-            contacts={contacts}
-            deals={deals}
+            contactsPage={contactsPage}
+            dealsPage={dealsPage}
             onContactsChanged={() => setContactsVersion((v) => v + 1)}
             onDealsChanged={handleDealsChanged}
           />
@@ -310,7 +346,7 @@ const AccountDetailsComponent = ({ account, onAccountUpdated }: AccountDetailsCo
           <CompanyInfoCard stats={companyStats} />
           <ContactInfoCard fields={contactFields} />
           <ManagerCard managerUserId={account.manager_user_id} />
-          <KeyContactsCard contacts={contacts} />
+          <KeyContactsCard contacts={keyContacts} total={contactsTotal} />
           {account.tags.length > 0 && (
             <TagGroupCard title="Tags" tags={account.tags} />
           )}

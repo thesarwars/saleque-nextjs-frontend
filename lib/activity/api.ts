@@ -182,10 +182,21 @@ export async function deleteActivity(id: string): Promise<void> {
 export async function listActivities(
   parentKind: "lead" | "account" | "deal" | "task",
   parentId: string,
-  params: { cursor?: string; limit?: number } = {}
+  params: {
+    /** Backend kind (e.g. "note", "email"). Filters server-side so `total` counts
+     *  only that kind — single-kind tabs must use this, never a client-side filter,
+     *  or their page count would be derived from the wrong population. */
+    kind?: string;
+    cursor?: string;
+    /** 0-based row offset for numbered-page pagination (mutually exclusive with cursor). */
+    offset?: number;
+    limit?: number;
+  } = {}
 ): Promise<{ items: ActivityUI[]; nextCursor: string | null; total: number }> {
   const qs = new URLSearchParams({ parent_kind: parentKind, parent_id: parentId });
+  if (params.kind) qs.set("kind", params.kind);
   if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
   if (params.limit) qs.set("limit", String(params.limit));
   const data = await apiFetch<ActivityListResponse>(`/activities?${qs.toString()}`);
   return {

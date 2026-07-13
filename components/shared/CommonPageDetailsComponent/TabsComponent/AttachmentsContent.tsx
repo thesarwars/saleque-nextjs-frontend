@@ -1,12 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { Download, Trash2, FileText, File, Loader2, AlertCircle, Paperclip } from "lucide-react";
+import React, { useCallback, useState } from "react";
+import { Download, Trash2, FileText, File, Loader2, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { listAttachments, detachAttachment, resolveAttachmentUrl, attachAttachments } from "@/lib/attachment/api";
 import { AttachmentPickerModal } from "@/components/shared/AttachmentUploader";
+import NumberedPagination from "@/components/shared/NumberedPagination";
+import { useRelatedPage } from "@/hooks/useRelatedPage";
 import type { Attachment } from "@/lib/attachment/types";
+
+// Page size for the attachments list on detail pages (project standard is
+// numbered pages, not load-more — see NumberedPagination/useRelatedPage).
+const PAGE_SIZE = 10;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -111,37 +117,25 @@ interface AttachmentsContentProps {
 }
 
 export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentProps) => {
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [attaching, setAttaching] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  // Incrementing this value triggers a re-fetch without calling setState in the effect body.
-  const [reloadTick, setReloadTick] = useState(0);
-  const reload = useCallback(() => setReloadTick((n) => n + 1), []);
 
-  // ── Inline fetch — matches the pattern used in tasks/list/page.tsx ────────────
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    setError(null);
-    listAttachments({ parent_kind: parentKind, parent_id: parentId })
-      .then((res) => {
-        if (cancelled) return;
-        setAttachments(res.items);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setAttachments([]);
-        setLoading(false);
-        setError(err instanceof Error ? err.message : "Failed to load attachments.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [parentKind, parentId, reloadTick]);
+  // Call sites define the fetcher inline; useRelatedPage holds it in a ref so
+  // identity changes here don't retrigger the fetch effect.
+  const fetchPage = useCallback(
+    (offset: number, limit: number) =>
+      listAttachments({ parent_kind: parentKind, parent_id: parentId, offset, limit }),
+    [parentKind, parentId]
+  );
+  const {
+    items: attachments,
+    total,
+    page,
+    totalPages,
+    loading,
+    setPage,
+    refetch,
+  } = useRelatedPage(fetchPage, PAGE_SIZE, `${parentKind}:${parentId}`, "Failed to load attachments.");
 
   // ── Confirm from picker modal ────────────────────────────────────────────────
   const handlePickerConfirm = useCallback(
@@ -150,7 +144,7 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
       setAttaching(true);
       try {
         await attachAttachments(ids, parentKind, parentId, "doc");
-        reload();
+        refetch();
         toast.success(`${ids.length} file${ids.length > 1 ? "s" : ""} attached.`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to attach files.");
@@ -158,7 +152,7 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
         setAttaching(false);
       }
     },
-    [parentKind, parentId, reload]
+    [parentKind, parentId, refetch]
   );
 
   // ── Detach from this record (keeps the universal workspace file) ─────────────
@@ -167,12 +161,12 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
       try {
         await detachAttachment(id, parentKind, parentId);
         toast.success("Attachment removed from this record.");
-        reload();
+        refetch();
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to remove attachment.");
       }
     },
-    [parentKind, parentId, reload]
+    [parentKind, parentId, refetch]
   );
 
   // ── Render ───────────────────────────────────────────────────────────────────
@@ -183,7 +177,7 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
           Attachments
         </h2>
         <span className="text-xs text-muted-foreground font-medium">
-          {loading ? "Loading…" : `${attachments.length} file${attachments.length !== 1 ? "s" : ""}`}
+          {loading ? "Loading…" : `${total} file${total !== 1 ? "s" : ""}`}
         </span>
       </div>
 
@@ -217,18 +211,6 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
             <Loader2 className="w-5 h-5 animate-spin mr-2" />
             <span className="text-sm">Loading attachments…</span>
           </div>
-        ) : error ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
-            <AlertCircle className="w-6 h-6 text-red-400" />
-            <p className="text-sm">{error}</p>
-            <button
-              type="button"
-              onClick={reload}
-              className="text-xs text-blue-500 hover:text-blue-400 font-medium"
-            >
-              Retry
-            </button>
-          </div>
         ) : attachments.length === 0 ? (
           <div className="py-16 text-center text-muted-foreground italic font-medium text-sm">
             No attachments yet
@@ -241,6 +223,14 @@ export const AttachmentsContent = ({ parentKind, parentId }: AttachmentsContentP
           </div>
         )}
       </div>
+
+      <NumberedPagination
+        page={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        disabled={loading}
+        className="pb-2"
+      />
 
       {/* Media library picker modal */}
       <AttachmentPickerModal

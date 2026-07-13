@@ -1,16 +1,20 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Loader2, AlertCircle } from "lucide-react";
+import React, { useCallback } from "react";
+import { Loader2 } from "lucide-react";
 import Plus from "@/public/assets/saleque-icons/Plus";
 import type { Activity as ActivityUI } from "@/components/shared/CommonPageDetailsComponent/types";
 import { listActivities } from "@/lib/activity/api";
+import { useRelatedPage } from "@/hooks/useRelatedPage";
+import NumberedPagination from "@/components/shared/NumberedPagination";
 import EmailItem from "./EmailItem";
 
 interface EmailContentProps {
   parentKind: string;
   parentId: string;
 }
+
+const EMAILS_PAGE_SIZE = 10;
 
 /** Strip HTML tags so the inbox-style preview shows clean text, not raw markup. */
 function htmlToText(html: string): string {
@@ -20,33 +24,25 @@ function htmlToText(html: string): string {
 }
 
 const EmailContentInner = ({ parentKind, parentId }: EmailContentProps) => {
-  const [emails, setEmails] = useState<ActivityUI[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Same data source as the Overview timeline (GET /activities), server-side
+  // filtered to the "email" kind (STORY-038 inbound email ingestion) so `total`
+  // reflects the email count only, not every activity kind.
+  const fetchEmailsPage = useCallback(
+    (offset: number, limit: number) =>
+      listActivities(parentKind as "lead" | "account" | "deal" | "task", parentId, {
+        kind: "email",
+        offset,
+        limit,
+      }),
+    [parentKind, parentId]
+  );
 
-  // Same data source as the Overview timeline (GET /activities) — filtered
-  // client-side to the "email" kind (STORY-038 inbound email ingestion).
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    setError(null);
-    listActivities(parentKind as "lead" | "account" | "deal" | "task", parentId, { limit: 50 })
-      .then((res) => {
-        if (cancelled) return;
-        setEmails(res.items.filter((a) => a.type === "Email"));
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setEmails([]);
-        setLoading(false);
-        setError(err instanceof Error ? err.message : "Failed to load emails.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [parentKind, parentId]);
+  const { items: emails, page, totalPages, loading, setPage } = useRelatedPage<ActivityUI>(
+    fetchEmailsPage,
+    EMAILS_PAGE_SIZE,
+    parentId,
+    "Failed to load emails."
+  );
 
   return (
     <div className="flex flex-col gap-5 h-full">
@@ -65,11 +61,6 @@ const EmailContentInner = ({ parentKind, parentId }: EmailContentProps) => {
           <div className="flex items-center justify-center py-16 text-muted-foreground">
             <Loader2 className="w-5 h-5 animate-spin mr-2" />
             <span className="text-sm">Loading emails…</span>
-          </div>
-        ) : error ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
-            <AlertCircle className="w-6 h-6 text-red-400" />
-            <p className="text-sm">{error}</p>
           </div>
         ) : emails.length > 0 ? (
           emails.map((email) => (
@@ -93,6 +84,9 @@ const EmailContentInner = ({ parentKind, parentId }: EmailContentProps) => {
           </div>
         )}
       </div>
+
+      {/* Numbered pagination */}
+      <NumberedPagination page={page} totalPages={totalPages} onPageChange={setPage} disabled={loading} />
     </div>
   );
 };

@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Lead } from "@/lib/lead/types";
 import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
 import { AddLeadModal } from "@/components/modules/dashboard/LeadsComponent/AddLeadModal/AddLeadModal";
+import NumberedPagination from "@/components/shared/NumberedPagination";
 import { cn } from "@/lib/utils";
 
 const getStatusColor = (status: string) => {
@@ -20,11 +21,24 @@ const getStatusColor = (status: string) => {
 
 interface AccountContactsContentProps {
   accountId: string;
+  /** The current page's contacts — not the full set; `total` is the true count. */
   contacts: Lead[];
   onContactsChanged: () => void;
+  page: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+  loading?: boolean;
 }
 
-const AccountContactsContentInner = ({ accountId, contacts, onContactsChanged }: AccountContactsContentProps) => {
+const AccountContactsContentInner = ({
+  accountId,
+  contacts,
+  onContactsChanged,
+  page,
+  totalPages,
+  onPageChange,
+  loading = false,
+}: AccountContactsContentProps) => {
   return (
     <div className="flex flex-col gap-5 h-full">
       <div className="flex items-center justify-between px-1">
@@ -68,6 +82,14 @@ const AccountContactsContentInner = ({ accountId, contacts, onContactsChanged }:
           </div>
         )}
       </div>
+
+      <NumberedPagination
+        page={page}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+        disabled={loading}
+        className="pb-2"
+      />
     </div>
   );
 };

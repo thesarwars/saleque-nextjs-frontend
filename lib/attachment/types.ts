@@ -91,5 +91,7 @@ export interface ListAttachmentsParams {
   uploaded_by?: string;
   is_temporary?: boolean;
   cursor?: string;
+  /** 0-based row offset for numbered-page pagination (mutually exclusive with cursor). */
+  offset?: number;
   limit?: number;
 }

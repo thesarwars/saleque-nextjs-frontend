@@ -3,10 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import type { Deal } from "@/lib/deal/types";
+import NumberedPagination from "@/components/shared/NumberedPagination";
 
 interface DealsContentProps {
+  /** The current page's deals — not the full set. */
   deals: Deal[];
   onAddDeal?: () => void;
+  page: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+  loading?: boolean;
 }
 
 const formatAmount = (amount: number, currency: string) => {
@@ -29,7 +35,14 @@ const getPriorityColor = (priority: string) => {
   }
 };
 
-const DealsContentInner = ({ deals, onAddDeal }: DealsContentProps) => {
+const DealsContentInner = ({
+  deals,
+  onAddDeal,
+  page,
+  totalPages,
+  onPageChange,
+  loading = false,
+}: DealsContentProps) => {
   return (
     <div className="flex flex-col gap-5 h-full">
       <div className="flex items-center justify-between px-1">
@@ -89,6 +102,14 @@ const DealsContentInner = ({ deals, onAddDeal }: DealsContentProps) => {
           </div>
         )}
       </div>
+
+      <NumberedPagination
+        page={page}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+        disabled={loading}
+        className="pb-2"
+      />
     </div>
   );
 };

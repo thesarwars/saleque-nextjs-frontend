@@ -193,6 +193,7 @@ export async function listAttachments(
   if (params.is_temporary !== undefined)
     qs.set("is_temporary", String(params.is_temporary));
   if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
   if (params.limit !== undefined) qs.set("limit", String(params.limit));
 
   const query = qs.toString();

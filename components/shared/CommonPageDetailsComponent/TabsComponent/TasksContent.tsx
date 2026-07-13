@@ -1,14 +1,19 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect } from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle } from "lucide-react";
-import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listTasks } from "@/lib/task/api";
 import type { Task } from "@/lib/task/types";
 import { AddTaskModal } from "@/components/modules/dashboard/TasksComponent/AddTaskModal/AddTaskModal";
+import NumberedPagination from "@/components/shared/NumberedPagination";
+import { useRelatedPage } from "@/hooks/useRelatedPage";
 import Plus from "@/public/assets/saleque-icons/Plus";
+
+// Page size for the tasks list on detail pages (project standard is numbered
+// pages, not load-more — see NumberedPagination/useRelatedPage).
+const PAGE_SIZE = 10;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -111,44 +116,26 @@ interface TasksContentProps {
 }
 
 const TasksContentInner = ({ parentKind, parentId }: TasksContentProps) => {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  // Incrementing this value triggers a re-fetch without calling setState in the effect body.
-  const [reloadTick, setReloadTick] = useState(0);
-  const reload = useCallback(() => setReloadTick((n) => n + 1), []);
-
-  // ── Fetch tasks on mount / when parentKind|parentId|reloadTick change ─────────
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    setError(null);
-    listTasks({ parent_kind: parentKind, parent_id: parentId, limit: 50 })
-      .then((res) => {
-        if (cancelled) return;
-        setTasks(res.items);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setTasks([]);
-        setLoading(false);
-        const msg = err instanceof Error ? err.message : "Failed to load tasks.";
-        setError(msg);
-        toast.error(msg);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [parentKind, parentId, reloadTick]);
+  // Call sites define the fetcher inline; useRelatedPage holds it in a ref so
+  // identity changes here don't retrigger the fetch effect.
+  const fetchPage = useCallback(
+    (offset: number, limit: number) =>
+      listTasks({ parent_kind: parentKind, parent_id: parentId, offset, limit }),
+    [parentKind, parentId]
+  );
+  const { items: tasks, page, totalPages, loading, setPage, refetch } = useRelatedPage(
+    fetchPage,
+    PAGE_SIZE,
+    `${parentKind}:${parentId}`,
+    "Failed to load tasks."
+  );
 
   // Re-fetch when a task is created anywhere (AddTaskModal dispatches "data-refresh").
   useEffect(() => {
-    const handler = () => reload();
+    const handler = () => refetch();
     window.addEventListener("data-refresh", handler);
     return () => window.removeEventListener("data-refresh", handler);
-  }, [reload]);
+  }, [refetch]);
 
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
@@ -177,18 +164,6 @@ const TasksContentInner = ({ parentKind, parentId }: TasksContentProps) => {
             <Loader2 className="w-5 h-5 animate-spin mr-2" />
             <span className="text-sm">Loading tasks…</span>
           </div>
-        ) : error ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
-            <AlertCircle className="w-6 h-6 text-red-400" />
-            <p className="text-sm">{error}</p>
-            <button
-              type="button"
-              onClick={reload}
-              className="text-xs text-blue-500 hover:text-blue-400 font-medium"
-            >
-              Retry
-            </button>
-          </div>
         ) : tasks.length === 0 ? (
           <div className="py-20 text-center text-muted-foreground italic font-medium">
             No tasks yet
@@ -209,6 +184,14 @@ const TasksContentInner = ({ parentKind, parentId }: TasksContentProps) => {
           </div>
         )}
       </div>
+
+      <NumberedPagination
+        page={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        disabled={loading}
+        className="pb-2"
+      />
     </div>
   );
 };

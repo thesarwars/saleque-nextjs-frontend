@@ -14,6 +14,8 @@ import AddActivityModal from "../AddActivityModal";
 import { listActivities } from "@/lib/activity/api";
 import { listMembers } from "@/lib/workspace/api";
 import { getActiveWorkspaceId, getUserProfile } from "@/lib/auth/userProfile";
+import { useRelatedPage } from "@/hooks/useRelatedPage";
+import NumberedPagination from "@/components/shared/NumberedPagination";
 
 interface ActivityTimelineProps {
   timeline?: Activity[];
@@ -154,75 +156,54 @@ const ActivityTimelineInner = ({
   // When we have a parent context, we own pagination fully.
   const hasPaginationContext = Boolean(parentKind && parentId);
 
-  const [internalItems, setInternalItems] = useState<Activity[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  // initialLoading starts true when we have a parent context so the first
-  // render shows a spinner rather than the empty state.
-  const [initialLoading, setInitialLoading] = useState(hasPaginationContext);
+  // Fetches one numbered page (offset-driven, replaces rows). Falls back to an
+  // empty page when used without a parent context (legacy `timeline`-prop usage).
+  const fetchTimelinePage = useCallback(
+    async (offset: number, limit: number) => {
+      if (!parentKind || !parentId) return { items: [], total: 0 };
+      const res = await listActivities(parentKind, parentId, { offset, limit });
+      return { items: res.items, total: res.total };
+    },
+    [parentKind, parentId]
+  );
 
-  // Fetch page 1 (and replace all) when parentId changes or onActivityAdded fires.
-  // We key on a version number incremented by the parent's onActivityAdded callback
-  // which re-triggers the useEffect via the onActivityAdded wrapper below.
-  const [version, setVersion] = useState(0);
-
-  useEffect(() => {
-    if (!hasPaginationContext || !parentKind || !parentId) return;
-    let cancelled = false;
-    listActivities(parentKind, parentId, { limit: PAGE_SIZE })
-      .then((res) => {
-        if (cancelled) return;
-        setInternalItems(res.items);
-        setNextCursor(res.nextCursor);
-        setInitialLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) setInitialLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parentKind, parentId, version]);
+  const {
+    items: fetchedItems,
+    page,
+    totalPages,
+    loading: fetchLoading,
+    setPage,
+    refetch,
+  } = useRelatedPage<Activity>(
+    fetchTimelinePage,
+    PAGE_SIZE,
+    parentId ?? "",
+    "Failed to load activity."
+  );
 
   const handleActivityAdded = useCallback(() => {
-    // Refetch page 1 to pick up the new item, then cascade to parent.
-    setVersion((v) => v + 1);
+    // Jump back to page 1 so the newest item is visible, then refresh.
+    setPage(1);
+    refetch();
     onActivityAdded?.();
-  }, [onActivityAdded]);
+  }, [onActivityAdded, refetch, setPage]);
 
-  const handleLoadMore = useCallback(async () => {
-    if (!parentKind || !parentId || !nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const res = await listActivities(parentKind, parentId, {
-        cursor: nextCursor,
-        limit: PAGE_SIZE,
-      });
-      setInternalItems((prev) => [...prev, ...res.items]);
-      setNextCursor(res.nextCursor);
-    } catch {
-      // surface nothing; user can retry
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [parentKind, parentId, nextCursor, loadingMore]);
+  // Refetch after delete/edit — activities are server-rendered rows, not
+  // optimistically mutated, so both funnel through the same reload.
+  const handleDeleted = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
-  // Optimistic removal after delete
-  const handleDeleted = useCallback((id: string) => {
-    setInternalItems((prev) => prev.filter((a) => a.id !== id));
-  }, []);
-
-  // Refetch after inline edit
   const handleEdited = useCallback(() => {
-    setVersion((v) => v + 1);
-  }, []);
+    refetch();
+  }, [refetch]);
 
   const openModal = useCallback(() => setIsModalOpen(true), []);
   const closeModal = useCallback(() => setIsModalOpen(false), []);
 
   // Decide which items to display
-  const displayItems: Activity[] = hasPaginationContext ? internalItems : timeline;
+  const displayItems: Activity[] = hasPaginationContext ? fetchedItems : timeline;
+  const initialLoading = hasPaginationContext && fetchLoading;
 
   // T8: Group by UTC calendar day
   const groups = useMemo(() => groupByUtcDay(displayItems), [displayItems]);
@@ -346,18 +327,15 @@ const ActivityTimelineInner = ({
               </div>
             ))}
 
-            {/* T11: Show more button */}
-            {nextCursor && hasPaginationContext && (
+            {/* T11: Numbered pagination */}
+            {hasPaginationContext && (
               <div className="flex justify-center pt-2">
-                <button
-                  type="button"
-                  onClick={handleLoadMore}
-                  disabled={loadingMore}
-                  aria-label="Load more activities"
-                  className="px-6 h-9 rounded-xl border border-border/50 dark:border-white/10 text-xs font-bold text-muted-foreground hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-white/5 transition-all active:scale-95 disabled:opacity-60"
-                >
-                  {loadingMore ? "Loading…" : "Show more"}
-                </button>
+                <NumberedPagination
+                  page={page}
+                  totalPages={totalPages}
+                  onPageChange={setPage}
+                  disabled={fetchLoading}
+                />
               </div>
             )}
           </div>

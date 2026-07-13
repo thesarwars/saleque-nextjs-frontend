@@ -10,10 +10,13 @@ import { cn } from "@/lib/utils";
 const MAX_KEY_CONTACTS = 4;
 
 interface KeyContactsCardProps {
+  /** Already capped to the first MAX_KEY_CONTACTS by the caller. */
   contacts: Lead[];
+  /** The account's full contact count — `contacts` is only the first few. */
+  total: number;
 }
 
-const KeyContactsCardInner = ({ contacts }: KeyContactsCardProps) => {
+const KeyContactsCardInner = ({ contacts, total }: KeyContactsCardProps) => {
   const [isOpen, setIsOpen] = useState(true);
   const keyContacts = contacts.slice(0, MAX_KEY_CONTACTS);
 
@@ -24,7 +27,7 @@ const KeyContactsCardInner = ({ contacts }: KeyContactsCardProps) => {
         className="flex items-center gap-2 group cursor-pointer w-fit mb-6 select-none"
       >
         <h3 className="text-base font-bold text-foreground dark:text-white tracking-tight group-hover:text-blue-500 transition-colors">
-          Key Contacts {contacts.length > 0 && `(${contacts.length})`}
+          Key Contacts {total > 0 && `(${total})`}
         </h3>
         <CaretDown
           width={18}

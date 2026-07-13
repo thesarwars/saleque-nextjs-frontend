@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { Loader2, AlertCircle, Pencil, Trash2, X, Check } from "lucide-react";
+import React, { useCallback, useState } from "react";
+import { Loader2, Pencil, Trash2, X, Check } from "lucide-react";
 import { toast } from "sonner";
 import Plus from "@/public/assets/saleque-icons/Plus";
 import {
@@ -10,6 +10,8 @@ import {
   editActivity,
   deleteActivity,
 } from "@/lib/activity/api";
+import { useRelatedPage } from "@/hooks/useRelatedPage";
+import NumberedPagination from "@/components/shared/NumberedPagination";
 import type { Activity as ActivityUI } from "@/components/shared/CommonPageDetailsComponent/types";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -132,14 +134,9 @@ interface NotesContentProps {
   parentId: string;
 }
 
-export const NotesContent = ({ parentKind, parentId }: NotesContentProps) => {
-  const [notes, setNotes] = useState<ActivityUI[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  // Incrementing this value triggers a re-fetch without calling setState in the effect body.
-  const [reloadTick, setReloadTick] = useState(0);
-  const reload = useCallback(() => setReloadTick((n) => n + 1), []);
+const NOTES_PAGE_SIZE = 10;
 
+export const NotesContent = ({ parentKind, parentId }: NotesContentProps) => {
   // Composer state
   const [composerOpen, setComposerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -148,33 +145,26 @@ export const NotesContent = ({ parentKind, parentId }: NotesContentProps) => {
   const [editingNote, setEditingNote] = useState<ActivityUI | null>(null);
   const [editSaving, setEditSaving] = useState(false);
 
-  // ── Fetch notes on mount / when parentKind|parentId|reloadTick change ────────
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    setError(null);
-    listActivities(
-      parentKind as "lead" | "account" | "deal" | "task",
-      parentId,
-      { limit: 50 }
-    )
-      .then((res) => {
-        if (cancelled) return;
-        // Filter client-side: backend returns all activity kinds; we only display notes.
-        setNotes(res.items.filter((a) => a.type === "notes"));
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setNotes([]);
-        setLoading(false);
-        setError(err instanceof Error ? err.message : "Failed to load notes.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [parentKind, parentId, reloadTick]);
+  // Server-side "note" kind filter — `total` reflects the note count only, so
+  // numbered pagination is derived from the right population (not all activity kinds).
+  const fetchNotesPage = useCallback(
+    (offset: number, limit: number) =>
+      listActivities(parentKind as "lead" | "account" | "deal" | "task", parentId, {
+        kind: "note",
+        offset,
+        limit,
+      }),
+    [parentKind, parentId]
+  );
+
+  const {
+    items: notes,
+    page,
+    totalPages,
+    loading,
+    setPage,
+    refetch,
+  } = useRelatedPage<ActivityUI>(fetchNotesPage, NOTES_PAGE_SIZE, parentId, "Failed to load notes.");
 
   // ── Add note ──────────────────────────────────────────────────────────────────
   const handleAddNote = useCallback(
@@ -189,14 +179,14 @@ export const NotesContent = ({ parentKind, parentId }: NotesContentProps) => {
         });
         toast.success("Note added.");
         setComposerOpen(false);
-        reload();
+        refetch();
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to add note.");
       } finally {
         setSaving(false);
       }
     },
-    [parentKind, parentId, reload]
+    [parentKind, parentId, refetch]
   );
 
   // ── Edit note ─────────────────────────────────────────────────────────────────
@@ -208,14 +198,14 @@ export const NotesContent = ({ parentKind, parentId }: NotesContentProps) => {
         await editActivity(editingNote.id, { body });
         toast.success("Note updated.");
         setEditingNote(null);
-        reload();
+        refetch();
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to update note.");
       } finally {
         setEditSaving(false);
       }
     },
-    [editingNote, reload]
+    [editingNote, refetch]
   );
 
   // ── Delete note ───────────────────────────────────────────────────────────────
@@ -225,12 +215,12 @@ export const NotesContent = ({ parentKind, parentId }: NotesContentProps) => {
       try {
         await deleteActivity(id);
         toast.success("Note deleted.");
-        reload();
+        refetch();
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to delete note.");
       }
     },
-    [reload]
+    [refetch]
   );
 
   // ── Render ────────────────────────────────────────────────────────────────────
@@ -269,18 +259,6 @@ export const NotesContent = ({ parentKind, parentId }: NotesContentProps) => {
             <Loader2 className="w-5 h-5 animate-spin mr-2" />
             <span className="text-sm">Loading notes…</span>
           </div>
-        ) : error ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
-            <AlertCircle className="w-6 h-6 text-red-400" />
-            <p className="text-sm">{error}</p>
-            <button
-              type="button"
-              onClick={reload}
-              className="text-xs text-blue-500 hover:text-blue-400 font-medium"
-            >
-              Retry
-            </button>
-          </div>
         ) : notes.length === 0 && !composerOpen ? (
           <div className="py-20 text-center text-muted-foreground italic font-medium">
             No notes added yet
@@ -310,6 +288,9 @@ export const NotesContent = ({ parentKind, parentId }: NotesContentProps) => {
           </div>
         )}
       </div>
+
+      {/* Numbered pagination */}
+      <NumberedPagination page={page} totalPages={totalPages} onPageChange={setPage} disabled={loading} />
     </div>
   );
 };
