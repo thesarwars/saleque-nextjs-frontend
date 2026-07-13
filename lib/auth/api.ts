@@ -3,7 +3,6 @@ import type {
   ApiErrorBody,
   LoginResponse,
   OAuthStartResponse,
-  RefreshResponse,
   SessionsResponse,
   SignupResponse,
   UserProfile,
@@ -85,10 +84,6 @@ export function signup(payload: {
     method: "POST",
     body: JSON.stringify(payload),
   });
-}
-
-export function refreshTokens() {
-  return authFetch<RefreshResponse>("/refresh", { method: "POST" });
 }
 
 export function logout(accessToken: string) {

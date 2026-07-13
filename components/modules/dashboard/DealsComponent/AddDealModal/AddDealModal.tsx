@@ -18,6 +18,8 @@ import { listPipelines } from "@/lib/pipeline/api"
 import { usePermission } from "@/lib/permissions/usePermission"
 import type { Pipeline } from "@/lib/pipeline/types"
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 /** Prefill values seeded from convert-to-deal (all fields optional). */
 export interface DealPrefill {
     /** Deal title — maps from lead full_name */
@@ -159,6 +161,16 @@ export const AddDealModal = ({
             return
         }
 
+        // Collect dynamic custom-field values into a {custom_field_id: value} map;
+        // required fields are enforced by the backend on create.
+        const customFields: Record<string, unknown> = {}
+        dynamicFields.forEach((field) => {
+            if (!UUID_RE.test(field.id)) return
+            const val = data[`custom_${field.id}`]
+            if (val === undefined || val === "" || val === null) return
+            customFields[field.id] = val
+        })
+
         setSubmitting(true)
         try {
             const deal = await createDeal({
@@ -175,6 +187,7 @@ export const AddDealModal = ({
                 // format in local time so the user's chosen day isn't shifted by the UTC offset.
                 close_date: data.closedDate ? format(new Date(data.closedDate), "yyyy-MM-dd") : undefined,
                 win_probability: data.probability ? parseFloat(data.probability) : undefined,
+                ...(Object.keys(customFields).length > 0 ? { custom_fields: customFields } : {}),
             })
 
             // Attach tags

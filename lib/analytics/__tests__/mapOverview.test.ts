@@ -53,6 +53,8 @@ function makeRaw(
       new_leads: { current: 50, previous: 45, delta: 5 },
       conversion_rate: { current: 20.0, previous: 17.8, delta: 2.2 },
     },
+    periodStart: "2026-06-01T00:00:00Z",
+    periodEnd: "2026-07-01T00:00:00Z",
     revenueSeries: {
       points: [
         { date: "2026-06-01", amount_cents: 150000 },

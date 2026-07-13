@@ -119,8 +119,6 @@ export interface Notification {
   isUnread: boolean;
 }
 
-export type UnreadCount = number;
-
 // ─── Mapper ──────────────────────────────────────────────────────────────────
 
 export function toNotificationUI(r: NotificationApiResponse): Notification {

@@ -44,6 +44,7 @@ export interface CustomFieldUpdatePayload {
   name?: string;
   field_type?: CustomFieldApiResponse["field_type"];
   is_required?: boolean;
+  applies_to?: string[];
   options?: string[];
   // Opt-in to nulling existing values when removing a select option (backend
   // returns 409 without it). See STORY-040.

@@ -164,6 +164,16 @@ function AnalyticsPageContent() {
   const rateTrend = kpis ? buildRateTrend(kpis.conversionRate.delta) : "";
   const ratePositive = (kpis?.conversionRate.delta ?? 0) >= 0;
 
+  // Drill-down links carry the range's resolved [start, end) so the destination
+  // list filters to exactly what the tile counts. Fall back to the plain list
+  // until the overview (with its bounds) has loaded.
+  const dealsClosedHref = overview
+    ? `/deals/list?won_from=${encodeURIComponent(overview.periodStart)}&won_to=${encodeURIComponent(overview.periodEnd)}`
+    : "/deals/list";
+  const newLeadsHref = overview
+    ? `/leads/list?created_from=${encodeURIComponent(overview.periodStart)}&created_to=${encodeURIComponent(overview.periodEnd)}`
+    : "/leads/list";
+
   return (
     <div className="space-y-6 p-6 bg-[#fefeff] dark:bg-transparent">
       {/* Header */}
@@ -237,11 +247,11 @@ function AnalyticsPageContent() {
               icon={<Dollar className="w-5 h-5" />}
             />
             {/*
-              navigation-only for MVP; query-param stage/range filtering on the deals list
-              is a tracked follow-up (the list page doesn't read useSearchParams yet).
-              NOTE: "Deals Closed" = WON deals. "Deal Closed" was a typo — fixed.
+              Drill-down: "Deals Closed" = WON deals in the selected range. The
+              deals list reproduces the KPI with won_from/won_to (win stage +
+              closed_at), so the filtered total equals this tile.
             */}
-            <Link href="/deals/list" className="block cursor-pointer">
+            <Link href={dealsClosedHref} className="block cursor-pointer">
               <AnalyticsCard
                 title="Deals Closed"
                 value={dealsValue}
@@ -250,11 +260,8 @@ function AnalyticsPageContent() {
                 icon={<Deals className="w-5 h-5" />}
               />
             </Link>
-            {/*
-              navigation-only for MVP; query-param range filtering on the leads list
-              is a tracked follow-up (the list page doesn't read useSearchParams yet).
-            */}
-            <Link href="/leads/list" className="block cursor-pointer">
+            {/* Drill-down: "New Leads" = leads created in the selected range. */}
+            <Link href={newLeadsHref} className="block cursor-pointer">
               <AnalyticsCard
                 title="New Leads"
                 value={leadsValue}

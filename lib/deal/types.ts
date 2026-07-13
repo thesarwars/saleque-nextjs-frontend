@@ -208,6 +208,8 @@ export interface DealCreatePayload {
   account_id?: string | null;
   linked_lead_id?: string | null;
   owner_user_id?: string | null;
+  /** {custom_field_id: value} map — required fields are enforced by the backend on create. */
+  custom_fields?: Record<string, unknown>;
 }
 
 export interface DealUpdatePayload {

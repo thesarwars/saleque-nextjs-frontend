@@ -186,6 +186,8 @@ export interface TaskCreatePayload {
   recurring_rule?: string | null;
   recurrence_enabled?: boolean;
   recurrence_spawn_on?: RecurrenceSpawnOn;
+  /** {custom_field_id: value} map — required fields are enforced by the backend on create. */
+  custom_fields?: Record<string, unknown>;
 }
 
 export interface TaskUpdatePayload {

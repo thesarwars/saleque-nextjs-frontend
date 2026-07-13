@@ -137,6 +137,8 @@ export interface LeadCreatePayload {
   next_action?: string;
   image_url?: string;
   account_id?: string;
+  /** {custom_field_id: value} map — required fields are enforced by the backend on create. */
+  custom_fields?: Record<string, unknown>;
 }
 
 export interface LeadUpdatePayload {

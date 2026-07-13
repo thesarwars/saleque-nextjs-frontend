@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -100,6 +101,15 @@ function IntegrationLogo({ kind }: { kind: IntegrationCardData["kind"] }) {
   return <GoogleLogo />;
 }
 
+// Non-connectable integrations are managed from another settings page rather
+// than via Connect/Disconnect here.
+const MANAGE_LINKS: Partial<
+  Record<IntegrationCardData["kind"], { href: string; label: string }>
+> = {
+  stripe: { href: "/settings/billing", label: "Manage in Billing" },
+  google: { href: "/settings/profile", label: "Manage in Profile" },
+};
+
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface Props {
@@ -115,8 +125,12 @@ interface Props {
  * Displays: logo, name, category, status badge, description, external account
  * name (when connected), and action buttons (connect/disconnect, gated by RBAC).
  *
+ * Non-connectable integrations (Stripe, Google) are managed from another
+ * settings page and render a "Manage in <place>" link instead of
+ * Connect/Disconnect, regardless of their connected status.
+ *
  * For Slack (when connected) and Stripe, a "Details" toggle expands an inline
- * config panel. Google (coming_soon) has no actions or config.
+ * config panel. Google has no details panel.
  */
 export default function IntegrationCardView({ card, onRefresh }: Props) {
   const [expanded, setExpanded] = useState(false);
@@ -233,7 +247,7 @@ export default function IntegrationCardView({ card, onRefresh }: Props) {
         {/* Action row */}
         <div className="flex items-center gap-2 flex-wrap pt-1">
           {isComingSoon ? (
-            /* Google — coming soon; no actions */
+            /* Kept for safety; no card currently uses "coming_soon" status. */
             <Button
               variant="outline"
               size="sm"
@@ -242,34 +256,13 @@ export default function IntegrationCardView({ card, onRefresh }: Props) {
             >
               Coming soon
             </Button>
-          ) : isConnected ? (
-            /* Connected: Disconnect button (gated) */
-            <Can perm="manage:integration:workspace">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleDisconnect()}
-                disabled={disconnecting}
-                className="text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/40 dark:hover:bg-rose-950/20"
-              >
-                {disconnecting ? "Disconnecting…" : "Disconnect"}
-              </Button>
-            </Can>
-          ) : card.connectable ? (
-            /* Disconnected + connectable: Connect button (gated) */
-            <Can perm="manage:integration:workspace">
-              <Button
-                size="sm"
-                onClick={() => void handleConnect()}
-                disabled={connecting}
-                className="bg-foreground text-background dark:bg-white dark:text-black hover:opacity-90"
-              >
-                {connecting ? "Connecting…" : "Connect"}
-              </Button>
-            </Can>
-          ) : (
-            /* Not connectable (Stripe): upgrade/locked affordance */
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          ) : !card.connectable ? (
+            /* Not connectable (Stripe/Google): managed elsewhere — never
+               shows Connect/Disconnect, regardless of connected status. */
+            <Link
+              href={MANAGE_LINKS[card.kind]?.href ?? "/settings"}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline underline-offset-2"
+            >
               <svg
                 className="w-3.5 h-3.5"
                 fill="none"
@@ -284,8 +277,33 @@ export default function IntegrationCardView({ card, onRefresh }: Props) {
                   d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
                 />
               </svg>
-              Managed via billing
-            </span>
+              {MANAGE_LINKS[card.kind]?.label ?? "Manage"}
+            </Link>
+          ) : isConnected ? (
+            /* Connected: Disconnect button (gated) */
+            <Can perm="manage:integration:workspace">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleDisconnect()}
+                disabled={disconnecting}
+                className="text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/40 dark:hover:bg-rose-950/20"
+              >
+                {disconnecting ? "Disconnecting…" : "Disconnect"}
+              </Button>
+            </Can>
+          ) : (
+            /* Disconnected + connectable: Connect button (gated) */
+            <Can perm="manage:integration:workspace">
+              <Button
+                size="sm"
+                onClick={() => void handleConnect()}
+                disabled={connecting}
+                className="bg-foreground text-background dark:bg-white dark:text-black hover:opacity-90"
+              >
+                {connecting ? "Connecting…" : "Connect"}
+              </Button>
+            </Can>
           )}
 
           {/* Details toggle — Slack (connected) and Stripe */}

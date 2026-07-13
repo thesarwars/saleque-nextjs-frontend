@@ -2,10 +2,7 @@
 
 import React, { useState, useCallback } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
 import type { Deal } from "@/lib/deal/types";
-import { DealConflict } from "@/lib/deal/types";
-import { updateDeal } from "@/lib/deal/api";
 import { tdBase } from "@/components/shared/CommonPageComponent/TableComponent";
 import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
 import { cn } from "@/lib/utils";
@@ -301,54 +298,3 @@ const DealsTableRowInner = ({ item, stages, onStageChange }: DealsTableRowProps)
 };
 
 export const DealsTableRow = React.memo(DealsTableRowInner);
-
-// ─── Standalone stage-change handler factory ──────────────────────────────────
-// Exported so other tabs can use it without duplicating the logic.
-//
-// `updatedAtRef` mirrors the pattern in DealsKanbanBoard.tsx — a Map keyed by
-// deal id that stores the latest known `updatedAt` ISO string (== the ETag).
-// The ref is seeded from the deals array and updated after each successful save
-// so that a second inline edit on the same deal sends the correct If-Match.
-
-export function makeStageChangeHandler(
-  setDeals: React.Dispatch<React.SetStateAction<Deal[]>>,
-  updatedAtRef: React.MutableRefObject<Map<string, string>>
-) {
-  return async function handleStageChange(
-    dealId: string,
-    newStageId: string,
-    prevStageId: string
-  ): Promise<void> {
-    // Optimistic update
-    setDeals((prev) =>
-      prev.map((d) => (d.id === dealId ? { ...d, stageId: newStageId } : d))
-    );
-
-    // Thread the stored updatedAt as the If-Match header (lost-update protection).
-    const ifMatch = updatedAtRef.current.get(dealId);
-
-    try {
-      const updated = await updateDeal(dealId, { stage_id: newStageId }, ifMatch);
-      // Persist the new updatedAt so a subsequent edit on the same deal sends
-      // the correct ETag (mirrors DealsKanbanBoard.tsx updatedAtRef pattern).
-      updatedAtRef.current.set(dealId, updated.updatedAt);
-      // Merge the server response back so local state stays in sync.
-      setDeals((prev) =>
-        prev.map((d) => (d.id === dealId ? updated : d))
-      );
-    } catch (err) {
-      // Roll back optimistic update
-      setDeals((prev) =>
-        prev.map((d) => (d.id === dealId ? { ...d, stageId: prevStageId } : d))
-      );
-      if (err instanceof DealConflict) {
-        toast.error(
-          "Stage change conflict: another user changed this deal. The previous stage has been restored. Refresh to see the latest state.",
-          { duration: 6000 }
-        );
-      } else {
-        toast.error(err instanceof Error ? err.message : "Failed to update stage");
-      }
-    }
-  };
-}

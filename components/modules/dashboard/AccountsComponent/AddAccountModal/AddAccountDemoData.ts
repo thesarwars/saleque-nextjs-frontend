@@ -63,13 +63,3 @@ export const accountTagOptions = [
   "Tag 9",
   "Tag 10",
 ];
-
-export const customFieldsDemoData: TCustomField[] = [
-  { id: "annualRevenue", name: "Annual Revenue", type: "number" },
-  { id: "taxId", name: "Tax ID", type: "text" },
-  { id: "linkedin", name: "LinkedIn URL", type: "text" },
-  { id: "foundedYear", name: "Founded Year", type: "number" },
-  { id: "isPublic", name: "Public Company", type: "boolean" },
-  { id: "leadSource", name: "Original Source", type: "select", options: regionOptions },
-  { id: "lastMeeting", name: "Next Review Date", type: "date" },
-];

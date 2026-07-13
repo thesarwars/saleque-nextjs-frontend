@@ -11,7 +11,21 @@ export interface TCustomField {
   type: TCustomFieldType;
   isRequired: boolean;
   options?: TOption[];
+  /** Record types this field applies to — "lead" | "account" | "deal" | "task". */
+  appliesTo: string[];
 }
+
+export interface TAppliesToOption {
+  label: string;
+  value: string;
+}
+
+export const APPLIES_TO_OPTIONS: TAppliesToOption[] = [
+  { label: "Lead", value: "lead" },
+  { label: "Account", value: "account" },
+  { label: "Deal", value: "deal" },
+  { label: "Task", value: "task" },
+];
 
 export interface TFieldType {
   type: TCustomFieldType;

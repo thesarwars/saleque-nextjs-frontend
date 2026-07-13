@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { listLeads } from "@/lib/lead/api";
+import type { LeadSort } from "@/lib/lead/api";
 import type { Lead } from "@/lib/lead/types";
 
 interface Filters {
   status?: string;
   source?: string;
   q?: string;
+  sort?: LeadSort;
+  createdFrom?: string;
+  createdTo?: string;
 }
 
 export function useLeadsPagination(filters: Filters, pageSize: number) {
@@ -40,6 +44,13 @@ export function useLeadsPagination(filters: Filters, pageSize: number) {
 
   useEffect(() => {
     fetchFirst();
+  }, [fetchFirst]);
+
+  // Re-fetch when a lead is created anywhere (AddLeadModal dispatches "data-refresh").
+  useEffect(() => {
+    const handler = () => fetchFirst();
+    window.addEventListener("data-refresh", handler);
+    return () => window.removeEventListener("data-refresh", handler);
   }, [fetchFirst]);
 
   const loadMore = useCallback(async () => {

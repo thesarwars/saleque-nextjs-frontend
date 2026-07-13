@@ -83,7 +83,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
 /**
  * Maps a single raw (snake_case) search result item to the camelCase UI type.
  */
-export function mapItem(raw: SearchResultItemApiResponse): SearchResultItem {
+function mapItem(raw: SearchResultItemApiResponse): SearchResultItem {
   return {
     id: raw.id,
     recordId: raw.record_id,

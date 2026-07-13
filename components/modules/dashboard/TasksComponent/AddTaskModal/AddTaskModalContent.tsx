@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import TasksList from "@/public/assets/saleque-icons/TasksList"
 import { X } from "lucide-react"
 import type { UseAttachmentUploadReturn } from "@/hooks/useAttachmentUpload"
+import type { TCustomField } from "./AddTaskData"
 
 type TAddTaskModalContentProps = {
     onClose: () => void;
@@ -19,6 +20,9 @@ type TAddTaskModalContentProps = {
     attachmentUploader?: UseAttachmentUploadReturn;
     /** When true, hides the Related To select (the parent is already pre-linked via modal props). */
     hideRelatedTo?: boolean;
+    /** Custom-field state — omit to hide the custom-fields section (e.g. edit mode). */
+    dynamicFields?: TCustomField[];
+    setDynamicFields?: React.Dispatch<React.SetStateAction<TCustomField[]>>;
 }
 
 export const AddTaskModalContent = ({
@@ -31,6 +35,8 @@ export const AddTaskModalContent = ({
     showTags = true,
     attachmentUploader,
     hideRelatedTo = false,
+    dynamicFields,
+    setDynamicFields,
 }: TAddTaskModalContentProps) => {
     return (
         <div className="flex flex-col h-full max-h-[90vh]">
@@ -60,7 +66,13 @@ export const AddTaskModalContent = ({
                     {/* Vertical Divider Border */}
                     <div className="hidden md:block absolute left-1/2 top-4 bottom-4 w-px bg-border/50 dark:border-white/5 -translate-x-1/2" />
 
-                    <AddTaskForm showTags={showTags} attachmentUploader={attachmentUploader} hideRelatedTo={hideRelatedTo} />
+                    <AddTaskForm
+                        showTags={showTags}
+                        attachmentUploader={attachmentUploader}
+                        hideRelatedTo={hideRelatedTo}
+                        dynamicFields={dynamicFields}
+                        setDynamicFields={setDynamicFields}
+                    />
                 </div>
             </div>
 

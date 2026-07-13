@@ -67,7 +67,8 @@ export function resolveJobDownloadUrl(url: string | null): string | null {
 export async function previewImport(
   recordType: string,
   file: File,
-  noHeader = false
+  noHeader = false,
+  sheet?: string | null
 ): Promise<ImportPreviewResponse> {
   const token = getClientAccessToken()
   const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
@@ -75,6 +76,9 @@ export async function previewImport(
   const form = new FormData()
   form.append("file", file)
   form.append("no_header", noHeader ? "true" : "false")
+  // Omitted for CSV, and for the first preview of an XLSX — the backend then
+  // reads the first worksheet that has data.
+  if (sheet) form.append("sheet", sheet)
 
   let res = await fetch(`${API_PROXY_PREFIX}/${recordType}/import/preview`, {
     method: "POST",
@@ -120,6 +124,21 @@ export async function runImport(
   return apiFetch<JobEnqueueResponse>(`/${recordType}/import/run`, {
     method: "POST",
     body: JSON.stringify(body),
+  })
+}
+
+/**
+ * Run a failed import again with its stored file and mapping.
+ *
+ * The worker resumes after the rows an earlier attempt committed, so retrying a
+ * partially-imported job does not duplicate them.
+ */
+export async function retryImport(
+  recordType: string,
+  jobId: string
+): Promise<JobEnqueueResponse> {
+  return apiFetch<JobEnqueueResponse>(`/${recordType}/import/jobs/${jobId}/retry`, {
+    method: "POST",
   })
 }
 

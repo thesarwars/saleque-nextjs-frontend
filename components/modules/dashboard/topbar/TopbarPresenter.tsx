@@ -3,7 +3,6 @@
 
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { cn } from "@/lib/utils";
-import PlusCircle from "@/public/assets/saleque-icons/PlusCircle";
 import Coin from "@/public/assets/saleque-icons/Coin";
 import AIChatAAssitance from "@/public/assets/saleque-icons/AIChatAAssitance";
 import NotificationBell from "@/public/assets/saleque-icons/NotificationBell";
@@ -11,6 +10,7 @@ import Alarm from "@/public/assets/saleque-icons/Alarm";
 import { ProfileDropdown } from "./ProfileDropdown";
 import { NotificationDropdown } from "@/components/modules/dashboard/Notifications/NotificationDropdown";
 import { ReminderDropdown } from "@/components/modules/dashboard/Reminder/ReminderDropdown";
+import { QuickAddMenu } from "./QuickAddMenu";
 import { Sun, Moon } from "lucide-react";
 import type { Notification } from "@/lib/notification/types";
 
@@ -24,7 +24,6 @@ interface TopbarPresenterProps {
   isRemindersOpen: boolean;
   onToggleReminders: () => void;
   onCloseReminders: () => void;
-  theme?: string;
   onToggleTheme: () => void;
   /** Number of unread notifications; badge is hidden when 0 */
   unreadCount?: number;
@@ -57,9 +56,7 @@ export const TopbarPresenter = ({
 
       <div className="flex items-center gap-2">
         {/* Action Buttons */}
-        <button className="p-2.5 hover:bg-(--topbar-item-active) rounded-xl transition-colors">
-          <PlusCircle className="w-6 h-6 text-muted-foreground hover:text-foreground" />
-        </button>
+        <QuickAddMenu />
 
         <button className="flex items-center gap-2 px-4 py-2 bg-muted dark:bg-[#1d1d1d] text-foreground dark:text-white rounded-xl hover:bg-opacity-80 transition-all border border-transparent hover:border-border">
           <Coin className="w-6 h-6" />
@@ -93,7 +90,9 @@ export const TopbarPresenter = ({
           >
             <NotificationBell className="w-6 h-6 text-muted-foreground hover:text-foreground" />
             {unreadCount > 0 && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#576BFF] ring-1 ring-white dark:ring-[#040404]" />
+              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-[3px] flex items-center justify-center rounded-full bg-[#576BFF] ring-1 ring-white dark:ring-[#040404] text-[9px] font-bold leading-none text-white">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
             )}
           </button>
           <NotificationDropdown
