@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useMemo, useCallback, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { formatPeriodLabel } from "@/lib/analytics/period";
 import { toast } from "sonner";
 import { listDeals } from "@/lib/deal/api";
 import { listPipelines } from "@/lib/pipeline/api";
@@ -47,9 +48,19 @@ const EMPTY_FILTERS: DealsFilterState = {
 
 const DealsListPage = () => {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState<DealsFilterState>(EMPTY_FILTERS);
   const [sort, setSort] = useState<DealSortState>({ key: "updated_at", dir: "desc" });
+
+  // Analytics "Deals Closed" drill-down: won-in-range, seeded from the URL and
+  // shown as a removable chip. Kept out of DealsFilterState so it doesn't touch
+  // the filter dropdown; it only feeds the fetch + the pill.
+  const [period, setPeriod] = useState<{ from: string; to: string } | null>(() => {
+    const from = searchParams.get("won_from");
+    const to = searchParams.get("won_to");
+    return from && to ? { from, to } : null;
+  });
 
   const debouncedSearch = useDebounce(searchQuery, 400);
 
@@ -109,10 +120,12 @@ const DealsListPage = () => {
       tag: activeFilters.tag || undefined,
       close_date_from: activeFilters.closeDateFrom || undefined,
       close_date_to: activeFilters.closeDateTo || undefined,
+      won_from: period?.from,
+      won_to: period?.to,
       cursor,
       limit: PAGE_SIZE,
     }),
-    [debouncedSearch, activeFilters]
+    [debouncedSearch, activeFilters, period]
   );
 
   // First page — refetched whenever the filters/search change or a refresh fires.
@@ -165,12 +178,17 @@ const DealsListPage = () => {
   }, []);
 
   const handleFilterRemove = useCallback((key: string) => {
+    if (key === "period") {
+      setPeriod(null);
+      return;
+    }
     setActiveFilters((prev) => ({ ...prev, [key]: "" }));
   }, []);
 
   const handleReset = useCallback(() => {
     setSearchQuery("");
     setActiveFilters(EMPTY_FILTERS);
+    setPeriod(null);
     setSort({ key: "updated_at", dir: "desc" });
   }, []);
 
@@ -185,8 +203,9 @@ const DealsListPage = () => {
       { key: "tag",         label: activeFilters.tag         ? "Tag" : "" },
       { key: "closeDateFrom", label: activeFilters.closeDateFrom ? `From: ${activeFilters.closeDateFrom}` : "" },
       { key: "closeDateTo",   label: activeFilters.closeDateTo   ? `To: ${activeFilters.closeDateTo}` : "" },
+      { key: "period",        label: period ? `Won: ${formatPeriodLabel(period.from, period.to)}` : "" },
     ].filter((f) => f.label);
-  }, [activeFilters, allStages]);
+  }, [activeFilters, allStages, period]);
 
   const isFiltered = activeFilterTags.length > 0;
 

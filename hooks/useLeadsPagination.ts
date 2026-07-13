@@ -11,6 +11,8 @@ interface Filters {
   source?: string;
   q?: string;
   sort?: LeadSort;
+  createdFrom?: string;
+  createdTo?: string;
 }
 
 export function useLeadsPagination(filters: Filters, pageSize: number) {

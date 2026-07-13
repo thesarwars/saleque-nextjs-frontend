@@ -8,7 +8,8 @@ import { useLeadsPagination } from "@/hooks/useLeadsPagination";
 import FilterTag from "@/components/shared/FilterTag";
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { formatPeriodLabel } from "@/lib/analytics/period";
 import ListIcon from "@/public/assets/saleque-icons/List";
 import GridIcon from "@/public/assets/saleque-icons/Grid";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
@@ -32,18 +33,29 @@ const SORT_OPTIONS: { value: LeadSort; label: string }[] = [
 
 const LeadsListPage = () => {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState({ status: "", source: "", tag: "" });
   const [pageSize, setPageSize] = useState(50);
   const [sort, setSort] = useState<LeadSort>("updated_at");
   const debouncedSearch = useDebounce(searchQuery, 400);
 
+  // Analytics "New Leads" drill-down: created-in-range, seeded from the URL and
+  // shown as a removable chip. Held in state so clearing it re-fetches.
+  const [period, setPeriod] = useState<{ from: string; to: string } | null>(() => {
+    const from = searchParams.get("created_from");
+    const to = searchParams.get("created_to");
+    return from && to ? { from, to } : null;
+  });
+
   const filters = useMemo(() => ({
     status: activeFilters.status || undefined,
     source: activeFilters.source || undefined,
     q: debouncedSearch || undefined,
     sort,
-  }), [activeFilters.status, activeFilters.source, debouncedSearch, sort]);
+    createdFrom: period?.from,
+    createdTo: period?.to,
+  }), [activeFilters.status, activeFilters.source, debouncedSearch, sort, period]);
 
   const { leads, total, hasMore, loading, loadingMore, refetch, loadMore } =
     useLeadsPagination(filters, pageSize);
@@ -51,13 +63,19 @@ const LeadsListPage = () => {
   const handleFilterChange = (type: "status" | "source" | "tag", value: string) =>
     setActiveFilters((prev) => ({ ...prev, [type]: value }));
 
-  const handleFilterRemove = (key: string) =>
+  const handleFilterRemove = (key: string) => {
+    if (key === "period") {
+      setPeriod(null);
+      return;
+    }
     setActiveFilters((prev) => ({ ...prev, [key]: "" }));
+  };
 
   const activeFilterTags = [
     { key: "status", label: activeFilters.status },
     { key: "source", label: activeFilters.source },
     { key: "tag", label: activeFilters.tag },
+    ...(period ? [{ key: "period", label: `Created: ${formatPeriodLabel(period.from, period.to)}` }] : []),
   ].filter((f) => f.label);
 
   const filteredLeads = useMemo(() => {

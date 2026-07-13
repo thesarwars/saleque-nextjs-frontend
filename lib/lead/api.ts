@@ -57,6 +57,9 @@ export interface ListLeadsParams {
   ownerUserId?: string;
   accountId?: string;
   tagId?: string;
+  /** ISO datetimes — leads created in [createdFrom, createdTo); analytics drill-down. */
+  createdFrom?: string;
+  createdTo?: string;
   q?: string;
   sort?: LeadSort;
   cursor?: string;
@@ -70,6 +73,8 @@ export async function listLeads(params: ListLeadsParams = {}): Promise<{ items: 
   if (params.ownerUserId) qs.set("owner_user_id", params.ownerUserId);
   if (params.accountId) qs.set("account_id", params.accountId);
   if (params.tagId) qs.set("tag_id", params.tagId);
+  if (params.createdFrom) qs.set("created_from", params.createdFrom);
+  if (params.createdTo) qs.set("created_to", params.createdTo);
   if (params.q) qs.set("q", params.q);
   if (params.sort) qs.set("sort", params.sort);
   if (params.cursor) qs.set("cursor", params.cursor);

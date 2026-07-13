@@ -109,6 +109,9 @@ export interface ListDealsParams {
   close_date_from?: string;
   /** "YYYY-MM-DD" */
   close_date_to?: string;
+  /** ISO datetimes — deals won (closed_at) in [won_from, won_to); analytics drill-down. */
+  won_from?: string;
+  won_to?: string;
   q?: string;
   cursor?: string;
   limit?: number;
@@ -134,6 +137,8 @@ export async function listDeals(
   if (params.tag) qs.set("tag_id", params.tag);
   if (params.close_date_from) qs.set("close_date_from", params.close_date_from);
   if (params.close_date_to) qs.set("close_date_to", params.close_date_to);
+  if (params.won_from) qs.set("won_from", params.won_from);
+  if (params.won_to) qs.set("won_to", params.won_to);
   if (params.q) qs.set("q", params.q);
   if (params.cursor) qs.set("cursor", params.cursor);
   if (params.limit !== undefined) qs.set("limit", String(params.limit));

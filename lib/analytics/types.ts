@@ -89,6 +89,9 @@ export interface AnalyticsActivityItemApiResponse {
 export interface AnalyticsOverviewApiResponse {
   currency: string;
   kpis: KpisApiResponse;
+  /** UTC ISO datetimes — the resolved [start, end) of the selected range. */
+  periodStart: string;
+  periodEnd: string;
   revenueSeries: RevenueSeriesApiResponse;
   leadsBySource: LeadsBySourceItemApiResponse[];
   dealsByStage: DealsByStageItemApiResponse[];
@@ -171,6 +174,9 @@ export interface AnalyticsActivityItem {
 export interface AnalyticsOverview {
   currency: string;
   kpis: Kpis;
+  /** UTC ISO datetimes — passed to list drill-downs so the list total == the KPI. */
+  periodStart: string;
+  periodEnd: string;
   revenueSeries: RevenueSeries;
   leadsBySource: LeadsBySourceItem[];
   dealsByStage: DealsByStageItem[];
@@ -292,6 +298,8 @@ export function mapOverview(
   return {
     currency: raw.currency,
     kpis: mapKpis(raw.kpis),
+    periodStart: raw.periodStart,
+    periodEnd: raw.periodEnd,
     revenueSeries: mapRevenueSeries(raw.revenueSeries),
     leadsBySource: raw.leadsBySource.map(mapLeadsBySourceItem),
     dealsByStage: raw.dealsByStage.map(mapDealsByStageItem),
