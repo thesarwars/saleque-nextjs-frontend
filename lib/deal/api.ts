@@ -114,6 +114,8 @@ export interface ListDealsParams {
   won_to?: string;
   q?: string;
   cursor?: string;
+  /** 0-based row offset for numbered-page pagination (mutually exclusive with cursor). */
+  offset?: number;
   limit?: number;
 }
 
@@ -141,6 +143,7 @@ export async function listDeals(
   if (params.won_to) qs.set("won_to", params.won_to);
   if (params.q) qs.set("q", params.q);
   if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
   if (params.limit !== undefined) qs.set("limit", String(params.limit));
 
   const query = qs.toString();

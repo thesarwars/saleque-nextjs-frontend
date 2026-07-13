@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AccountsTable } from "@/components/modules/dashboard/AccountsComponent/AccountsTable";
 import { FilterDropdownItems } from "@/components/modules/dashboard/AccountsComponent/FilterDropdown";
 import useDebounce from "@/hooks/useDebounce";
-import { useAccountsPagination } from "@/hooks/useAccountsPagination";
+import { useAccountsPage } from "@/hooks/useAccountsPage";
 import FilterTag from "@/components/shared/FilterTag";
+import NumberedPagination from "@/components/shared/NumberedPagination";
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
 import { useRouter } from "next/navigation";
@@ -13,8 +14,7 @@ import ListIcon from "@/public/assets/saleque-icons/List";
 import GridIcon from "@/public/assets/saleque-icons/Grid";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
 import { CsvImportExportButton } from "@/components/modules/csv/CsvImportExportButton";
-import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { listTags } from "@/lib/tag/api";
 
 const accountTabs: TabOption<"list" | "grid">[] = [
   { id: "list", label: "List", icon: <ListIcon /> },
@@ -44,16 +44,52 @@ const AccountsListPage = () => {
   });
   const debouncedSearch = useDebounce(searchQuery, 400);
 
-  const query = useMemo(() => ({
+  // Tag filtering is server-side (by id), so map the selected tag name to its
+  // id (mirrors the leads tag-name → tagId resolution). Names are unique per
+  // workspace, so the map is unambiguous.
+  const [tagNameToId, setTagNameToId] = useState<Record<string, string>>({});
+  useEffect(() => {
+    listTags({ limit: 200 })
+      .then((res) => {
+        const map: Record<string, string> = {};
+        for (const t of res.items) map[t.name] = t.id;
+        setTagNameToId(map);
+      })
+      .catch(() => {});
+  }, []);
+
+  const filters = useMemo(() => ({
     status: activeFilters.status || undefined,
     industry: activeFilters.industry || undefined,
     segment: activeFilters.segment || undefined,
+    region: activeFilters.region || undefined,
+    tagId: activeFilters.tag ? tagNameToId[activeFilters.tag] : undefined,
     q: debouncedSearch || undefined,
     sort,
-  }), [activeFilters.status, activeFilters.industry, activeFilters.segment, debouncedSearch, sort]);
+  }), [activeFilters.status, activeFilters.industry, activeFilters.segment, activeFilters.region, activeFilters.tag, tagNameToId, debouncedSearch, sort]);
 
-  const { accounts, total, hasMore, loading, loadingMore, refetch, loadMore } =
-    useAccountsPagination(query, PAGE_SIZE);
+  const { accounts, total, page, totalPages, loading, setPage, refetch } =
+    useAccountsPage(filters, PAGE_SIZE);
+
+  // Row range shown for the current page, e.g. "51–100 of 1,579".
+  const rangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(page * PAGE_SIZE, total);
+
+  // Force a fresh reload after a background change (CSV import, cross-tab
+  // data-refresh, workspace switch). Mirrors useDealsPage/useTasksPage's page.
+  const reloadFromStart = useCallback(() => {
+    if (page !== 1) setPage(1);
+    else refetch();
+  }, [page, setPage, refetch]);
+
+  useEffect(() => {
+    window.addEventListener("data-refresh", reloadFromStart);
+    window.addEventListener("workspace-switched", reloadFromStart);
+    return () => {
+      window.removeEventListener("data-refresh", reloadFromStart);
+      window.removeEventListener("workspace-switched", reloadFromStart);
+    };
+  }, [reloadFromStart]);
 
   const handleFilterChange = (type: "status" | "industry" | "segment" | "region" | "tag", value: string) => {
     setActiveFilters((prev) => ({ ...prev, [type]: value }));
@@ -70,15 +106,6 @@ const AccountsListPage = () => {
     { key: "region",   label: activeFilters.region },
     { key: "tag",      label: activeFilters.tag },
   ].filter((f) => f.label);
-
-  // Region and tag aren't API list filters; apply them client-side
-  const filteredAccounts = useMemo(() => {
-    return accounts.filter((a) => {
-      if (activeFilters.region && a.region !== activeFilters.region) return false;
-      if (activeFilters.tag && !a.tags.includes(activeFilters.tag)) return false;
-      return true;
-    });
-  }, [accounts, activeFilters.region, activeFilters.tag]);
 
   return (
     <div className="h-full flex flex-col overflow-hidden p-4 lg:p-6">
@@ -98,7 +125,7 @@ const AccountsListPage = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <CsvImportExportButton recordType="accounts" onImportSuccess={refetch} />
+          <CsvImportExportButton recordType="accounts" onImportSuccess={reloadFromStart} />
 
           {/* Sort selector */}
           <select
@@ -138,36 +165,29 @@ const AccountsListPage = () => {
           <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
             Loading accounts...
           </div>
-        ) : filteredAccounts.length === 0 ? (
+        ) : accounts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground bg-muted/5 dark:bg-white/2 rounded-xl border border-dashed border-border/50">
             <p className="text-sm font-medium">No accounts found.</p>
           </div>
         ) : (
           <>
-            <AccountsTable accounts={filteredAccounts} onRefresh={refetch} />
+            <AccountsTable accounts={accounts} onRefresh={reloadFromStart} />
 
             {/* Pagination footer */}
             <div className="flex flex-col items-center gap-3 py-6">
+              <NumberedPagination
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                disabled={loading}
+              />
               <p className="text-xs text-muted-foreground">
-                Showing <span className="font-medium text-foreground dark:text-white">{filteredAccounts.length}</span>
+                Showing{" "}
+                <span className="font-medium text-foreground dark:text-white">{rangeStart.toLocaleString()}</span>
+                –<span className="font-medium text-foreground dark:text-white">{rangeEnd.toLocaleString()}</span>
                 {" "}of{" "}
-                <span className="font-medium text-foreground dark:text-white">{total}</span> accounts
+                <span className="font-medium text-foreground dark:text-white">{total.toLocaleString()}</span> accounts
               </p>
-              {hasMore && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={loadMore}
-                  disabled={loadingMore}
-                  className="h-8 px-6 dark:border-white/10"
-                >
-                  {loadingMore ? (
-                    <><Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />Loading…</>
-                  ) : (
-                    "Load more"
-                  )}
-                </Button>
-              )}
             </div>
           </>
         )}

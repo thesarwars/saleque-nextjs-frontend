@@ -1,20 +1,20 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { LeadsTable } from "@/components/modules/dashboard/LeadsComponent/LeadsTable";
 import { FilterDropdownItems } from "@/components/modules/dashboard/LeadsComponent/FilterDropdown";
 import useDebounce from "@/hooks/useDebounce";
-import { useLeadsPagination } from "@/hooks/useLeadsPagination";
+import { useLeadsPage } from "@/hooks/useLeadsPage";
 import FilterTag from "@/components/shared/FilterTag";
+import NumberedPagination from "@/components/shared/NumberedPagination";
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
 import { useRouter, useSearchParams } from "next/navigation";
 import { formatPeriodLabel } from "@/lib/analytics/period";
+import { listTags } from "@/lib/tag/api";
 import ListIcon from "@/public/assets/saleque-icons/List";
 import GridIcon from "@/public/assets/saleque-icons/Grid";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
-import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { LeadSort } from "@/lib/lead/api";
 
 const leadTabs: TabOption<"list" | "grid">[] = [
@@ -48,17 +48,31 @@ const LeadsListPage = () => {
     return from && to ? { from, to } : null;
   });
 
+  // Tag filtering is server-side (by id), so map the selected tag name to its id.
+  // Names are unique per workspace, so the map is unambiguous.
+  const [tagNameToId, setTagNameToId] = useState<Record<string, string>>({});
+  useEffect(() => {
+    listTags({ limit: 200 })
+      .then((res) => {
+        const map: Record<string, string> = {};
+        for (const t of res.items) map[t.name] = t.id;
+        setTagNameToId(map);
+      })
+      .catch(() => {});
+  }, []);
+
   const filters = useMemo(() => ({
     status: activeFilters.status || undefined,
     source: activeFilters.source || undefined,
+    tagId: activeFilters.tag ? tagNameToId[activeFilters.tag] : undefined,
     q: debouncedSearch || undefined,
     sort,
     createdFrom: period?.from,
     createdTo: period?.to,
-  }), [activeFilters.status, activeFilters.source, debouncedSearch, sort, period]);
+  }), [activeFilters.status, activeFilters.source, activeFilters.tag, tagNameToId, debouncedSearch, sort, period]);
 
-  const { leads, total, hasMore, loading, loadingMore, refetch, loadMore } =
-    useLeadsPagination(filters, pageSize);
+  const { leads, total, page, totalPages, loading, setPage, refetch } =
+    useLeadsPage(filters, pageSize);
 
   const handleFilterChange = (type: "status" | "source" | "tag", value: string) =>
     setActiveFilters((prev) => ({ ...prev, [type]: value }));
@@ -78,10 +92,9 @@ const LeadsListPage = () => {
     ...(period ? [{ key: "period", label: `Created: ${formatPeriodLabel(period.from, period.to)}` }] : []),
   ].filter((f) => f.label);
 
-  const filteredLeads = useMemo(() => {
-    if (!activeFilters.tag) return leads;
-    return leads.filter((l) => l.tags.includes(activeFilters.tag));
-  }, [leads, activeFilters.tag]);
+  // Row range shown for the current page, e.g. "51–100 of 1,579".
+  const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const rangeEnd = Math.min(page * pageSize, total);
 
   return (
     <div className="h-full flex flex-col overflow-hidden p-4 lg:p-6">
@@ -148,36 +161,29 @@ const LeadsListPage = () => {
           <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
             Loading leads...
           </div>
-        ) : filteredLeads.length === 0 ? (
+        ) : leads.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground bg-muted/5 dark:bg-white/2 rounded-xl border border-dashed border-border/50">
             <p className="text-sm font-medium">No leads found.</p>
           </div>
         ) : (
           <>
-            <LeadsTable leads={filteredLeads} onRefresh={refetch} />
+            <LeadsTable leads={leads} onRefresh={refetch} />
 
             {/* Pagination footer */}
             <div className="flex flex-col items-center gap-3 py-6">
+              <NumberedPagination
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                disabled={loading}
+              />
               <p className="text-xs text-muted-foreground">
-                Showing <span className="font-medium text-foreground dark:text-white">{filteredLeads.length}</span>
+                Showing{" "}
+                <span className="font-medium text-foreground dark:text-white">{rangeStart.toLocaleString()}</span>
+                –<span className="font-medium text-foreground dark:text-white">{rangeEnd.toLocaleString()}</span>
                 {" "}of{" "}
-                <span className="font-medium text-foreground dark:text-white">{total}</span> leads
+                <span className="font-medium text-foreground dark:text-white">{total.toLocaleString()}</span> leads
               </p>
-              {hasMore && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={loadMore}
-                  disabled={loadingMore}
-                  className="h-8 px-6 dark:border-white/10"
-                >
-                  {loadingMore ? (
-                    <><Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />Loading…</>
-                  ) : (
-                    "Load more"
-                  )}
-                </Button>
-              )}
             </div>
           </>
         )}

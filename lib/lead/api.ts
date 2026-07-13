@@ -63,6 +63,8 @@ export interface ListLeadsParams {
   q?: string;
   sort?: LeadSort;
   cursor?: string;
+  /** 0-based row offset for numbered-page pagination (mutually exclusive with cursor). */
+  offset?: number;
   limit?: number;
 }
 
@@ -78,6 +80,7 @@ export async function listLeads(params: ListLeadsParams = {}): Promise<{ items: 
   if (params.q) qs.set("q", params.q);
   if (params.sort) qs.set("sort", params.sort);
   if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
   if (params.limit) qs.set("limit", String(params.limit));
 
   const query = qs.toString();

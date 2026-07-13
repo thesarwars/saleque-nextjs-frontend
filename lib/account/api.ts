@@ -57,11 +57,14 @@ export interface ListAccountsParams {
   status?: string;
   industry?: string;
   segment?: string;
+  region?: string;
   ownerUserId?: string;
   tagId?: string;
   q?: string;
   sort?: "updated_at" | "name" | "last_activity";
   cursor?: string;
+  /** 0-based row offset for numbered-page pagination (mutually exclusive with cursor). */
+  offset?: number;
   limit?: number;
 }
 
@@ -72,11 +75,13 @@ export async function listAccounts(
   if (params.status) qs.set("status", params.status);
   if (params.industry) qs.set("industry", params.industry);
   if (params.segment) qs.set("segment", params.segment);
+  if (params.region) qs.set("region", params.region);
   if (params.ownerUserId) qs.set("owner_user_id", params.ownerUserId);
   if (params.tagId) qs.set("tag_id", params.tagId);
   if (params.q) qs.set("q", params.q);
   if (params.sort) qs.set("sort", params.sort);
   if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
   if (params.limit) qs.set("limit", String(params.limit));
 
   const query = qs.toString();
@@ -115,10 +120,11 @@ export async function deleteAccount(accountId: string): Promise<void> {
 
 export async function getAccountContacts(
   accountId: string,
-  params: { cursor?: string; limit?: number } = {}
+  params: { cursor?: string; offset?: number; limit?: number } = {}
 ): Promise<{ items: LeadType[]; nextCursor: string | null; total: number }> {
   const qs = new URLSearchParams();
   if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
   if (params.limit) qs.set("limit", String(params.limit));
   const query = qs.toString();
   const data = await apiFetch<{ items: LeadApiResponse[]; next_cursor: string | null; total: number }>(
@@ -133,10 +139,11 @@ export async function getAccountContacts(
 
 export async function getAccountDeals(
   accountId: string,
-  params: { cursor?: string; limit?: number } = {}
+  params: { cursor?: string; offset?: number; limit?: number } = {}
 ): Promise<{ items: Deal[]; nextCursor: string | null; total: number }> {
   const qs = new URLSearchParams();
   if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
   if (params.limit) qs.set("limit", String(params.limit));
   const query = qs.toString();
   const data = await apiFetch<{ items: DealApiResponse[]; next_cursor: string | null; total: number }>(

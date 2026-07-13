@@ -3,11 +3,9 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { formatPeriodLabel } from "@/lib/analytics/period";
-import { toast } from "sonner";
-import { listDeals } from "@/lib/deal/api";
 import { listPipelines } from "@/lib/pipeline/api";
-import type { Deal } from "@/lib/deal/types";
 import type { PipelineStatus } from "@/lib/pipeline/types";
+import { useDealsPage } from "@/hooks/useDealsPage";
 import { DealsListTab } from "@/components/modules/dashboard/DealsComponent/DealsListTab";
 import type { DealSortState } from "@/components/modules/dashboard/DealsComponent/DealsListTab";
 import {
@@ -18,6 +16,7 @@ import {
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
+import NumberedPagination from "@/components/shared/NumberedPagination";
 import KanbanViewIcon from "@/public/assets/saleque-icons/KanbanView";
 import ListIcon from "@/public/assets/saleque-icons/List";
 import FilterTag from "@/components/shared/FilterTag";
@@ -78,39 +77,11 @@ const DealsListPage = () => {
       });
   }, []);
 
-  // ── Fetch key encodes every filter + search + sort ─────────────────────────
+  // ── Filters passed to the page hook — encodes every filter + search + sort
+  //    input; any change resets pagination back to page 1. ───────────────────
 
-  const fetchKey = useMemo(
-    () =>
-      JSON.stringify({
-        q: debouncedSearch,
-        stage_id: activeFilters.stage,
-        pipeline_id: activeFilters.pipeline,
-        owner_user_id: activeFilters.owner,
-        priority: activeFilters.priority,
-        source: activeFilters.source,
-        tag: activeFilters.tag,
-        close_date_from: activeFilters.closeDateFrom,
-        close_date_to: activeFilters.closeDateTo,
-      }),
-    [debouncedSearch, activeFilters]
-  );
-
-  // ── Cursor pagination (STORY-018 parity) ────────────────────────────────────
-  // The backend GET /deals returns an opaque next_cursor; we accumulate pages and
-  // expose a "Load more". Changing any filter/search (fetchKey) or a refresh tick
-  // resets back to page 1.
-
-  const [deals, setDeals] = useState<Deal[]>([]);
-  const [total, setTotal] = useState(0);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [reloadTick, setReloadTick] = useState(0);
-
-  // Build query params from the current filters/search for a given cursor.
-  const buildParams = useCallback(
-    (cursor?: string) => ({
+  const filters = useMemo(
+    () => ({
       q: debouncedSearch || undefined,
       stage_id: activeFilters.stage || undefined,
       pipeline_id: activeFilters.pipeline || undefined,
@@ -122,54 +93,24 @@ const DealsListPage = () => {
       close_date_to: activeFilters.closeDateTo || undefined,
       won_from: period?.from,
       won_to: period?.to,
-      cursor,
-      limit: PAGE_SIZE,
     }),
     [debouncedSearch, activeFilters, period]
   );
 
-  // First page — refetched whenever the filters/search change or a refresh fires.
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    listDeals(buildParams())
-      .then((res) => {
-        if (cancelled) return;
-        setDeals(res.items);
-        setNextCursor(res.nextCursor);
-        setTotal(res.total);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setDeals([]);
-        setNextCursor(null);
-        setTotal(0);
-        setLoading(false);
-        toast.error(err instanceof Error ? err.message : "Failed to load deals");
-      });
-    return () => {
-      cancelled = true;
-    };
-    // fetchKey encodes every filter/search input that buildParams reads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchKey, reloadTick]);
+  const { deals, total, page, totalPages, loading, setPage, refetch } =
+    useDealsPage(filters, PAGE_SIZE);
 
-  const loadMore = useCallback(() => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    listDeals(buildParams(nextCursor))
-      .then((res) => {
-        setDeals((prev) => [...prev, ...res.items]);
-        setNextCursor(res.nextCursor);
-        setTotal(res.total);
-        setLoadingMore(false);
-      })
-      .catch((err) => {
-        setLoadingMore(false);
-        toast.error(err instanceof Error ? err.message : "Failed to load more deals");
-      });
-  }, [nextCursor, loadingMore, buildParams]);
+  // Row range shown for the current page, e.g. "26–50 of 214".
+  const rangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(page * PAGE_SIZE, total);
+
+  // Force a fresh reload after a background change (inline stage edit, CSV
+  // import, cross-tab data-refresh, workspace switch). Mirrors the old
+  // cursor-based reload, which always started over at page 1.
+  const reloadFromStart = useCallback(() => {
+    if (page !== 1) setPage(1);
+    else refetch();
+  }, [page, setPage, refetch]);
 
   // ── Filter handlers ────────────────────────────────────────────────────────
 
@@ -210,25 +151,21 @@ const DealsListPage = () => {
   const isFiltered = activeFilterTags.length > 0;
 
   // ── Callback when a stage change resolves (trigger background refetch) ───────
-
-  const handleDealUpdated = useCallback(() => {
-    // The list tab already merged locally; reload page 1 so the server state is
-    // consistent after navigation / refresh.
-    setReloadTick((t) => t + 1);
-  }, []);
+  // The list tab already merged locally; this just keeps the server state
+  // consistent after navigation / refresh.
+  const handleDealUpdated = reloadFromStart;
 
   // ── Reload when a deal is created/edited elsewhere (the layout's "Add Deal"
   //    modal dispatches `data-refresh`) or the workspace switches. ─────────────
 
   useEffect(() => {
-    const onRefresh = () => setReloadTick((t) => t + 1);
-    window.addEventListener("data-refresh", onRefresh);
-    window.addEventListener("workspace-switched", onRefresh);
+    window.addEventListener("data-refresh", reloadFromStart);
+    window.addEventListener("workspace-switched", reloadFromStart);
     return () => {
-      window.removeEventListener("data-refresh", onRefresh);
-      window.removeEventListener("workspace-switched", onRefresh);
+      window.removeEventListener("data-refresh", reloadFromStart);
+      window.removeEventListener("workspace-switched", reloadFromStart);
     };
-  }, []);
+  }, [reloadFromStart]);
 
   // ─────────────────────────────────────────────────────────────────────────────
 
@@ -245,7 +182,7 @@ const DealsListPage = () => {
         <div className="flex items-center gap-3">
           <CsvImportExportButton
             recordType="deals"
-            onImportSuccess={() => setReloadTick((t) => t + 1)}
+            onImportSuccess={reloadFromStart}
           />
 
           {/* Sort selector */}
@@ -320,19 +257,20 @@ const DealsListPage = () => {
             />
 
             {/* Pagination footer */}
-            <div className="flex flex-col items-center gap-2 py-6">
+            <div className="flex flex-col items-center gap-3 py-6">
+              <NumberedPagination
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                disabled={loading}
+              />
               <p className="text-xs text-muted-foreground">
-                Showing {deals.length} of {total}
+                Showing{" "}
+                <span className="font-medium text-foreground dark:text-white">{rangeStart.toLocaleString()}</span>
+                –<span className="font-medium text-foreground dark:text-white">{rangeEnd.toLocaleString()}</span>
+                {" "}of{" "}
+                <span className="font-medium text-foreground dark:text-white">{total.toLocaleString()}</span> deals
               </p>
-              {nextCursor && (
-                <button
-                  onClick={loadMore}
-                  disabled={loadingMore}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg border border-border dark:border-white/10 text-foreground dark:text-white hover:bg-muted dark:hover:bg-white/5 transition-all disabled:opacity-50"
-                >
-                  {loadingMore ? "Loading…" : "Load more"}
-                </button>
-              )}
             </div>
           </>
         )}

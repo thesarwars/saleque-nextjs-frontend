@@ -121,7 +121,11 @@ export interface ListTasksParams {
   due_at_from?: string;
   /** ISO datetime string */
   due_at_to?: string;
+  /** Substring search over task name + description. */
+  q?: string;
   cursor?: string;
+  /** 0-based row offset for numbered-page pagination (mutually exclusive with cursor). */
+  offset?: number;
   limit?: number;
 }
 
@@ -141,7 +145,9 @@ export async function listTasks(
   if (params.tag) qs.set("tag_id", params.tag);
   if (params.due_at_from) qs.set("due_at_from", params.due_at_from);
   if (params.due_at_to) qs.set("due_at_to", params.due_at_to);
+  if (params.q) qs.set("q", params.q);
   if (params.cursor) qs.set("cursor", params.cursor);
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
   if (params.limit !== undefined) qs.set("limit", String(params.limit));
 
   const query = qs.toString();

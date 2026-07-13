@@ -3,16 +3,15 @@
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { listTasks } from "@/lib/task/api";
-import type { Task } from "@/lib/task/types";
-import { listPipelines } from "@/lib/pipeline/api";
+import { useTasksPage } from "@/hooks/useTasksPage";
 import type { PipelineStatus } from "@/lib/pipeline/types";
+import { listPipelines } from "@/lib/pipeline/api";
 import { TasksListTab } from "@/components/modules/dashboard/TasksComponent/TasksListTab";
 import { TasksFilterDropdownItems } from "@/components/modules/dashboard/TasksComponent/TasksFilterDropdown";
 import { PageActionToolbar } from "@/components/shared/CommonPageComponent/PageActionToolbar";
 import { ReuseableFilterDropdown } from "@/components/shared/CommonPageComponent/ReuseableFilterDropdown";
 import { PageTabsComponent, TabOption } from "@/components/shared/CommonPageComponent/PageTabsComponent";
+import NumberedPagination from "@/components/shared/NumberedPagination";
 import KanbanViewIcon from "@/public/assets/saleque-icons/KanbanView";
 import ListIcon from "@/public/assets/saleque-icons/List";
 import FilterTag from "@/components/shared/FilterTag";
@@ -26,7 +25,7 @@ const taskTabs: TabOption<"grid" | "list">[] = [
 const PAGE_SIZE = 25;
 
 interface TaskFilters {
-  status: string; // stage name (client-side)
+  status: string; // stage name (resolved to stage_id server-side below)
   priority: string; // server-side
   assignee: string; // reserved (not yet wired to a user picker)
   filter: string;
@@ -50,90 +49,45 @@ const TasksListPage = () => {
       });
   }, []);
 
-  // ── Fetch tasks (priority filter server-side + cursor pagination) ────────────
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [total, setTotal] = useState(0);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [reloadTick, setReloadTick] = useState(0);
-
-  const buildParams = useCallback(
-    (cursor?: string) => ({
-      priority: activeFilters.priority || undefined,
-      cursor,
-      limit: PAGE_SIZE,
-    }),
-    [activeFilters.priority]
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    listTasks(buildParams())
-      .then((res) => {
-        if (cancelled) return;
-        setTasks(res.items);
-        setNextCursor(res.nextCursor);
-        setTotal(res.total);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setTasks([]);
-        setNextCursor(null);
-        setTotal(0);
-        setLoading(false);
-        toast.error(err instanceof Error ? err.message : "Failed to load tasks");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [buildParams, reloadTick]);
-
-  const loadMore = useCallback(() => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    listTasks(buildParams(nextCursor))
-      .then((res) => {
-        setTasks((prev) => [...prev, ...res.items]);
-        setNextCursor(res.nextCursor);
-        setTotal(res.total);
-        setLoadingMore(false);
-      })
-      .catch((err) => {
-        setLoadingMore(false);
-        toast.error(err instanceof Error ? err.message : "Failed to load more tasks");
-      });
-  }, [nextCursor, loadingMore, buildParams]);
-
-  // ── Reload on cross-component task create/edit ───────────────────────────────
-  useEffect(() => {
-    const onRefresh = () => setReloadTick((t) => t + 1);
-    window.addEventListener("data-refresh", onRefresh);
-    window.addEventListener("workspace-switched", onRefresh);
-    return () => {
-      window.removeEventListener("data-refresh", onRefresh);
-      window.removeEventListener("workspace-switched", onRefresh);
-    };
-  }, []);
-
-  // ── Client-side search (name) + status (stage name) refine ───────────────────
-  const stageNameById = useMemo(() => {
+  // Status filtering is server-side (by id), so map the selected stage name to
+  // its id (mirrors the leads tag-name → tagId resolution).
+  const stageIdByName = useMemo(() => {
     const m = new Map<string, string>();
-    stages.forEach((s) => m.set(s.id, s.name));
+    stages.forEach((s) => m.set(s.name, s.id));
     return m;
   }, [stages]);
 
-  const visibleTasks = useMemo(() => {
-    const q = debouncedSearch.toLowerCase();
-    return tasks.filter((t) => {
-      const matchSearch = !q || t.name.toLowerCase().includes(q);
-      const matchStatus =
-        !activeFilters.status || stageNameById.get(t.stageId) === activeFilters.status;
-      return matchSearch && matchStatus;
-    });
-  }, [tasks, debouncedSearch, activeFilters.status, stageNameById]);
+  const filters = useMemo(
+    () => ({
+      stage_id: activeFilters.status ? stageIdByName.get(activeFilters.status) : undefined,
+      priority: activeFilters.priority || undefined,
+      q: debouncedSearch || undefined,
+    }),
+    [activeFilters.status, activeFilters.priority, stageIdByName, debouncedSearch]
+  );
+
+  const { tasks, total, page, totalPages, loading, setPage, refetch } =
+    useTasksPage(filters, PAGE_SIZE);
+
+  // Row range shown for the current page, e.g. "26–50 of 214".
+  const rangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(page * PAGE_SIZE, total);
+
+  // Force a fresh reload after a background change (inline stage edit,
+  // cross-tab data-refresh, workspace switch). Mirrors useDealsPage's page.
+  const reloadFromStart = useCallback(() => {
+    if (page !== 1) setPage(1);
+    else refetch();
+  }, [page, setPage, refetch]);
+
+  useEffect(() => {
+    window.addEventListener("data-refresh", reloadFromStart);
+    window.addEventListener("workspace-switched", reloadFromStart);
+    return () => {
+      window.removeEventListener("data-refresh", reloadFromStart);
+      window.removeEventListener("workspace-switched", reloadFromStart);
+    };
+  }, [reloadFromStart]);
 
   const handleFilterChange = (type: string, value: string) => {
     setActiveFilters((prev) => ({ ...prev, [type]: value }));
@@ -164,7 +118,6 @@ const TasksListPage = () => {
           onRefresh={() => {
             setSearchQuery("");
             setActiveFilters(EMPTY_FILTERS);
-            setReloadTick((t) => t + 1);
           }}
           filterTags={activeFilterTags.map((f) => (
             <FilterTag key={f.key} filterKey={f.key} label={f.label} onRemove={handleFilterRemove} />
@@ -185,30 +138,33 @@ const TasksListPage = () => {
           <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
             Loading tasks…
           </div>
-        ) : visibleTasks.length === 0 ? (
+        ) : tasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground bg-muted/5 dark:bg-white/2 rounded-xl border border-dashed border-border/50">
             <p className="text-sm font-medium">No tasks found.</p>
           </div>
         ) : (
           <>
             <TasksListTab
-              tasks={visibleTasks}
+              tasks={tasks}
               stages={stages}
-              onTaskUpdated={() => setReloadTick((t) => t + 1)}
+              onTaskUpdated={reloadFromStart}
             />
-            <div className="flex flex-col items-center gap-2 py-6">
+
+            {/* Pagination footer */}
+            <div className="flex flex-col items-center gap-3 py-6">
+              <NumberedPagination
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                disabled={loading}
+              />
               <p className="text-xs text-muted-foreground">
-                Showing {visibleTasks.length} of {total}
+                Showing{" "}
+                <span className="font-medium text-foreground dark:text-white">{rangeStart.toLocaleString()}</span>
+                –<span className="font-medium text-foreground dark:text-white">{rangeEnd.toLocaleString()}</span>
+                {" "}of{" "}
+                <span className="font-medium text-foreground dark:text-white">{total.toLocaleString()}</span> tasks
               </p>
-              {nextCursor && (
-                <button
-                  onClick={loadMore}
-                  disabled={loadingMore}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg border border-border dark:border-white/10 text-foreground dark:text-white hover:bg-muted dark:hover:bg-white/5 transition-all disabled:opacity-50"
-                >
-                  {loadingMore ? "Loading…" : "Load more"}
-                </button>
-              )}
             </div>
           </>
         )}
