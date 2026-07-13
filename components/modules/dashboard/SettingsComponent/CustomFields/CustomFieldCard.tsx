@@ -3,8 +3,12 @@
 import React, { useCallback } from "react";
 
 import { List, Pencil, Trash2 } from "lucide-react";
-import { TCustomField } from "./CustomFieldsDemoData";
+import { APPLIES_TO_OPTIONS, TCustomField } from "./CustomFieldsDemoData";
 import { Can } from "@/components/shared/Can";
+
+const APPLIES_TO_LABEL: Record<string, string> = Object.fromEntries(
+  APPLIES_TO_OPTIONS.map((o) => [o.value, o.label])
+);
 
 interface CustomFieldCardProps {
   field: TCustomField;
@@ -40,6 +44,15 @@ const CustomFieldCard = React.memo(({ field, onEdit, onDelete }: CustomFieldCard
               Required
             </span>
           )}
+          {/* Which record types this field applies to. */}
+          {field.appliesTo.map((kind) => (
+            <span
+              key={kind}
+              className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 whitespace-nowrap"
+            >
+              {APPLIES_TO_LABEL[kind] ?? kind}
+            </span>
+          ))}
         </div>
       </div>
 
