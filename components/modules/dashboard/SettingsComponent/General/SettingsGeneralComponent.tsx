@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { getActiveWorkspaceId } from "@/lib/auth/userProfile";
 import { listWorkspaces, updateWorkspace, deleteWorkspace, switchWorkspace } from "@/lib/workspace/api";
 import type { WorkspaceItem } from "@/lib/workspace/types";
-import ForwardingAddressSection from "@/components/modules/dashboard/SettingsComponent/General/ForwardingAddressSection";
+// Phase 2: Email Forwarding is hidden for now — to be re-enabled in phase 2
+// import ForwardingAddressSection from "@/components/modules/dashboard/SettingsComponent/General/ForwardingAddressSection";
 import DeleteWorkspaceModal from "@/components/modules/dashboard/SettingsComponent/General/DeleteWorkspaceModal";
 
 const TIMEZONES = [
@@ -241,7 +242,8 @@ const SettingsGeneralComponent = () => {
         </div>
       </ReuseableForm>
 
-      <ForwardingAddressSection />
+      {/* Phase 2: Email Forwarding section is hidden for now — to be re-enabled in phase 2 */}
+      {/* <ForwardingAddressSection /> */}
 
       {/* Danger Zone */}
       <section className="border border-red-500/20 rounded-2xl p-6 space-y-4">

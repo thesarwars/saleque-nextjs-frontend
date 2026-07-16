@@ -10,8 +10,9 @@ import { X } from "lucide-react";
 import ArrowDown from "@/public/assets/saleque-icons/ArrowDown";
 import Search from "@/public/assets/saleque-icons/Search";
 import Inbox from "@/public/assets/saleque-icons/Inbox";
-import Email from "@/public/assets/saleque-icons/Email";
-import NotificationBell from "@/public/assets/saleque-icons/NotificationBell";
+// Phase 2: Email (Unmatched) and NotificationBell (Inbox) icons are unused while those nav items are hidden — restore in phase 2
+// import Email from "@/public/assets/saleque-icons/Email";
+// import NotificationBell from "@/public/assets/saleque-icons/NotificationBell";
 import CalendarNew from "@/public/assets/saleque-icons/CalendarNew";
 import Analytics from "@/public/assets/saleque-icons/Analytics";
 import LeadChart from "@/public/assets/saleque-icons/LeadChart";
@@ -51,8 +52,9 @@ interface NavLink {
 const MAIN_LINKS: NavLink[] = [
   { icon: <HomeIcon />, label: "Home", href: "/", match: (p) => p === "/" },
   { icon: <Inbox />, label: "Mailbox", href: "/mail/inbox", match: (p) => p.startsWith("/mail") },
-  { icon: <NotificationBell />, label: "Inbox", href: "/inbox", match: (p) => p === "/inbox" },
-  { icon: <Email />, label: "Unmatched", href: "/unmatched", match: (p) => p === "/unmatched" },
+  // Phase 2: Inbox and Unmatched are hidden for now — to be re-enabled in phase 2
+  // { icon: <NotificationBell />, label: "Inbox", href: "/inbox", match: (p) => p === "/inbox" },
+  // { icon: <Email />, label: "Unmatched", href: "/unmatched", match: (p) => p === "/unmatched" },
   { icon: <CalendarNew />, label: "Calendar", href: "/calendar", match: (p) => p.startsWith("/calendar") },
   { icon: <Analytics />, label: "Analytics", href: "/analytics", match: (p) => p.startsWith("/analytics") },
 ];

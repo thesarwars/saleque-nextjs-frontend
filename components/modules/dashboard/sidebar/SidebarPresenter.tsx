@@ -13,8 +13,9 @@ import ToggleColSpan from "@/public/assets/saleque-icons/ToggleColSpan";
 import ArrowDown from "@/public/assets/saleque-icons/ArrowDown";
 import Search from "@/public/assets/saleque-icons/Search";
 import Inbox from "@/public/assets/saleque-icons/Inbox";
-import Email from "@/public/assets/saleque-icons/Email";
-import NotificationBell from "@/public/assets/saleque-icons/NotificationBell";
+// Phase 2: Email (Unmatched) and NotificationBell (Inbox) icons are unused while those nav items are hidden — restore in phase 2
+// import Email from "@/public/assets/saleque-icons/Email";
+// import NotificationBell from "@/public/assets/saleque-icons/NotificationBell";
 import CalendarNew from "@/public/assets/saleque-icons/CalendarNew";
 import Analytics from "@/public/assets/saleque-icons/Analytics";
 import Sparkle from "@/public/assets/saleque-icons/Sparkle";
@@ -254,8 +255,9 @@ export const SidebarPresenter = ({ isOpen, onToggle }: SidebarPresenterProps) =>
           </button>
           <MenuItem icon={<HomeIcon />} label="Home" href="/" isOpen={isOpen} isActive={pathname === "/"} />
           <MenuItem icon={<Inbox />} label="Mailbox" href="/mail/inbox" isOpen={isOpen} isActive={pathname.startsWith("/mail")} />
-          <MenuItem icon={<NotificationBell />} label="Inbox" href="/inbox" isOpen={isOpen} isActive={pathname === "/inbox"} />
-          <MenuItem icon={<Email />} label="Unmatched" href="/unmatched" isOpen={isOpen} isActive={pathname === "/unmatched"} />
+          {/* Phase 2: Inbox and Unmatched are hidden for now — to be re-enabled in phase 2 */}
+          {/* <MenuItem icon={<NotificationBell />} label="Inbox" href="/inbox" isOpen={isOpen} isActive={pathname === "/inbox"} /> */}
+          {/* <MenuItem icon={<Email />} label="Unmatched" href="/unmatched" isOpen={isOpen} isActive={pathname === "/unmatched"} /> */}
           <MenuItem icon={<CalendarNew />} label="Calendar" href="/calendar" isOpen={isOpen} isActive={pathname.startsWith("/calendar")} />
           <Can perm="read:analytics:org">
             <MenuItem icon={<Analytics />} label="Analytics" href="/analytics" isOpen={isOpen} isActive={pathname.startsWith("/analytics")} />
