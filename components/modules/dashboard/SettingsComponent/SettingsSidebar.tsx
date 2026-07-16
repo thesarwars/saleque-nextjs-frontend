@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 // Icons
 import User from "@/public/assets/saleque-icons/User";
 import ClockNew from "@/public/assets/saleque-icons/ClockNew";
+import Email from "@/public/assets/saleque-icons/Email";
 import Settings from "@/public/assets/saleque-icons/Settings";
 import ThreeUsers from "@/public/assets/saleque-icons/ThreeUsers";
 import Pipelines from "@/public/assets/saleque-icons/Pipelines";
@@ -25,6 +26,7 @@ const SETTINGS_MENU = [
     items: [
       { name: "Profile", href: "/settings/profile", icon: User },
       { name: "Reminder", href: "/settings/reminder", icon: ClockNew },
+      { name: "Email Account", href: "/settings/email-accounts", icon: Email },
     ],
   },
   {
