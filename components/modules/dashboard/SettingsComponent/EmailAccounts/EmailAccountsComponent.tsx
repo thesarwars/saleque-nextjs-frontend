@@ -33,6 +33,7 @@ const SECURITY_OPTIONS: { label: string; value: MailSecurity }[] = [
 
 const DEFAULT_SMTP_PORT = 587;
 const DEFAULT_IMAP_PORT = 993;
+const DEFAULT_POP3_PORT = 995;
 
 // ─── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -44,11 +45,11 @@ function toPortNumber(value: unknown, fallback: number): number {
 /**
  * Builds an `EmailSetupUpsert` payload from raw react-hook-form values.
  *
- * SMTP and IMAP are each independently optional — a section left blank
- * sends an empty `*_host`, which the backend treats as "not configured /
- * cleared" for that section. Password fields are left `undefined` (omitted
- * from the JSON body) when blank, so the backend preserves the
- * previously-saved password.
+ * SMTP, IMAP and POP3 are each independently optional — a section left
+ * blank sends an empty `*_host`, which the backend treats as "not
+ * configured / cleared" for that section. Password fields are left
+ * `undefined` (omitted from the JSON body) when blank, so the backend
+ * preserves the previously-saved password.
  */
 function buildUpsertPayload(data: FieldValues): EmailSetupUpsert {
   return {
@@ -64,6 +65,11 @@ function buildUpsertPayload(data: FieldValues): EmailSetupUpsert {
     imap_username: (data.imap_username ?? "").trim(),
     imap_password: data.imap_password ? data.imap_password : undefined,
     imap_security: (data.imap_security as MailSecurity) || "ssl",
+    pop3_host: (data.pop3_host ?? "").trim(),
+    pop3_port: toPortNumber(data.pop3_port, DEFAULT_POP3_PORT),
+    pop3_username: (data.pop3_username ?? "").trim(),
+    pop3_password: data.pop3_password ? data.pop3_password : undefined,
+    pop3_security: (data.pop3_security as MailSecurity) || "ssl",
   };
 }
 
@@ -81,6 +87,11 @@ function buildDefaultValues(setup: EmailSetupRead | null) {
     imap_username: setup?.imap_username ?? "",
     imap_password: "",
     imap_security: setup?.imap_security ?? "ssl",
+    pop3_host: setup?.pop3_host ?? "",
+    pop3_port: String(setup?.pop3_port ?? DEFAULT_POP3_PORT),
+    pop3_username: setup?.pop3_username ?? "",
+    pop3_password: "",
+    pop3_security: setup?.pop3_security ?? "ssl",
   };
 }
 
@@ -134,7 +145,7 @@ function TestConnectionSection() {
         <div>
           <p className="text-sm font-semibold text-foreground dark:text-white">Test connection</p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Verify the SMTP and IMAP settings above without saving them.
+            Verify the SMTP, IMAP and POP3 settings above without saving them.
           </p>
         </div>
         <Button
@@ -149,7 +160,7 @@ function TestConnectionSection() {
         </Button>
       </div>
 
-      {status === "done" && result && (result.smtp_tested || result.imap_tested) && (
+      {status === "done" && result && (result.smtp_tested || result.imap_tested || result.pop3_tested) && (
         <div className="flex flex-col gap-3 pt-3 border-t border-border/50 dark:border-white/5">
           {result.smtp_tested && (
             <ProtocolResultRow label="SMTP (outgoing)" ok={result.smtp_ok} error={result.smtp_error} />
@@ -157,12 +168,15 @@ function TestConnectionSection() {
           {result.imap_tested && (
             <ProtocolResultRow label="IMAP (incoming)" ok={result.imap_ok} error={result.imap_error} />
           )}
+          {result.pop3_tested && (
+            <ProtocolResultRow label="POP3 (incoming)" ok={result.pop3_ok} error={result.pop3_error} />
+          )}
         </div>
       )}
 
-      {status === "done" && result && !result.smtp_tested && !result.imap_tested && (
+      {status === "done" && result && !result.smtp_tested && !result.imap_tested && !result.pop3_tested && (
         <p className="text-xs text-muted-foreground pt-3 border-t border-border/50 dark:border-white/5">
-          Nothing to test — enter SMTP or IMAP settings first.
+          Nothing to test — enter SMTP, IMAP or POP3 settings first.
         </p>
       )}
 
@@ -241,7 +255,7 @@ const EmailAccountsComponent = () => {
   async function handleDelete() {
     if (!setup) return;
     const confirmed = window.confirm(
-      "Remove this email account? Sending and syncing through this SMTP/IMAP account will stop."
+      "Remove this email account? Sending and syncing through this SMTP/IMAP/POP3 account will stop."
     );
     if (!confirmed) return;
     setDeleting(true);
@@ -277,7 +291,7 @@ const EmailAccountsComponent = () => {
         <div className="flex flex-col gap-2">
           <h2 className="text-2xl font-bold text-foreground dark:text-white tracking-tight">Email Account</h2>
           <p className="text-sm text-muted-foreground">
-            Connect a personal SMTP/IMAP account to send and receive email from Saleque.
+            Connect a personal SMTP/IMAP/POP3 account to send and receive email from Saleque.
           </p>
         </div>
         <div className="flex items-center gap-3 rounded-xl border border-border/50 dark:border-white/10 bg-muted/30 dark:bg-white/5 px-5 py-4">
@@ -300,7 +314,7 @@ const EmailAccountsComponent = () => {
       <div className="flex flex-col gap-2">
         <h2 className="text-2xl font-bold text-foreground dark:text-white tracking-tight">Email Account</h2>
         <p className="text-sm text-muted-foreground">
-          Configure outgoing (SMTP), incoming (IMAP), or both — at least one is required.
+          Configure outgoing (SMTP) and incoming (IMAP or POP3) mail — at least one section is required.
         </p>
       </div>
 
@@ -436,6 +450,39 @@ const EmailAccountsComponent = () => {
             </div>
           </section>
 
+          {/* POP3 */}
+          <section className="space-y-6 pb-8 border-b border-border/50">
+            <div>
+              <h3 className="text-[13px] font-bold text-foreground dark:text-white uppercase tracking-widest">
+                Incoming Mail (POP3)
+              </h3>
+              <p className="text-xs text-muted-foreground mt-1">Optional — leave blank to skip.</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <ReuseableShadcnInput name="pop3_host" label="POP3 Host" type="text" placeholder="pop.example.com" />
+              <ReuseableShadcnInput name="pop3_port" label="POP3 Port" type="number" placeholder="995" />
+              <ReuseableShadcnInput
+                name="pop3_username"
+                label="POP3 Username"
+                type="text"
+                placeholder="you@example.com"
+              />
+              <ReuseableShadcnInput
+                name="pop3_password"
+                label="POP3 Password"
+                type="password"
+                isPassword
+                placeholder={setup?.has_pop3_password ? "••••••• (unchanged)" : "Enter POP3 password"}
+              />
+              <ReuseableShadcnSelect
+                name="pop3_security"
+                label="POP3 Security"
+                placeholder="Select security"
+                options={SECURITY_OPTIONS}
+              />
+            </div>
+          </section>
+
           <TestConnectionSection />
 
           <div className="flex justify-end pt-4">
@@ -463,7 +510,7 @@ const EmailAccountsComponent = () => {
             <div>
               <p className="text-sm font-semibold text-foreground dark:text-white">Remove email account</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Sending and syncing through this SMTP/IMAP account will stop immediately.
+                Sending and syncing through this SMTP/IMAP/POP3 account will stop immediately.
               </p>
             </div>
             <Button
