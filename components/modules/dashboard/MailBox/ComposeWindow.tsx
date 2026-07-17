@@ -1,19 +1,26 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, Minimize2, Maximize2, Trash, Send } from "lucide-react";
 import RichTextEditor from "@/components/shared/RichTextEditor/RichTextEditor";
 import { cn } from "@/lib/utils";
+import { useMail, type ComposeFormData } from "./MailContext";
 
 interface ComposeWindowProps {
   isOpen: boolean;
   onClose: () => void;
-  onSend: (data: { to: string; cc?: string; bcc?: string; subject: string; body: string }) => void;
+  onSend: (
+    data: ComposeFormData,
+    opts?: { id?: string; threadId?: string }
+  ) => Promise<{ success: boolean; draftId?: string }>;
 }
 
 export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) => {
+  const { composePrefill, composeToken, saveDraft } = useMail();
+
   const [isMinimized, setIsMinimized] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
+  const [isSending, setIsSending] = useState(false);
 
   // Form inputs
   const [to, setTo] = useState("");
@@ -25,17 +32,63 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
   const [showCc, setShowCc] = useState(false);
   const [showBcc, setShowBcc] = useState(false);
 
+  // Tracks the draft row this session is editing (from `composePrefill`, or
+  // whatever id a first auto-save-on-discard came back with) — reusing it on
+  // every further save updates the SAME draft instead of duplicating it.
+  const [draftId, setDraftId] = useState<string | undefined>(undefined);
+  const [threadId, setThreadId] = useState<string | undefined>(undefined);
+
+  // Every fresh compose open (blank via the FAB/sidebar, or a draft via
+  // `editDraft`) bumps `composeToken` — reset local state from the prefill.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTo(composePrefill?.to ?? "");
+    setCc(composePrefill?.cc ?? "");
+    setBcc(composePrefill?.bcc ?? "");
+    setSubject(composePrefill?.subject ?? "");
+    setBody(composePrefill?.body ?? "");
+    setShowCc(Boolean(composePrefill?.cc));
+    setShowBcc(Boolean(composePrefill?.bcc));
+    setDraftId(composePrefill?.id);
+    setThreadId(composePrefill?.threadId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [composeToken]);
+
   if (!isOpen) return null;
 
-  const handleSend = () => {
-    if (!to.trim() || !subject.trim()) return;
-    onSend({ to, cc, bcc, subject, body });
-    // Reset Form
-    setTo("");
-    setSubject("");
-    setBody("");
-    setCc("");
-    setBcc("");
+  const isBlank = !to.trim() && !cc.trim() && !bcc.trim() && !subject.trim() && !body.trim();
+
+  const handleSend = async () => {
+    if (!to.trim() || !subject.trim() || isSending) return;
+    setIsSending(true);
+    const result = await onSend({ to, cc, bcc, subject, body }, { id: draftId, threadId });
+    setIsSending(false);
+    if (result.success) {
+      // Reset Form
+      setTo("");
+      setSubject("");
+      setBody("");
+      setCc("");
+      setBcc("");
+      setDraftId(undefined);
+      setThreadId(undefined);
+      onClose();
+      return;
+    }
+    // Failed (422, or SMTP fell back to Drafts) — keep the content in place
+    // so nothing is lost; track the draft id a fallback save may have created.
+    if (result.draftId) setDraftId(result.draftId);
+  };
+
+  // Discard/close: nothing typed → just close; otherwise auto-save as a
+  // draft (updating the same row on repeat saves) before closing.
+  const handleDiscard = async () => {
+    if (isBlank) {
+      onClose();
+      return;
+    }
+    const savedId = await saveDraft({ to, cc, bcc, subject, body }, { id: draftId, threadId });
+    setDraftId(savedId);
     onClose();
   };
 
@@ -71,7 +124,7 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
             </button>
           )}
           <button
-            onClick={onClose}
+            onClick={handleDiscard}
             title="Close"
             className="p-1 hover:bg-white/10 rounded transition-colors cursor-pointer"
           >
@@ -169,20 +222,20 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
           <div className="flex items-center justify-between border-t border-border/40 pt-2 shrink-0">
             <button
               onClick={handleSend}
-              disabled={!to.trim() || !subject.trim()}
+              disabled={!to.trim() || !subject.trim() || isSending}
               className={cn(
                 "flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold text-white shadow-sm transition-all cursor-pointer active:scale-[0.97]",
-                (!to.trim() || !subject.trim())
+                !to.trim() || !subject.trim() || isSending
                   ? "bg-blue-500/50 cursor-not-allowed opacity-60"
                   : "bg-blue-600 hover:bg-blue-700"
               )}
             >
               <Send size={13} />
-              <span>Send</span>
+              <span>{isSending ? "Sending..." : "Send"}</span>
             </button>
 
             <button
-              onClick={onClose}
+              onClick={handleDiscard}
               title="Discard draft"
               className="p-2 hover:bg-red-500/10 text-muted-foreground hover:text-red-500 rounded-xl transition-all cursor-pointer"
             >

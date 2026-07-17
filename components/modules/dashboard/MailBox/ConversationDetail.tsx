@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { toast } from "sonner";
 import {
   ArrowLeft,
   Reply,
@@ -12,11 +11,14 @@ import {
   Download,
   X,
   Send,
+  Pencil,
 } from "lucide-react";
 import { Conversation } from "./types";
 import SafeHtml from "@/components/shared/safeHtml";
 import RichTextEditor from "@/components/shared/RichTextEditor/RichTextEditor";
 import { cn } from "@/lib/utils";
+import { useMail } from "./MailContext";
+import { splitAddresses } from "@/lib/mail/types";
 
 interface ConversationDetailProps {
   conversation: Conversation;
@@ -25,26 +27,40 @@ interface ConversationDetailProps {
 }
 
 export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: ConversationDetailProps) => {
+  const { addReply, addForward, editDraft } = useMail();
+
   const [activeReplyId, setActiveReplyId] = useState<string | null>(null);
   const [activeForwardId, setActiveForwardId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form states
   const [replyBody, setReplyBody] = useState("");
+  const [replyAll, setReplyAll] = useState(false);
   const [forwardTo, setForwardTo] = useState("");
   const [forwardComment, setForwardComment] = useState("");
 
-  // Sending/forwarding isn't wired to a backend endpoint yet (STORY-078 is a
-  // read-only mailbox surface) — pending integration point for a later story.
-  const handleReplySubmit = () => {
-    if (!replyBody.trim()) return;
-    toast.info("Replying isn't available yet — coming in a later Mailbox story.");
+  // POST /mail/messages/{id}/reply — appends the sent reply to this thread in place.
+  const handleReplySubmit = async () => {
+    if (!replyBody.trim() || !activeReplyId || isSubmitting) return;
+    setIsSubmitting(true);
+    const success = await addReply(activeReplyId, { reply_all: replyAll, body_html: replyBody });
+    setIsSubmitting(false);
+    if (!success) return;
     setReplyBody("");
+    setReplyAll(false);
     setActiveReplyId(null);
   };
 
-  const handleForwardSubmit = () => {
-    if (!forwardTo.trim()) return;
-    toast.info("Forwarding isn't available yet — coming in a later Mailbox story.");
+  // POST /mail/messages/{id}/forward — appends the sent forward to this thread in place.
+  const handleForwardSubmit = async () => {
+    if (!forwardTo.trim() || !activeForwardId || isSubmitting) return;
+    setIsSubmitting(true);
+    const success = await addForward(activeForwardId, {
+      to: splitAddresses(forwardTo),
+      body_html: forwardComment,
+    });
+    setIsSubmitting(false);
+    if (!success) return;
     setForwardTo("");
     setForwardComment("");
     setActiveForwardId(null);
@@ -141,32 +157,44 @@ export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: Conve
                     <span className="text-[10px] text-muted-foreground hidden sm:inline">
                       {formatMessageDate(message.receivedDateTime)}
                     </span>
-                    <button
-                      onClick={() => {
-                        setActiveForwardId(null);
-                        setActiveReplyId(isReplying ? null : message.id);
-                      }}
-                      title="Reply"
-                      className={cn(
-                        "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer",
-                        isReplying && "bg-blue-500/10 text-blue-500 dark:text-blue-400"
-                      )}
-                    >
-                      <Reply size={14} />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setActiveReplyId(null);
-                        setActiveForwardId(isForwarding ? null : message.id);
-                      }}
-                      title="Forward"
-                      className={cn(
-                        "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer",
-                        isForwarding && "bg-blue-500/10 text-blue-500 dark:text-blue-400"
-                      )}
-                    >
-                      <Forward size={14} />
-                    </button>
+                    {message.isDraft ? (
+                      <button
+                        onClick={() => editDraft(message)}
+                        title="Edit draft"
+                        className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => {
+                            setActiveForwardId(null);
+                            setActiveReplyId(isReplying ? null : message.id);
+                          }}
+                          title="Reply"
+                          className={cn(
+                            "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer",
+                            isReplying && "bg-blue-500/10 text-blue-500 dark:text-blue-400"
+                          )}
+                        >
+                          <Reply size={14} />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setActiveReplyId(null);
+                            setActiveForwardId(isForwarding ? null : message.id);
+                          }}
+                          title="Forward"
+                          className={cn(
+                            "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer",
+                            isForwarding && "bg-blue-500/10 text-blue-500 dark:text-blue-400"
+                          )}
+                        >
+                          <Forward size={14} />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -231,20 +259,37 @@ export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: Conve
                     minHeight="120px"
                     showAttachments={true}
                   />
-                  <div className="flex items-center justify-end gap-2 mt-3">
-                    <button
-                      onClick={() => setActiveReplyId(null)}
-                      className="px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleReplySubmit}
-                      className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition-colors cursor-pointer"
-                    >
-                      <Send size={12} />
-                      <span>Send Reply</span>
-                    </button>
+                  <div className="flex items-center justify-between gap-2 mt-3">
+                    <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-medium cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={replyAll}
+                        onChange={(e) => setReplyAll(e.target.checked)}
+                        className="cursor-pointer"
+                      />
+                      Reply all
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setActiveReplyId(null)}
+                        className="px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleReplySubmit}
+                        disabled={!replyBody.trim() || isSubmitting}
+                        className={cn(
+                          "flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white rounded-xl shadow-sm transition-colors cursor-pointer",
+                          !replyBody.trim() || isSubmitting
+                            ? "bg-blue-500/50 cursor-not-allowed opacity-60"
+                            : "bg-blue-600 hover:bg-blue-700"
+                        )}
+                      >
+                        <Send size={12} />
+                        <span>{isSubmitting ? "Sending..." : "Send Reply"}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -299,10 +344,16 @@ export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: Conve
                     </button>
                     <button
                       onClick={handleForwardSubmit}
-                      className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition-colors cursor-pointer"
+                      disabled={!forwardTo.trim() || isSubmitting}
+                      className={cn(
+                        "flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white rounded-xl shadow-sm transition-colors cursor-pointer",
+                        !forwardTo.trim() || isSubmitting
+                          ? "bg-blue-500/50 cursor-not-allowed opacity-60"
+                          : "bg-blue-600 hover:bg-blue-700"
+                      )}
                     >
                       <Forward size={12} />
-                      <span>Forward Message</span>
+                      <span>{isSubmitting ? "Forwarding..." : "Forward Message"}</span>
                     </button>
                   </div>
                 </div>

@@ -1,24 +1,39 @@
 /**
- * Unit tests for the mail lib layer (EPIC-28 / STORY-078, T3).
+ * Unit tests for the mail lib layer (EPIC-28 / STORY-078 T3 + STORY-079 T6).
  *
  * Self-contained — no external test-runner required. Run with:
  *   pnpm dlx tsx lib/mail/__tests__/mail.test.ts
  *
  * Coverage:
- *  - routes.ts: MAIL_FOLDERS / MAIL_THREADS path constants
+ *  - routes.ts: MAIL_FOLDERS / MAIL_THREADS / MAIL_MESSAGES path constants
  *  - routes.ts: mailThreadsPath — query param construction (folder/q/read/page/page_size)
- *  - routes.ts: mailThreadPath / mailMessagePath — id interpolation
+ *  - routes.ts: mailThreadPath / mailMessagePath / mailMessageReplyPath / mailMessageForwardPath — id interpolation
  *  - types.ts: toMessageUI / toConversationListItemUI / toConversationDetailUI mappers
+ *  - types.ts: splitAddresses — recipient-string parsing
+ *  - types.ts: MailComposeIn / MailReplyIn / MailForwardIn — request payload shapes
  *  - api.ts: AppApiError — code/status/message plumbing, instanceof Error
  */
 
-import { MAIL_FOLDERS, MAIL_THREADS, mailMessagePath, mailThreadPath, mailThreadsPath } from "@/lib/mail/routes";
+import {
+  MAIL_FOLDERS,
+  MAIL_MESSAGES,
+  MAIL_THREADS,
+  mailMessageForwardPath,
+  mailMessagePath,
+  mailMessageReplyPath,
+  mailThreadPath,
+  mailThreadsPath,
+} from "@/lib/mail/routes";
 
 import {
+  splitAddresses,
   toConversationDetailUI,
   toConversationListItemUI,
   toMessageUI,
+  type MailComposeIn,
+  type MailForwardIn,
   type MailMessageOut,
+  type MailReplyIn,
   type MailThreadDetailOut,
   type MailThreadListItemOut,
 } from "@/lib/mail/types";
@@ -51,12 +66,14 @@ console.log("\nroutes.ts — path constants\n");
 {
   assertEq(MAIL_FOLDERS, "/mail/folders", "MAIL_FOLDERS");
   assertEq(MAIL_THREADS, "/mail/threads", "MAIL_THREADS");
+  assertEq(MAIL_MESSAGES, "/mail/messages", "MAIL_MESSAGES");
 }
 
 {
   assert(!MAIL_FOLDERS.startsWith("/api"), "MAIL_FOLDERS does not start with /api");
   assert(!MAIL_THREADS.includes("internal"), "MAIL_THREADS has no /internal segment");
   assert(!MAIL_FOLDERS.includes("//"), "MAIL_FOLDERS has no double-slash");
+  assert(!MAIL_MESSAGES.startsWith("/api"), "MAIL_MESSAGES does not start with /api");
 }
 
 // ─── routes.ts — mailThreadsPath (query param construction) ──────────────────
@@ -95,13 +112,25 @@ console.log("\nroutes.ts — mailThreadsPath\n");
   assert(!path.includes("//"), "mailThreadsPath has no double-slash");
 }
 
-// ─── routes.ts — mailThreadPath / mailMessagePath ─────────────────────────────
+// ─── routes.ts — mailThreadPath / mailMessagePath / reply / forward ───────────
 
-console.log("\nroutes.ts — mailThreadPath / mailMessagePath\n");
+console.log("\nroutes.ts — mailThreadPath / mailMessagePath / mailMessageReplyPath / mailMessageForwardPath\n");
 
 {
   assertEq(mailThreadPath("abc-123"), "/mail/threads/abc-123", "mailThreadPath interpolates the id");
   assertEq(mailMessagePath("msg-456"), "/mail/messages/msg-456", "mailMessagePath interpolates the id");
+  assertEq(
+    mailMessageReplyPath("msg-456"),
+    "/mail/messages/msg-456/reply",
+    "mailMessageReplyPath interpolates the id"
+  );
+  assertEq(
+    mailMessageForwardPath("msg-456"),
+    "/mail/messages/msg-456/forward",
+    "mailMessageForwardPath interpolates the id"
+  );
+  assert(!mailMessageReplyPath("x").includes("//"), "mailMessageReplyPath has no double-slash");
+  assert(!mailMessageForwardPath("x").startsWith("/api"), "mailMessageForwardPath does not start with /api");
 }
 
 // ─── types.ts — toMessageUI ────────────────────────────────────────────────────
@@ -123,6 +152,7 @@ const baseMessage: MailMessageOut = {
   is_important: false,
   has_attachments: true,
   importance: "high",
+  send_error: null,
   scheduled_at: null,
   sent_at: "2026-07-01T10:00:00Z",
   received_at: "2026-07-01T10:00:05Z",
@@ -270,6 +300,77 @@ const detail: MailThreadDetailOut = {
   assertEq(ui.unreadCount, 1, "unread_count mapped");
 }
 
+// ─── types.ts — splitAddresses ─────────────────────────────────────────────────
+
+console.log("\ntypes.ts — splitAddresses\n");
+
+{
+  assertEq(
+    splitAddresses("a@example.com, b@example.com").length,
+    2,
+    "comma-separated addresses split into two"
+  );
+  assertEq(
+    splitAddresses("a@example.com; b@example.com")[1],
+    "b@example.com",
+    "semicolon separator also supported"
+  );
+  assertEq(splitAddresses("  a@example.com  ").length, 1, "surrounding whitespace trimmed, one address");
+  assertEq(splitAddresses("  a@example.com  ")[0], "a@example.com", "trimmed address has no whitespace");
+  assertEq(splitAddresses("a@example.com,,b@example.com").length, 2, "empty entries between separators dropped");
+  assertEq(splitAddresses("").length, 0, "empty string -> empty array");
+  assertEq(splitAddresses("   ").length, 0, "whitespace-only string -> empty array");
+}
+
+// ─── types.ts — compose/reply/forward request payload shapes (STORY-079) ──────
+
+console.log("\ntypes.ts — MailComposeIn / MailReplyIn / MailForwardIn\n");
+
+{
+  const compose: MailComposeIn = {
+    to: ["a@example.com"],
+    cc: [],
+    bcc: [],
+    subject: "Hi",
+    body_html: "<p>Hi</p>",
+    draft: false,
+  };
+  assertEq(compose.draft, false, "MailComposeIn: draft=false for a real send");
+  assert(compose.id === undefined, "MailComposeIn: id omitted for a brand-new compose");
+
+  const draftEdit: MailComposeIn = {
+    id: "draft-1",
+    to: ["a@example.com"],
+    cc: [],
+    bcc: [],
+    subject: "Hi",
+    body_html: "<p>Hi</p>",
+    draft: true,
+  };
+  assertEq(draftEdit.id, "draft-1", "MailComposeIn: id set re-saves the same draft row");
+  assertEq(draftEdit.draft, true, "MailComposeIn: draft=true persists to Drafts without sending");
+}
+
+{
+  const replyAll: MailReplyIn = { reply_all: true, body_html: "<p>Thanks</p>", draft: false };
+  assertEq(replyAll.reply_all, true, "MailReplyIn: reply_all flag set");
+  assert(
+    !("to" in replyAll) && !("cc" in replyAll),
+    "MailReplyIn: no client-supplied to/cc — recipients are server-computed"
+  );
+}
+
+{
+  const forward: MailForwardIn = {
+    to: ["c@example.com"],
+    cc: [],
+    bcc: [],
+    body_html: "<p>FYI</p>",
+    draft: false,
+  };
+  assertEq(forward.to.length, 1, "MailForwardIn: caller-supplied recipients carried through");
+}
+
 // ─── api.ts — AppApiError ─────────────────────────────────────────────────────
 
 console.log("\napi.ts — AppApiError\n");
@@ -282,6 +383,30 @@ console.log("\napi.ts — AppApiError\n");
   assertEq(err.name, "AppApiError", "name is AppApiError");
   assert(err instanceof Error, "AppApiError is an instanceof Error");
   assert(err instanceof AppApiError, "instanceof AppApiError");
+}
+
+{
+  // STORY-079: no enabled SMTP setup -> 422 naming Settings, so the UI can
+  // surface a link to /settings/email-accounts.
+  const noSmtp = new AppApiError(
+    "Configure outgoing mail in Settings → Email Account",
+    "E_VALIDATION",
+    422
+  );
+  assertEq(noSmtp.status, 422, "no-SMTP error: status 422");
+  assert(noSmtp.message.includes("Settings"), "no-SMTP error: message names Settings for the CTA link");
+}
+
+{
+  // STORY-079: invalid address in a field -> 422 naming the field.
+  const badAddress = new AppApiError(
+    "Invalid email address in 'to': 'not-an-email'",
+    "E_VALIDATION",
+    422
+  );
+  assertEq(badAddress.status, 422, "bad-address error: status 422");
+  assert(badAddress.message.includes("'to'"), "bad-address error: message names the offending field");
+  assert(!badAddress.message.includes("Settings"), "bad-address error: does not trigger the Settings CTA");
 }
 
 // ─── Summary ──────────────────────────────────────────────────────────────────

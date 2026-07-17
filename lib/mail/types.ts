@@ -89,6 +89,13 @@ export interface MailMessageOut {
   is_important: boolean;
   has_attachments: boolean;
   importance: "low" | "normal" | "high" | null;
+  /**
+   * SMTP send failure surface (STORY-079) — set when a compose/reply/forward
+   * send attempt threw and the message was persisted to Drafts instead of
+   * being lost. `null` for every message that sent (or was never a send
+   * attempt) cleanly.
+   */
+  send_error: string | null;
   scheduled_at: string | null;
   sent_at: string | null;
   received_at: string | null;
@@ -114,6 +121,57 @@ export interface MailThreadDetailOut {
 export interface MailMessagePatchIn {
   is_read?: boolean;
   is_important?: boolean;
+}
+
+// ─── Compose / reply / forward — EPIC-28, STORY-079 (mirrors app/modules/mailbox/schemas.py) ──
+
+/**
+ * Body for `POST /mail/messages` — compose a brand-new message, or
+ * re-save/send an existing draft/scheduled row in place (`id` set).
+ * `draft: true` always wins over `scheduled_at` server-side.
+ */
+export interface MailComposeIn {
+  id?: string;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  subject: string;
+  body_html: string;
+  body_text?: string | null;
+  thread_id?: string | null;
+  draft: boolean;
+  scheduled_at?: string | null;
+}
+
+/**
+ * Body for `POST /mail/messages/{id}/reply`. Recipients are computed
+ * server-side from the source message — no client-supplied to/cc/bcc here.
+ */
+export interface MailReplyIn {
+  reply_all: boolean;
+  body_html: string;
+  body_text?: string | null;
+  draft: boolean;
+  scheduled_at?: string | null;
+}
+
+/** Body for `POST /mail/messages/{id}/forward` — recipients are caller-supplied. */
+export interface MailForwardIn {
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  body_html: string;
+  body_text?: string | null;
+  draft: boolean;
+  scheduled_at?: string | null;
+}
+
+/** Splits a comma/semicolon-separated recipient input into trimmed, non-empty addresses. */
+export function splitAddresses(input: string): string[] {
+  return input
+    .split(/[,;]/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
 }
 
 // ─── Mappers: backend → UI (Conversation / Message) ────────────────────────────

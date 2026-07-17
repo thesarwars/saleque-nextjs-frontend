@@ -2,15 +2,21 @@ import { API_PROXY_PREFIX } from "@/lib/api/config";
 import { getClientAccessToken } from "@/lib/auth/userProfile";
 import { getNewAccessToken } from "@/services/authServices";
 import type {
+  MailComposeIn,
   MailFolderCountsOut,
+  MailForwardIn,
   MailMessageOut,
   MailMessagePatchIn,
+  MailReplyIn,
   MailThreadDetailOut,
   MailThreadListOut,
 } from "@/lib/mail/types";
 import {
   MAIL_FOLDERS,
+  MAIL_MESSAGES,
+  mailMessageForwardPath,
   mailMessagePath,
+  mailMessageReplyPath,
   mailThreadPath,
   mailThreadsPath,
   type MailThreadsQueryParams,
@@ -114,6 +120,43 @@ export async function patchMessage(
 ): Promise<MailMessageOut> {
   return apiFetch<MailMessageOut>(mailMessagePath(id), {
     method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * POST /mail/messages — compose a brand-new message, or re-save/send an
+ * existing draft/scheduled row in place (`payload.id`). `payload.draft`
+ * decides Drafts vs. send-via-SMTP; an SMTP failure is never a thrown
+ * error — the response comes back 201 with `folder: "drafts"` and
+ * `send_error` set, so callers must check `folder`/`send_error`, not just
+ * catch (STORY-079).
+ */
+export async function composeMessage(payload: MailComposeIn): Promise<MailMessageOut> {
+  return apiFetch<MailMessageOut>(MAIL_MESSAGES, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * POST /mail/messages/{id}/reply — reply / reply-all to *id*; recipients
+ * are computed server-side (STORY-079).
+ */
+export async function replyMessage(id: string, payload: MailReplyIn): Promise<MailMessageOut> {
+  return apiFetch<MailMessageOut>(mailMessageReplyPath(id), {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * POST /mail/messages/{id}/forward — forward *id* to caller-supplied
+ * recipients in a new thread (STORY-079).
+ */
+export async function forwardMessage(id: string, payload: MailForwardIn): Promise<MailMessageOut> {
+  return apiFetch<MailMessageOut>(mailMessageForwardPath(id), {
+    method: "POST",
     body: JSON.stringify(payload),
   });
 }

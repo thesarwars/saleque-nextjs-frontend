@@ -1,18 +1,45 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Conversation } from "./types";
-import { getFolders, getThread, listThreads, patchMessage } from "@/lib/mail/api";
+import { Conversation, Message } from "./types";
 import {
+  AppApiError,
+  composeMessage,
+  forwardMessage,
+  getFolders,
+  getThread,
+  listThreads,
+  patchMessage,
+  replyMessage,
+} from "@/lib/mail/api";
+import {
+  splitAddresses,
   toConversationDetailUI,
   toConversationListItemUI,
+  toMessageUI,
   type FolderName,
   type MailFolderCountsOut,
   type ReadFilter,
 } from "@/lib/mail/types";
 
 const PAGE_SIZE = 20;
+
+/** Plain form shape ComposeWindow/ConversationDetail collect from their inputs. */
+export interface ComposeFormData {
+  to: string;
+  cc?: string;
+  bcc?: string;
+  subject: string;
+  body: string;
+}
+
+/** Prefill handed to ComposeWindow when reopening an existing draft (STORY-079). */
+export interface ComposeDraftPrefill extends ComposeFormData {
+  id: string;
+  threadId?: string;
+}
 
 const EMPTY_FOLDER_COUNTS: MailFolderCountsOut = {
   inbox: { total: 0, unread: 0 },
@@ -48,16 +75,32 @@ interface MailContextProps {
   openConversation: (id: string, folder: FolderName) => void;
   markThreadUnread: () => void;
 
-  // Compose — no send endpoint yet (STORY-078 is a read-only mailbox surface);
-  // integration point pending a later Mailbox story.
+  // Compose / reply / forward / drafts — live, via the owner's SMTP setup (STORY-079).
   isComposeOpen: boolean;
   setIsComposeOpen: (open: boolean) => void;
-  sendCompose: (data: { to: string; cc?: string; bcc?: string; subject: string; body: string }) => void;
+  /** Non-null while editing an existing draft; bumps `composeToken` when it changes. */
+  composePrefill: ComposeDraftPrefill | null;
+  /** Bumped every time compose opens fresh (blank or prefilled) — ComposeWindow resets its local state on change. */
+  composeToken: number;
+  /** Opens the compose window pre-filled with an existing draft message's fields. */
+  editDraft: (message: Message) => void;
+  /** POST /mail/messages (draft=false) — send now. */
+  sendCompose: (
+    data: ComposeFormData,
+    opts?: { id?: string; threadId?: string }
+  ) => Promise<{ success: boolean; draftId?: string }>;
+  /** POST /mail/messages (draft=true) — save/update a draft in place. */
+  saveDraft: (data: ComposeFormData, opts?: { id?: string; threadId?: string }) => Promise<string | undefined>;
+  /** POST /mail/messages/{id}/reply — appends the sent reply to the open thread on success. */
+  addReply: (messageId: string, data: { reply_all: boolean; body_html: string }) => Promise<boolean>;
+  /** POST /mail/messages/{id}/forward — appends the sent forward to the open thread on success. */
+  addForward: (messageId: string, data: { to: string[]; body_html: string }) => Promise<boolean>;
 }
 
 const MailContext = createContext<MailContextProps | undefined>(undefined);
 
 export const MailProvider = ({ children }: { children: React.ReactNode }) => {
+  const router = useRouter();
   const [folderCounts, setFolderCounts] = useState<MailFolderCountsOut>(EMPTY_FOLDER_COUNTS);
 
   const [activeFolder, setActiveFolderState] = useState<FolderName>("inbox");
@@ -68,11 +111,59 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [total, setTotal] = useState(0);
   const [loadingList, setLoadingList] = useState(false);
+  // Bumped after any send/reply/forward/draft-save so the numbered list re-fetches.
+  const [listVersion, setListVersion] = useState(0);
+  const bumpListVersion = useCallback(() => setListVersion((v) => v + 1), []);
 
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
-  const [isComposeOpen, setIsComposeOpen] = useState(false);
+  const [isComposeOpenRaw, setIsComposeOpenRaw] = useState(false);
+  const [composePrefill, setComposePrefill] = useState<ComposeDraftPrefill | null>(null);
+  const [composeToken, setComposeToken] = useState(0);
+
+  // A plain open (FAB/sidebar) always starts a blank compose — clear any
+  // leftover draft prefill and bump the token so ComposeWindow resets its
+  // fields. `editDraft` (below) sets the prefill itself and opens directly.
+  const setIsComposeOpen = useCallback((open: boolean) => {
+    if (open) {
+      setComposePrefill(null);
+      setComposeToken((t) => t + 1);
+    }
+    setIsComposeOpenRaw(open);
+  }, []);
+
+  const editDraft = useCallback((message: Message) => {
+    setComposePrefill({
+      id: message.id,
+      threadId: message.conversationId,
+      to: message.toRecipients.map((r) => r.email).join(", "),
+      cc: message.ccRecipients?.map((r) => r.email).join(", "),
+      bcc: message.bccRecipients?.map((r) => r.email).join(", "),
+      subject: message.subject,
+      body: message.body.content,
+    });
+    setComposeToken((t) => t + 1);
+    setIsComposeOpenRaw(true);
+  }, []);
+
+  // ── Compose/reply/forward error surface — 422 "no SMTP" links to Settings ─
+  const handleComposeError = useCallback(
+    (err: unknown) => {
+      if (err instanceof AppApiError) {
+        if (err.message.includes("Settings")) {
+          toast.error(err.message, {
+            action: { label: "Open settings", onClick: () => router.push("/settings/email-accounts") },
+          });
+          return;
+        }
+        toast.error(err.message);
+        return;
+      }
+      toast.error(err instanceof Error ? err.message : "Failed to send message");
+    },
+    [router]
+  );
 
   // ── Folder counts (sidebar badges) ────────────────────────────────────────
   const refetchFolderCounts = useCallback(() => {
@@ -142,7 +233,7 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       cancelled = true;
     };
-  }, [activeFolder, searchQuery, readFilter, page]);
+  }, [activeFolder, searchQuery, readFilter, page, listVersion]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -200,11 +291,139 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
       .catch((err) => toast.error(err instanceof Error ? err.message : "Failed to mark thread as unread"));
   }, [selectedConversation, refetchFolderCounts]);
 
-  // ── Compose — pending integration (no send endpoint yet) ──────────────────
-  const sendCompose = useCallback(() => {
-    toast.info("Sending email isn't available yet — coming in a later Mailbox story.");
-    setIsComposeOpen(false);
-  }, []);
+  // ── Compose — POST /mail/messages (STORY-079) ─────────────────────────────
+  const sendCompose = useCallback(
+    async (
+      data: ComposeFormData,
+      opts?: { id?: string; threadId?: string }
+    ): Promise<{ success: boolean; draftId?: string }> => {
+      try {
+        const result = await composeMessage({
+          id: opts?.id,
+          to: splitAddresses(data.to),
+          cc: splitAddresses(data.cc ?? ""),
+          bcc: splitAddresses(data.bcc ?? ""),
+          subject: data.subject,
+          body_html: data.body,
+          thread_id: opts?.threadId,
+          draft: false,
+        });
+        refetchFolderCounts();
+        bumpListVersion();
+        if (result.folder !== "sent") {
+          // SMTP send failed — the backend persisted it to Drafts instead of losing it.
+          toast.error(
+            result.send_error
+              ? `Couldn't send — saved to Drafts: ${result.send_error}`
+              : "Couldn't send — saved to Drafts."
+          );
+          return { success: false, draftId: result.id };
+        }
+        toast.success("Message sent");
+        return { success: true };
+      } catch (err) {
+        handleComposeError(err);
+        return { success: false, draftId: opts?.id };
+      }
+    },
+    [refetchFolderCounts, bumpListVersion, handleComposeError]
+  );
+
+  // ── Drafts — POST /mail/messages with draft: true (STORY-079) ────────────
+  const saveDraft = useCallback(
+    async (data: ComposeFormData, opts?: { id?: string; threadId?: string }): Promise<string | undefined> => {
+      try {
+        const result = await composeMessage({
+          id: opts?.id,
+          to: splitAddresses(data.to),
+          cc: splitAddresses(data.cc ?? ""),
+          bcc: splitAddresses(data.bcc ?? ""),
+          subject: data.subject,
+          body_html: data.body,
+          thread_id: opts?.threadId,
+          draft: true,
+        });
+        refetchFolderCounts();
+        bumpListVersion();
+        toast.success("Saved to Drafts");
+        return result.id;
+      } catch (err) {
+        handleComposeError(err);
+        return opts?.id;
+      }
+    },
+    [refetchFolderCounts, bumpListVersion, handleComposeError]
+  );
+
+  // ── Reply — POST /mail/messages/{id}/reply (STORY-079) ────────────────────
+  const addReply = useCallback(
+    async (messageId: string, data: { reply_all: boolean; body_html: string }): Promise<boolean> => {
+      try {
+        const result = await replyMessage(messageId, {
+          reply_all: data.reply_all,
+          body_html: data.body_html,
+          draft: false,
+        });
+        refetchFolderCounts();
+        bumpListVersion();
+        if (result.folder !== "sent") {
+          toast.error(
+            result.send_error
+              ? `Couldn't send reply — saved to Drafts: ${result.send_error}`
+              : "Couldn't send reply — saved to Drafts."
+          );
+          return false;
+        }
+        setSelectedConversation((prev) =>
+          prev
+            ? { ...prev, messages: [...prev.messages, toMessageUI(result)], totalCount: prev.totalCount + 1 }
+            : prev
+        );
+        toast.success("Reply sent");
+        return true;
+      } catch (err) {
+        handleComposeError(err);
+        return false;
+      }
+    },
+    [refetchFolderCounts, bumpListVersion, handleComposeError]
+  );
+
+  // ── Forward — POST /mail/messages/{id}/forward (STORY-079) ────────────────
+  const addForward = useCallback(
+    async (messageId: string, data: { to: string[]; body_html: string }): Promise<boolean> => {
+      try {
+        const result = await forwardMessage(messageId, {
+          to: data.to,
+          cc: [],
+          bcc: [],
+          body_html: data.body_html,
+          draft: false,
+        });
+        refetchFolderCounts();
+        bumpListVersion();
+        if (result.folder !== "sent") {
+          toast.error(
+            result.send_error
+              ? `Couldn't send forward — saved to Drafts: ${result.send_error}`
+              : "Couldn't send forward — saved to Drafts."
+          );
+          return false;
+        }
+        setSelectedConversation((prev) =>
+          prev
+            ? { ...prev, messages: [...prev.messages, toMessageUI(result)], totalCount: prev.totalCount + 1 }
+            : prev
+        );
+        toast.success("Message forwarded");
+        return true;
+      } catch (err) {
+        handleComposeError(err);
+        return false;
+      }
+    },
+    [refetchFolderCounts, bumpListVersion, handleComposeError]
+  );
 
   return (
     <MailContext.Provider
@@ -227,9 +446,15 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
         loadingDetail,
         openConversation,
         markThreadUnread,
-        isComposeOpen,
+        isComposeOpen: isComposeOpenRaw,
         setIsComposeOpen,
+        composePrefill,
+        composeToken,
+        editDraft,
         sendCompose,
+        saveDraft,
+        addReply,
+        addForward,
       }}
     >
       {children}

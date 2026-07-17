@@ -45,7 +45,20 @@ export function mailThreadPath(id: string): string {
   return `${MAIL_THREADS}/${id}`;
 }
 
+/** Base path for PATCH /mail/messages/{id} and POST /mail/messages. */
+export const MAIL_MESSAGES = "/mail/messages" as const;
+
 /** Path for PATCH /mail/messages/{id} — toggle is_read / is_important. */
 export function mailMessagePath(id: string): string {
-  return `/mail/messages/${id}`;
+  return `${MAIL_MESSAGES}/${id}`;
+}
+
+/** Path for POST /mail/messages/{id}/reply — reply / reply-all (STORY-079). */
+export function mailMessageReplyPath(id: string): string {
+  return `${MAIL_MESSAGES}/${id}/reply`;
+}
+
+/** Path for POST /mail/messages/{id}/forward — forward (STORY-079). */
+export function mailMessageForwardPath(id: string): string {
+  return `${MAIL_MESSAGES}/${id}/forward`;
 }
