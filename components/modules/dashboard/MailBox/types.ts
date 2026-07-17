@@ -8,6 +8,8 @@ export interface EmailAttachment {
   name: string;
   contentType: string;
   size: number;
+  /** Proxied download URL returned by the backend (may be null before storage is resolved). */
+  url: string | null;
 }
 
 export interface Message {
@@ -27,6 +29,13 @@ export interface Message {
   isDraft: boolean;
   hasAttachments: boolean;
   attachments: EmailAttachment[];
+  /**
+   * True when persisting this message's inbound attachments hit the
+   * workspace storage quota and one or more files were skipped (STORY-080).
+   * Not yet serialized by the backend `MailMessageOut` — defaults to false
+   * until that lands; kept optional-safe via the mapper.
+   */
+  attachmentsTruncated: boolean;
   importance: "low" | "normal" | "high";
   receivedDateTime: string;
   sentDateTime: string;

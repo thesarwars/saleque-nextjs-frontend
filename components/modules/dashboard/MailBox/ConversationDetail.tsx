@@ -12,6 +12,7 @@ import {
   X,
   Send,
   Pencil,
+  AlertTriangle,
 } from "lucide-react";
 import { Conversation } from "./types";
 import SafeHtml from "@/components/shared/safeHtml";
@@ -19,6 +20,7 @@ import RichTextEditor from "@/components/shared/RichTextEditor/RichTextEditor";
 import { cn } from "@/lib/utils";
 import { useMail } from "./MailContext";
 import { splitAddresses } from "@/lib/mail/types";
+import { resolveAttachmentUrl } from "@/lib/attachment/api";
 
 interface ConversationDetailProps {
   conversation: Conversation;
@@ -224,14 +226,28 @@ export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: Conve
                               {formatFileSize(att.size)}
                             </span>
                           </div>
-                          <button
+                          <a
+                            href={resolveAttachmentUrl(att)}
+                            download={att.name}
                             title="Download attachment"
                             className="p-1 hover:bg-muted dark:hover:bg-white/10 rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                           >
                             <Download size={12} />
-                          </button>
+                          </a>
                         </div>
                       ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Storage-full notice — inbound persistence skipped some files (STORY-080) */}
+                {message.attachmentsTruncated && (
+                  <div className="mt-4 pl-1 sm:pl-12">
+                    <div className="flex items-start gap-2 text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg px-3 py-2">
+                      <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+                      <span>
+                        Some attachments were not saved — storage full. Upgrade your plan to keep future attachments.
+                      </span>
                     </div>
                   </div>
                 )}

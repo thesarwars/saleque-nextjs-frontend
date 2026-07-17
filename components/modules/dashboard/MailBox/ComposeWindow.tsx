@@ -1,9 +1,18 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { X, Minimize2, Maximize2, Trash, Send } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { X, Minimize2, Maximize2, Trash, Send, Loader2, AlertCircle, Paperclip } from "lucide-react";
+import { toast } from "sonner";
 import RichTextEditor from "@/components/shared/RichTextEditor/RichTextEditor";
 import { cn } from "@/lib/utils";
+import {
+  attachAttachments,
+  AttachmentApiError,
+  detachAttachment,
+  getStorageUsage,
+  uploadAttachment,
+} from "@/lib/attachment/api";
+import type { StorageUsage } from "@/lib/attachment/types";
 import { useMail, type ComposeFormData } from "./MailContext";
 
 interface ComposeWindowProps {
@@ -13,6 +22,21 @@ interface ComposeWindowProps {
     data: ComposeFormData,
     opts?: { id?: string; threadId?: string }
   ) => Promise<{ success: boolean; draftId?: string }>;
+}
+
+/** Local upload/link state for a file selected via RichTextEditor's onFilesChange (STORY-080). */
+interface AttachmentEntry {
+  file: File;
+  status: "uploading" | "done" | "error";
+  attachmentId?: string;
+  error?: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) => {
@@ -38,6 +62,14 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
   const [threadId, setThreadId] = useState<string | undefined>(undefined);
 
+  // Files picked via the RichTextEditor attach button — uploaded + linked to
+  // `draftId` (creating the draft first if none exists yet) as soon as
+  // they're selected, so they travel with the message on send (STORY-080).
+  const [attachmentEntries, setAttachmentEntries] = useState<AttachmentEntry[]>([]);
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
+  const prevFilesRef = useRef<File[]>([]);
+  const ensureDraftIdRef = useRef<Promise<string | undefined> | null>(null);
+
   // Every fresh compose open (blank via the FAB/sidebar, or a draft via
   // `editDraft`) bumps `composeToken` — reset local state from the prefill.
   useEffect(() => {
@@ -51,15 +83,156 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
     setShowBcc(Boolean(composePrefill?.bcc));
     setDraftId(composePrefill?.id);
     setThreadId(composePrefill?.threadId);
+    setAttachmentEntries([]);
+    prevFilesRef.current = [];
+    ensureDraftIdRef.current = null;
+    getStorageUsage()
+      .then(setUsage)
+      .catch(() => {
+        // Non-fatal — the quota bar just stays hidden until it loads.
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [composeToken]);
 
+  // Reuses `saveDraft` (same path `handleDiscard` already uses) to create the
+  // draft row the very first attachment needs a `parent_id` for; concurrent
+  // callers (a multi-file selection) share the same in-flight promise so only
+  // one draft row is created.
+  const ensureDraftId = useCallback(async (): Promise<string | undefined> => {
+    if (draftId) return draftId;
+    if (ensureDraftIdRef.current) return ensureDraftIdRef.current;
+    const promise = saveDraft({ to, cc, bcc, subject, body }, { id: undefined, threadId })
+      .then((id) => {
+        if (id) setDraftId(id);
+        return id;
+      })
+      .finally(() => {
+        ensureDraftIdRef.current = null;
+      });
+    ensureDraftIdRef.current = promise;
+    return promise;
+  }, [draftId, saveDraft, to, cc, bcc, subject, body, threadId]);
+
+  const refreshUsage = useCallback(() => {
+    getStorageUsage()
+      .then(setUsage)
+      .catch(() => {
+        // Non-fatal: the bar just stays at its last known value.
+      });
+  }, []);
+
+  // Upload one newly-selected file and link it to the draft. Failures mark
+  // the entry `error` inline and never throw — the message stays sendable
+  // without that file (STORY-080).
+  const uploadFile = useCallback(
+    async (file: File) => {
+      const id = await ensureDraftId();
+      if (!id) {
+        setAttachmentEntries((prev) =>
+          prev.map((e) => (e.file === file ? { ...e, status: "error", error: "Couldn't prepare draft" } : e))
+        );
+        return;
+      }
+      try {
+        const att = await uploadAttachment(file);
+        await attachAttachments([att.id], "mail_message", id);
+        setAttachmentEntries((prev) =>
+          prev.map((e) => (e.file === file ? { ...e, status: "done", attachmentId: att.id } : e))
+        );
+        refreshUsage();
+      } catch (err) {
+        const message =
+          err instanceof AttachmentApiError && err.code === "E_STORAGE_QUOTA_EXCEEDED"
+            ? "Would exceed the workspace storage limit"
+            : err instanceof Error
+              ? err.message
+              : "Failed to attach";
+        setAttachmentEntries((prev) =>
+          prev.map((e) => (e.file === file ? { ...e, status: "error", error: message } : e))
+        );
+        toast.error(`Couldn't attach "${file.name}": ${message}`);
+        refreshUsage();
+      }
+    },
+    [ensureDraftId, refreshUsage]
+  );
+
+  // RichTextEditor reports its full current file list on every add/remove —
+  // diff against the last snapshot to upload only newly-added files and
+  // detach any that were removed before send.
+  const handleFilesChange = useCallback(
+    (files: File[]) => {
+      const prevFiles = prevFilesRef.current;
+      prevFilesRef.current = files;
+      const added = files.filter((f) => !prevFiles.includes(f));
+      const removed = prevFiles.filter((f) => !files.includes(f));
+
+      if (removed.length > 0) {
+        attachmentEntries
+          .filter((e) => removed.includes(e.file) && e.attachmentId)
+          .forEach((e) => {
+            if (draftId && e.attachmentId) {
+              detachAttachment(e.attachmentId, "mail_message", draftId).then(refreshUsage).catch(() => {});
+            }
+          });
+        setAttachmentEntries((prev) => prev.filter((e) => !removed.includes(e.file)));
+      }
+
+      if (added.length === 0) return;
+
+      // Client-side quota pre-check (mirrors AttachmentPickerModal) — instant
+      // feedback; the backend still enforces this on the attach call itself.
+      const accepted: File[] = [];
+      const rejected: File[] = [];
+      if (usage) {
+        let projected = usage.usedBytes;
+        for (const file of added) {
+          if (projected + file.size > usage.limitBytes) {
+            rejected.push(file);
+            continue;
+          }
+          projected += file.size;
+          accepted.push(file);
+        }
+      } else {
+        accepted.push(...added);
+      }
+
+      if (rejected.length > 0) {
+        setAttachmentEntries((prev) => [
+          ...prev,
+          ...rejected.map((file) => ({
+            file,
+            status: "error" as const,
+            error: "Exceeds remaining workspace storage",
+          })),
+        ]);
+        rejected.forEach((file) =>
+          toast.error(`"${file.name}" exceeds the remaining workspace storage.`)
+        );
+      }
+
+      if (accepted.length > 0) {
+        setAttachmentEntries((prev) => [
+          ...prev,
+          ...accepted.map((file) => ({ file, status: "uploading" as const })),
+        ]);
+        accepted.forEach((file) => {
+          void uploadFile(file);
+        });
+      }
+    },
+    [attachmentEntries, draftId, usage, uploadFile, refreshUsage]
+  );
+
   if (!isOpen) return null;
 
-  const isBlank = !to.trim() && !cc.trim() && !bcc.trim() && !subject.trim() && !body.trim();
+  const isBlank =
+    !to.trim() && !cc.trim() && !bcc.trim() && !subject.trim() && !body.trim() && attachmentEntries.length === 0;
+  const anyUploading = attachmentEntries.some((e) => e.status === "uploading");
 
   const handleSend = async () => {
-    if (!to.trim() || !subject.trim() || isSending) return;
+    if (!to.trim() || !subject.trim() || isSending || anyUploading) return;
     setIsSending(true);
     const result = await onSend({ to, cc, bcc, subject, body }, { id: draftId, threadId });
     setIsSending(false);
@@ -72,6 +245,8 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
       setBcc("");
       setDraftId(undefined);
       setThreadId(undefined);
+      setAttachmentEntries([]);
+      prevFilesRef.current = [];
       onClose();
       return;
     }
@@ -91,6 +266,11 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
     setDraftId(savedId);
     onClose();
   };
+
+  // Storage usage bar (clamped 0–100%) — mirrors AttachmentPickerModal:
+  // amber ≥75%, red ≥90%.
+  const usagePct = usage ? Math.min(100, (usage.usedBytes / Math.max(1, usage.limitBytes)) * 100) : 0;
+  const usageBarColor = usagePct >= 90 ? "bg-red-500" : usagePct >= 75 ? "bg-amber-500" : "bg-[#576BFF]";
 
   return (
     <div
@@ -215,17 +395,74 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
               minHeight={isMaximized ? "calc(100vh - 350px)" : "160px"}
               maxHeight={isMaximized ? "calc(100vh - 300px)" : "220px"}
               showAttachments={true}
+              onFilesChange={handleFilesChange}
             />
           </div>
+
+          {/* Attachment upload status + workspace storage quota (STORY-080) */}
+          {attachmentEntries.length > 0 && (
+            <div className="shrink-0 space-y-1.5 border-t border-border/40 pt-2">
+              {attachmentEntries.map((entry, idx) => (
+                <div
+                  key={`${entry.file.name}-${entry.file.size}-${idx}`}
+                  className="flex items-center gap-2 text-[11px]"
+                >
+                  {entry.status === "uploading" ? (
+                    <Loader2 size={12} className="shrink-0 animate-spin text-muted-foreground" />
+                  ) : entry.status === "error" ? (
+                    <AlertCircle size={12} className="shrink-0 text-red-500" />
+                  ) : (
+                    <Paperclip size={12} className="shrink-0 text-muted-foreground" />
+                  )}
+                  <span className="truncate text-muted-foreground" title={entry.file.name}>
+                    {entry.file.name}
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0",
+                      entry.status === "error" ? "text-red-500" : "text-muted-foreground/70"
+                    )}
+                  >
+                    {entry.status === "uploading"
+                      ? "Uploading…"
+                      : entry.status === "error"
+                        ? entry.error ?? "Failed to attach"
+                        : "Attached"}
+                  </span>
+                </div>
+              ))}
+
+              {usage && (
+                <div className="flex items-center gap-2 pt-0.5">
+                  <div
+                    className="flex-1 h-1 rounded-full bg-muted dark:bg-white/10 overflow-hidden"
+                    role="progressbar"
+                    aria-label="Workspace storage used"
+                    aria-valuemin={0}
+                    aria-valuemax={usage.limitBytes}
+                    aria-valuenow={usage.usedBytes}
+                  >
+                    <div
+                      className={cn("h-full rounded-full transition-all duration-300", usageBarColor)}
+                      style={{ width: `${usagePct}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] text-muted-foreground whitespace-nowrap tabular-nums shrink-0">
+                    {formatBytes(usage.usedBytes)} / {formatBytes(usage.limitBytes)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Send / Trash Toolbar Footer */}
           <div className="flex items-center justify-between border-t border-border/40 pt-2 shrink-0">
             <button
               onClick={handleSend}
-              disabled={!to.trim() || !subject.trim() || isSending}
+              disabled={!to.trim() || !subject.trim() || isSending || anyUploading}
               className={cn(
                 "flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold text-white shadow-sm transition-all cursor-pointer active:scale-[0.97]",
-                !to.trim() || !subject.trim() || isSending
+                !to.trim() || !subject.trim() || isSending || anyUploading
                   ? "bg-blue-500/50 cursor-not-allowed opacity-60"
                   : "bg-blue-600 hover:bg-blue-700"
               )}

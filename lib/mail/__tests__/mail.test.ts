@@ -196,9 +196,17 @@ const baseMessage: MailMessageOut = {
   assertEq(ui.attachments.length, 1, "attachments mapped");
   assertEq(ui.attachments[0].contentType, "application/pdf", "attachment mime_type -> contentType");
   assertEq(ui.attachments[0].size, 2048, "attachment size_bytes -> size");
+  assertEq(ui.attachments[0].url, "https://example.com/att-1", "attachment url mapped");
+  assertEq(ui.attachmentsTruncated, false, "attachments_truncated absent -> defaults to false");
   assertEq(ui.importance, "high", "importance mapped");
   assertEq(ui.receivedDateTime, "2026-07-01T10:00:05Z", "received_at used for receivedDateTime");
   assertEq(ui.sentDateTime, "2026-07-01T10:00:00Z", "sent_at used for sentDateTime");
+}
+
+{
+  // STORY-080: inbound persistence hit the storage quota and skipped files.
+  const truncated = toMessageUI({ ...baseMessage, attachments_truncated: true });
+  assertEq(truncated.attachmentsTruncated, true, "attachments_truncated true -> attachmentsTruncated true");
 }
 
 {

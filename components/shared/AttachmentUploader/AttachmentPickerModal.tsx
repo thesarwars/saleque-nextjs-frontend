@@ -197,6 +197,10 @@ const MediaCard = React.memo(
 
 MediaCard.displayName = "MediaCard";
 
+// ─── Library kind filter (STORY-080 — scope the workspace library by parent_kind) ─
+
+type LibraryFilter = "all" | "mail";
+
 // ─── Uploading-placeholder card (before the server id arrives) ────────────────
 
 interface UploadingCardProps {
@@ -264,6 +268,9 @@ export const AttachmentPickerModal = ({
   const [library, setLibrary] = useState<Attachment[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState<string | null>(null);
+  // Scope the library to a parent_kind — "Mail attachments" surfaces files
+  // sent/received via the mailbox (parent_kind='mail_message', STORY-080).
+  const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>("all");
 
   // Local upload queue
   const [pending, setPending] = useState<PendingUpload[]>([]);
@@ -290,7 +297,11 @@ export const AttachmentPickerModal = ({
   const loadLibrary = useCallback(() => {
     setLibraryLoading(true);
     setLibraryError(null);
-    listAttachments({ is_temporary: false, limit: 50 })
+    listAttachments({
+      is_temporary: false,
+      limit: 50,
+      parent_kind: libraryFilter === "mail" ? "mail_message" : undefined,
+    })
       .then((res) => {
         setLibrary(res.items);
         setLibraryLoading(false);
@@ -304,7 +315,7 @@ export const AttachmentPickerModal = ({
           err instanceof Error ? err.message : "Failed to load media library."
         );
       });
-  }, []);
+  }, [libraryFilter]);
 
   useEffect(() => {
     if (open) {
@@ -317,6 +328,7 @@ export const AttachmentPickerModal = ({
       setPending([]);
       setLibrary([]);
       setLibraryError(null);
+      setLibraryFilter("all");
       setViewer(null);
       setDeletingIds(new Set());
       setUsage(null);
@@ -486,11 +498,26 @@ export const AttachmentPickerModal = ({
 
         {/* Toolbar */}
         <div className="px-6 py-3 border-b border-border/50 dark:border-white/5 shrink-0 flex items-center justify-between gap-3">
-          <span className="text-xs text-muted-foreground">
-            {libraryLoading
-              ? "Loading library…"
-              : `${library.length} file${library.length !== 1 ? "s" : ""} in workspace`}
-          </span>
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-xs text-muted-foreground shrink-0">
+              {libraryLoading
+                ? "Loading library…"
+                : `${library.length} file${library.length !== 1 ? "s" : ""} in workspace`}
+            </span>
+            <select
+              value={libraryFilter}
+              onChange={(e) => setLibraryFilter(e.target.value as LibraryFilter)}
+              aria-label="Filter workspace files"
+              className={cn(
+                "text-xs font-medium px-2 py-1.5 rounded-lg border bg-transparent cursor-pointer",
+                "border-border/50 dark:border-white/10 text-muted-foreground",
+                "hover:text-foreground dark:hover:text-white focus:outline-none focus:ring-1 focus:ring-primary/40"
+              )}
+            >
+              <option value="all">All files</option>
+              <option value="mail">Mail attachments</option>
+            </select>
+          </div>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}

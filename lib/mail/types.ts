@@ -88,6 +88,13 @@ export interface MailMessageOut {
   is_read: boolean;
   is_important: boolean;
   has_attachments: boolean;
+  /**
+   * Set when inbound persistence skipped one or more attachments because the
+   * workspace storage quota was hit (STORY-080). The `mail_messages` model
+   * column already exists but `MailMessageOut` doesn't serialize it yet —
+   * optional here so the UI degrades to `false` until the backend catches up.
+   */
+  attachments_truncated?: boolean;
   importance: "low" | "normal" | "high" | null;
   /**
    * SMTP send failure surface (STORY-079) — set when a compose/reply/forward
@@ -181,7 +188,7 @@ function toRecipientUI(r: MailRecipientOut): EmailRecipient {
 }
 
 function toAttachmentUI(a: AttachmentApiResponse): EmailAttachment {
-  return { id: a.id, name: a.name, contentType: a.mime_type, size: a.size_bytes };
+  return { id: a.id, name: a.name, contentType: a.mime_type, size: a.size_bytes, url: a.url };
 }
 
 const VALID_IMPORTANCE = new Set(["low", "normal", "high"]);
@@ -209,6 +216,7 @@ export function toMessageUI(m: MailMessageOut): Message {
     isDraft: m.folder === "drafts",
     hasAttachments: m.has_attachments,
     attachments: m.attachments.map(toAttachmentUI),
+    attachmentsTruncated: m.attachments_truncated ?? false,
     importance: toImportanceUI(m.importance),
     receivedDateTime: m.received_at ?? m.sent_at ?? m.created_at,
     sentDateTime: m.sent_at ?? m.created_at,
