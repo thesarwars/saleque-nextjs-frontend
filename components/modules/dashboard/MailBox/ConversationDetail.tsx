@@ -13,6 +13,7 @@ import {
   Send,
   Pencil,
   AlertTriangle,
+  Star,
 } from "lucide-react";
 import { Conversation } from "./types";
 import SafeHtml from "@/components/shared/safeHtml";
@@ -29,7 +30,7 @@ interface ConversationDetailProps {
 }
 
 export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: ConversationDetailProps) => {
-  const { addReply, addForward, editDraft } = useMail();
+  const { addReply, addForward, editDraft, toggleImportant } = useMail();
 
   const [activeReplyId, setActiveReplyId] = useState<string | null>(null);
   const [activeForwardId, setActiveForwardId] = useState<string | null>(null);
@@ -156,6 +157,18 @@ export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: Conve
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => toggleImportant(message.id, !message.isImportant)}
+                      title={message.isImportant ? "Remove from Important" : "Mark as Important"}
+                      className={cn(
+                        "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 transition-all cursor-pointer",
+                        message.isImportant
+                          ? "text-amber-500"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <Star size={14} className={message.isImportant ? "fill-amber-500" : ""} />
+                    </button>
                     <span className="text-[10px] text-muted-foreground hidden sm:inline">
                       {formatMessageDate(message.receivedDateTime)}
                     </span>

@@ -8,11 +8,14 @@
  * (`components/modules/dashboard/MailBox/types.ts`), which remain the
  * single source of truth the mailbox components import.
  *
- * As of STORY-078 the `GET /mail/threads` list row does NOT include a
- * sender/from or has_attachments denorm (only `MailThread`-level fields —
- * id, subject, snippet, last_message_at, message_count, unread_count); that
- * data only exists per-message on thread *detail*. List rows are mapped
- * with an empty `messages: []` — see `toConversationListItemUI`.
+ * As of STORY-078 the `GET /mail/threads` list row carries no per-message
+ * data (only `MailThread`-level fields — id, subject, snippet,
+ * last_message_at, message_count, unread_count); `messages: []` on the
+ * mapped `Conversation`, fetched lazily on open. T14 review added the
+ * thread's latest live message's sender + paperclip flag directly onto the
+ * list row (`last_from_name`/`last_from_email`/`last_has_attachments`) so
+ * list rows can render them without a detail fetch — see
+ * `toConversationListItemUI`.
  */
 
 import type {
@@ -59,6 +62,14 @@ export interface MailThreadListItemOut {
   unread_count: number;
   created_at: string;
   updated_at: string;
+  /**
+   * The thread's latest live message's sender + paperclip flag (STORY-078
+   * T14 review). `null`/`false` when the thread has no live message
+   * matching the visibility predicate.
+   */
+  last_from_name: string | null;
+  last_from_email: string | null;
+  last_has_attachments: boolean;
 }
 
 export interface MailThreadListOut {
@@ -213,6 +224,7 @@ export function toMessageUI(m: MailMessageOut): Message {
       content: m.body_html ?? m.body_text ?? "",
     },
     isRead: m.is_read,
+    isImportant: m.is_important,
     isDraft: m.folder === "drafts",
     hasAttachments: m.has_attachments,
     attachments: m.attachments.map(toAttachmentUI),
@@ -226,7 +238,8 @@ export function toMessageUI(m: MailMessageOut): Message {
 /**
  * Maps a numbered-page thread row to a `Conversation`. List rows have no
  * per-message data yet (fetched lazily on open), so `messages` is empty —
- * `unreadCount`/`snippet`/`lastMessageAt` carry what the list needs to render.
+ * `unreadCount`/`snippet`/`lastMessageAt`/`fromDisplay`/`hasAttachments`
+ * carry what the list needs to render (STORY-078 T14 review).
  */
 export function toConversationListItemUI(
   item: MailThreadListItemOut,
@@ -241,6 +254,8 @@ export function toConversationListItemUI(
     unreadCount: item.unread_count,
     snippet: item.snippet ?? "",
     lastMessageAt: item.last_message_at,
+    fromDisplay: item.last_from_name ?? item.last_from_email ?? undefined,
+    hasAttachments: item.last_has_attachments,
   };
 }
 

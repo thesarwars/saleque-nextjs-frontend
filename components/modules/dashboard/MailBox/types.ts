@@ -26,6 +26,8 @@ export interface Message {
     content: string;
   };
   isRead: boolean;
+  /** True when this message is flagged Important (backend `is_important`, toggled via `PATCH /mail/messages/{id}`). */
+  isImportant: boolean;
   isDraft: boolean;
   hasAttachments: boolean;
   attachments: EmailAttachment[];
@@ -54,4 +56,8 @@ export interface Conversation {
   snippet: string;
   /** ISO datetime of the most recent message — drives the list-row smart date. */
   lastMessageAt: string;
+  /** Sender display (name, falling back to email) of the thread's latest live message — list rows only (STORY-078 T14 review). */
+  fromDisplay?: string;
+  /** True when the thread's latest live message has attachments — list rows only (STORY-078 T14 review). */
+  hasAttachments?: boolean;
 }

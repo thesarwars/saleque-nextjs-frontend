@@ -74,6 +74,8 @@ interface MailContextProps {
   loadingDetail: boolean;
   openConversation: (id: string, folder: FolderName) => void;
   markThreadUnread: () => void;
+  /** PATCH /mail/messages/{id} — toggle a single message's Important flag; refreshes the sidebar Important count. */
+  toggleImportant: (messageId: string, next: boolean) => void;
 
   // Compose / reply / forward / drafts — live, via the owner's SMTP setup (STORY-079).
   isComposeOpen: boolean;
@@ -291,6 +293,28 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
       .catch((err) => toast.error(err instanceof Error ? err.message : "Failed to mark thread as unread"));
   }, [selectedConversation, refetchFolderCounts]);
 
+  // ── Important toggle — PATCH /mail/messages/{id} (T14 review) ─────────────
+  const toggleImportant = useCallback(
+    (messageId: string, next: boolean) => {
+      patchMessage(messageId, { is_important: next })
+        .then(() => {
+          setSelectedConversation((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  messages: prev.messages.map((m) =>
+                    m.id === messageId ? { ...m, isImportant: next } : m
+                  ),
+                }
+              : prev
+          );
+          refetchFolderCounts();
+        })
+        .catch((err) => toast.error(err instanceof Error ? err.message : "Failed to update importance"));
+    },
+    [refetchFolderCounts]
+  );
+
   // ── Compose — POST /mail/messages (STORY-079) ─────────────────────────────
   const sendCompose = useCallback(
     async (
@@ -446,6 +470,7 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
         loadingDetail,
         openConversation,
         markThreadUnread,
+        toggleImportant,
         isComposeOpen: isComposeOpenRaw,
         setIsComposeOpen,
         composePrefill,

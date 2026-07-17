@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Paperclip } from "lucide-react";
 import { Conversation } from "./types";
 import { cn } from "@/lib/utils";
 
@@ -55,17 +56,30 @@ export const EmailList = ({ conversations, onConversationSelect }: EmailListProp
                 : "border-l-transparent"
             )}
           >
-            {/* Subject and Preview Text */}
+            {/* Sender, Subject and Preview Text */}
             <div className="flex-1 min-w-0 md:pr-4">
               <div className="flex items-center gap-1.5 mb-0.5">
+                {conv.fromDisplay && (
+                  <span
+                    className={cn(
+                      "text-xs truncate shrink-0 max-w-[35%]",
+                      hasUnread ? "font-bold text-foreground" : "font-semibold text-foreground/70"
+                    )}
+                  >
+                    {conv.fromDisplay}
+                  </span>
+                )}
                 <span
                   className={cn(
-                    "text-xs truncate block max-w-full",
+                    "text-xs truncate block min-w-0",
                     hasUnread ? "font-bold text-foreground" : "font-semibold text-foreground/80"
                   )}
                 >
                   {conv.topic}
                 </span>
+                {conv.hasAttachments && (
+                  <Paperclip size={11} className="text-muted-foreground shrink-0" />
+                )}
                 {conv.totalCount > 1 && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted dark:bg-white/10 text-muted-foreground font-semibold shrink-0">
                     {conv.totalCount}

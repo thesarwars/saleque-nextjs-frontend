@@ -191,6 +191,7 @@ const baseMessage: MailMessageOut = {
   assertEq(ui.body.contentType, "HTML", "body_html present -> contentType HTML");
   assertEq(ui.body.content, "<p>Hello</p>", "body_html used as content");
   assertEq(ui.isRead, false, "is_read mapped");
+  assertEq(ui.isImportant, false, "is_important mapped");
   assertEq(ui.isDraft, false, "folder 'inbox' -> isDraft false");
   assertEq(ui.hasAttachments, true, "has_attachments mapped");
   assertEq(ui.attachments.length, 1, "attachments mapped");
@@ -213,6 +214,12 @@ const baseMessage: MailMessageOut = {
   // folder 'drafts' -> isDraft true
   const draft = toMessageUI({ ...baseMessage, folder: "drafts" });
   assertEq(draft.isDraft, true, "folder 'drafts' -> isDraft true");
+}
+
+{
+  // T14 review: is_important true -> isImportant true
+  const important = toMessageUI({ ...baseMessage, is_important: true });
+  assertEq(important.isImportant, true, "is_important true -> isImportant true");
 }
 
 {
@@ -266,6 +273,9 @@ const listItem: MailThreadListItemOut = {
   unread_count: 2,
   created_at: "2026-06-30T09:00:00Z",
   updated_at: "2026-07-01T10:00:05Z",
+  last_from_name: "Jane Doe",
+  last_from_email: "jane@example.com",
+  last_has_attachments: true,
 };
 
 {
@@ -278,11 +288,29 @@ const listItem: MailThreadListItemOut = {
   assertEq(ui.unreadCount, 2, "unread_count mapped");
   assertEq(ui.snippet, "Hello there", "snippet mapped");
   assertEq(ui.lastMessageAt, "2026-07-01T10:00:05Z", "last_message_at mapped");
+  assertEq(ui.fromDisplay, "Jane Doe", "last_from_name -> fromDisplay (T14 review)");
+  assertEq(ui.hasAttachments, true, "last_has_attachments -> hasAttachments (T14 review)");
 }
 
 {
   const noSnippet = toConversationListItemUI({ ...listItem, snippet: null }, "sent");
   assertEq(noSnippet.snippet, "", "null snippet -> empty string");
+}
+
+{
+  // T14 review: no display name on the latest live message -> falls back to email
+  const noName = toConversationListItemUI({ ...listItem, last_from_name: null }, "inbox");
+  assertEq(noName.fromDisplay, "jane@example.com", "last_from_name null falls back to last_from_email");
+}
+
+{
+  // T14 review: thread has no live message matching the visibility predicate
+  const noSender = toConversationListItemUI(
+    { ...listItem, last_from_name: null, last_from_email: null, last_has_attachments: false },
+    "inbox"
+  );
+  assertEq(noSender.fromDisplay, undefined, "no sender on the thread -> fromDisplay undefined");
+  assertEq(noSender.hasAttachments, false, "last_has_attachments false -> hasAttachments false");
 }
 
 // ─── types.ts — toConversationDetailUI ────────────────────────────────────────
