@@ -36,6 +36,13 @@ export interface Conversation {
   id: string;
   topic: string;
   folder: "inbox" | "sent" | "drafts" | "scheduled" | "important" | "bin";
+  /** Oldest → newest. Empty for list rows until the thread is opened (STORY-078: list rows carry no per-message data). */
   messages: Message[];
   totalCount: number;
+  /** Unread message count for this thread (from the live mailbox API — `GET /mail/folders` / `/mail/threads`). */
+  unreadCount: number;
+  /** Preview text for list rows, shown before the full thread is fetched. */
+  snippet: string;
+  /** ISO datetime of the most recent message — drives the list-row smart date. */
+  lastMessageAt: string;
 }

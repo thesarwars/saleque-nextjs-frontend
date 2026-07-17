@@ -1,14 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   Reply,
   Forward,
-  Trash2,
   Paperclip,
   User,
- 
+  MailOpen,
   Download,
   X,
   Send,
@@ -21,18 +21,10 @@ import { cn } from "@/lib/utils";
 interface ConversationDetailProps {
   conversation: Conversation;
   onBack: () => void;
-  onDeleteMessage: (conversationId: string, messageId: string) => void;
-  onAddReply: (conversationId: string, messageId: string, body: string) => void;
-  onAddForward: (conversationId: string, messageId: string, to: string, comment: string) => void;
+  onMarkUnread: () => void;
 }
 
-export const ConversationDetail = ({
-  conversation,
-  onBack,
-  onDeleteMessage,
-  onAddReply,
-  onAddForward,
-}: ConversationDetailProps) => {
+export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: ConversationDetailProps) => {
   const [activeReplyId, setActiveReplyId] = useState<string | null>(null);
   const [activeForwardId, setActiveForwardId] = useState<string | null>(null);
 
@@ -41,16 +33,18 @@ export const ConversationDetail = ({
   const [forwardTo, setForwardTo] = useState("");
   const [forwardComment, setForwardComment] = useState("");
 
-  const handleReplySubmit = (messageId: string) => {
+  // Sending/forwarding isn't wired to a backend endpoint yet (STORY-078 is a
+  // read-only mailbox surface) — pending integration point for a later story.
+  const handleReplySubmit = () => {
     if (!replyBody.trim()) return;
-    onAddReply(conversation.id, messageId, replyBody);
+    toast.info("Replying isn't available yet — coming in a later Mailbox story.");
     setReplyBody("");
     setActiveReplyId(null);
   };
 
-  const handleForwardSubmit = (messageId: string) => {
+  const handleForwardSubmit = () => {
     if (!forwardTo.trim()) return;
-    onAddForward(conversation.id, messageId, forwardTo, forwardComment);
+    toast.info("Forwarding isn't available yet — coming in a later Mailbox story.");
     setForwardTo("");
     setForwardComment("");
     setActiveForwardId(null);
@@ -78,26 +72,36 @@ export const ConversationDetail = ({
   return (
     <div className="flex-1 flex flex-col h-full bg-white dark:bg-[#111111] transition-colors duration-200 overflow-hidden">
       {/* Navigation Header */}
-      <div className="flex items-center gap-3 p-4 border-b border-border/60 dark:border-border/40 shrink-0">
-        <button
-          onClick={onBack}
-          className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <div className="min-w-0">
-          <h2 className="text-sm md:text-base font-bold text-foreground truncate max-w-[250px] md:max-w-none">
-            {conversation.topic}
-          </h2>
-          <span className="text-[10px] text-muted-foreground">
-            {conversation.messages.length} messages in this thread
-          </span>
+      <div className="flex items-center justify-between gap-3 p-4 border-b border-border/60 dark:border-border/40 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            onClick={onBack}
+            className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-sm md:text-base font-bold text-foreground truncate max-w-[250px] md:max-w-none">
+              {conversation.topic}
+            </h2>
+            <span className="text-[10px] text-muted-foreground">
+              {conversation.messages.length} messages in this thread
+            </span>
+          </div>
         </div>
+        <button
+          onClick={onMarkUnread}
+          title="Mark as unread"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground border border-border/60 dark:border-border/40 rounded-xl hover:bg-muted dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+        >
+          <MailOpen size={14} />
+          <span className="hidden sm:inline">Mark as unread</span>
+        </button>
       </div>
 
       {/* Messages Scroll Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin">
-        {conversation.messages.map((message, index) => {
+        {conversation.messages.map((message) => {
           const isReplying = activeReplyId === message.id;
           const isForwarding = activeForwardId === message.id;
 
@@ -162,13 +166,6 @@ export const ConversationDetail = ({
                       )}
                     >
                       <Forward size={14} />
-                    </button>
-                    <button
-                      onClick={() => onDeleteMessage(conversation.id, message.id)}
-                      title="Delete message"
-                      className="p-1.5 rounded-lg hover:bg-red-500/10 text-muted-foreground hover:text-red-500 transition-colors cursor-pointer"
-                    >
-                      <Trash2 size={14} />
                     </button>
                   </div>
                 </div>
@@ -242,7 +239,7 @@ export const ConversationDetail = ({
                       Cancel
                     </button>
                     <button
-                      onClick={() => handleReplySubmit(message.id)}
+                      onClick={handleReplySubmit}
                       className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition-colors cursor-pointer"
                     >
                       <Send size={12} />
@@ -301,7 +298,7 @@ export const ConversationDetail = ({
                       Cancel
                     </button>
                     <button
-                      onClick={() => handleForwardSubmit(message.id)}
+                      onClick={handleForwardSubmit}
                       className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition-colors cursor-pointer"
                     >
                       <Forward size={12} />

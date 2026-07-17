@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import ConversationDetail from "@/components/modules/dashboard/MailBox/ConversationDetail";
 import { useMail } from "./MailContext";
@@ -15,25 +15,34 @@ export const MailConversationDetailContainer = ({
   conversationId,
 }: MailConversationDetailContainerProps) => {
   const router = useRouter();
-  const { conversations, markAsRead, deleteMessage, addReply, addForward } = useMail();
-
-  const conversation = useMemo(() => {
-    return conversations.find((c) => c.id === conversationId) || null;
-  }, [conversations, conversationId]);
+  const { selectedConversation, loadingDetail, openConversation, markThreadUnread } = useMail();
 
   useEffect(() => {
-    if (conversationId) {
-      markAsRead(conversationId);
-    }
-  }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
+    openConversation(conversationId, folder);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId, folder]);
 
   const handleBack = () => {
     router.push(`/mail/${folder}`);
   };
 
+  const wrapperClass =
+    "flex-1 flex flex-col h-full overflow-hidden bg-white dark:bg-[#111111] md:m-4 md:rounded-2xl md:border border-border/60 dark:border-border/40 shadow-sm transition-all";
+
+  if (loadingDetail) {
+    return (
+      <div className={`${wrapperClass} items-center justify-center min-h-[400px]`}>
+        <div className="text-sm text-muted-foreground">Loading conversation...</div>
+      </div>
+    );
+  }
+
+  const conversation =
+    selectedConversation && selectedConversation.id === conversationId ? selectedConversation : null;
+
   if (!conversation) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-8 bg-white dark:bg-[#111111] md:m-4 md:rounded-2xl md:border border-border/60 dark:border-border/40 shadow-sm transition-all text-center min-h-[400px]">
+      <div className={`${wrapperClass} items-center justify-center text-center min-h-[400px]`}>
         <div className="text-muted-foreground font-medium mb-1">Conversation not found</div>
         <button
           onClick={handleBack}
@@ -46,14 +55,8 @@ export const MailConversationDetailContainer = ({
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-white dark:bg-[#111111] md:m-4 md:rounded-2xl md:border border-border/60 dark:border-border/40 shadow-sm transition-all">
-      <ConversationDetail
-        conversation={conversation}
-        onBack={handleBack}
-        onDeleteMessage={deleteMessage}
-        onAddReply={addReply}
-        onAddForward={addForward}
-      />
+    <div className={wrapperClass}>
+      <ConversationDetail conversation={conversation} onBack={handleBack} onMarkUnread={markThreadUnread} />
     </div>
   );
 };

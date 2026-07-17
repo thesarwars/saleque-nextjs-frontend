@@ -1,230 +1,234 @@
 "use client";
 
-import React, { createContext, useContext, useState, useMemo } from "react";
-import { Conversation, Message } from "./types";
-import { MOCK_CONVERSATIONS } from "./mockData";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Conversation } from "./types";
+import { getFolders, getThread, listThreads, patchMessage } from "@/lib/mail/api";
+import {
+  toConversationDetailUI,
+  toConversationListItemUI,
+  type FolderName,
+  type MailFolderCountsOut,
+  type ReadFilter,
+} from "@/lib/mail/types";
+
+const PAGE_SIZE = 20;
+
+const EMPTY_FOLDER_COUNTS: MailFolderCountsOut = {
+  inbox: { total: 0, unread: 0 },
+  sent: { total: 0, unread: 0 },
+  drafts: { total: 0, unread: 0 },
+  scheduled: { total: 0, unread: 0 },
+  important: { total: 0, unread: 0 },
+  bin: { total: 0, unread: 0 },
+};
 
 interface MailContextProps {
-  conversations: Conversation[];
+  // Sidebar folder badges — live unread counts (GET /mail/folders).
   unreadCounts: Record<string, number>;
+
+  // Active folder + numbered thread list (GET /mail/threads).
+  activeFolder: FolderName;
+  setActiveFolder: (folder: FolderName) => void;
+  conversations: Conversation[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  setPage: (page: number) => void;
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  readFilter: "all" | ReadFilter;
+  setReadFilter: (filter: "all" | ReadFilter) => void;
+  loadingList: boolean;
+
+  // Thread detail (GET /mail/threads/{id}) — opening marks unread messages read.
+  selectedConversation: Conversation | null;
+  loadingDetail: boolean;
+  openConversation: (id: string, folder: FolderName) => void;
+  markThreadUnread: () => void;
+
+  // Compose — no send endpoint yet (STORY-078 is a read-only mailbox surface);
+  // integration point pending a later Mailbox story.
   isComposeOpen: boolean;
   setIsComposeOpen: (open: boolean) => void;
-  markAsRead: (id: string) => void;
-  deleteMessage: (convId: string, msgId: string) => void;
-  addReply: (convId: string, msgId: string, bodyContent: string) => void;
-  addForward: (convId: string, msgId: string, toList: string, comment: string) => void;
   sendCompose: (data: { to: string; cc?: string; bcc?: string; subject: string; body: string }) => void;
 }
 
 const MailContext = createContext<MailContextProps | undefined>(undefined);
 
 export const MailProvider = ({ children }: { children: React.ReactNode }) => {
-  const [conversations, setConversations] = useState<Conversation[]>(MOCK_CONVERSATIONS);
+  const [folderCounts, setFolderCounts] = useState<MailFolderCountsOut>(EMPTY_FOLDER_COUNTS);
+
+  const [activeFolder, setActiveFolderState] = useState<FolderName>("inbox");
+  const [page, setPage] = useState(1);
+  const [searchQuery, setSearchQueryState] = useState("");
+  const [readFilter, setReadFilterState] = useState<"all" | ReadFilter>("all");
+
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loadingList, setLoadingList] = useState(false);
+
+  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
   const [isComposeOpen, setIsComposeOpen] = useState(false);
 
-  // Compute Unread Counts
-  const unreadCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      inbox: 0,
-      sent: 0,
-      scheduled: 0,
-      important: 0,
-      bin: 0,
-    };
+  // ── Folder counts (sidebar badges) ────────────────────────────────────────
+  const refetchFolderCounts = useCallback(() => {
+    getFolders()
+      .then(setFolderCounts)
+      .catch((err) => toast.error(err instanceof Error ? err.message : "Failed to load folder counts"));
+  }, []);
 
-    conversations.forEach((conv) => {
-      const unreadCount = conv.messages.filter((m) => !m.isRead).length;
-      if (unreadCount > 0 && counts[conv.folder] !== undefined) {
-        counts[conv.folder] += unreadCount;
-      }
-    });
+  useEffect(() => {
+    refetchFolderCounts();
+  }, [refetchFolderCounts]);
 
-    return counts;
-  }, [conversations]);
+  const unreadCounts = useMemo(
+    () => ({
+      inbox: folderCounts.inbox.unread,
+      sent: folderCounts.sent.unread,
+      drafts: folderCounts.drafts.unread,
+      scheduled: folderCounts.scheduled.unread,
+      important: folderCounts.important.unread,
+      bin: folderCounts.bin.unread,
+    }),
+    [folderCounts]
+  );
 
-  const markAsRead = (id: string) => {
-    setConversations((prev) =>
-      prev.map((conv) => {
-        if (conv.id === id) {
-          return {
-            ...conv,
-            messages: conv.messages.map((msg) => ({ ...msg, isRead: true })),
-          };
-        }
-        return conv;
+  // ── Active folder / filters — any change resets to page 1 ────────────────
+  const setActiveFolder = useCallback((folder: FolderName) => {
+    setActiveFolderState(folder);
+    setPage(1);
+  }, []);
+
+  const setSearchQuery = useCallback((q: string) => {
+    setSearchQueryState(q);
+    setPage(1);
+  }, []);
+
+  const setReadFilter = useCallback((filter: "all" | ReadFilter) => {
+    setReadFilterState(filter);
+    setPage(1);
+  }, []);
+
+  // ── Numbered thread list for the active folder ────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoadingList(true);
+    listThreads({
+      folder: activeFolder,
+      q: searchQuery || undefined,
+      read: readFilter === "all" ? undefined : readFilter,
+      page,
+      page_size: PAGE_SIZE,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setConversations(res.items.map((item) => toConversationListItemUI(item, activeFolder)));
+        setTotal(res.total);
       })
-    );
-  };
-
-  const deleteMessage = (convId: string, msgId: string) => {
-    setConversations((prev) => {
-      const updated = prev.map((conv) => {
-        if (conv.id === convId) {
-          const remainingMessages = conv.messages.filter((m) => m.id !== msgId);
-          return {
-            ...conv,
-            messages: remainingMessages,
-            totalCount: remainingMessages.length,
-          };
-        }
-        return conv;
+      .catch((err) => {
+        if (cancelled) return;
+        toast.error(err instanceof Error ? err.message : "Failed to load emails");
+        setConversations([]);
+        setTotal(0);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingList(false);
       });
-
-      return updated.filter((conv) => conv.totalCount > 0);
-    });
-  };
-
-  const addReply = (convId: string, msgId: string, bodyContent: string) => {
-    const targetConv = conversations.find((c) => c.id === convId);
-    if (!targetConv) return;
-
-    const targetMsg = targetConv.messages.find((m) => m.id === msgId);
-    if (!targetMsg) return;
-
-    const newReply: Message = {
-      id: `msg-reply-${Date.now()}`,
-      conversationId: convId,
-      subject: `Re: ${targetConv.topic}`,
-      from: { name: "Arfaz Ahamed", email: "arfazahamed31@gmail.com" },
-      toRecipients: [targetMsg.from],
-      bodyPreview: bodyContent.replace(/<[^>]*>/g, "").slice(0, 100),
-      body: {
-        contentType: "HTML",
-        content: bodyContent,
-      },
-      isRead: true,
-      isDraft: false,
-      hasAttachments: false,
-      attachments: [],
-      importance: "normal",
-      receivedDateTime: new Date().toISOString(),
-      sentDateTime: new Date().toISOString(),
+    return () => {
+      cancelled = true;
     };
+  }, [activeFolder, searchQuery, readFilter, page]);
 
-    setConversations((prev) =>
-      prev.map((conv) => {
-        if (conv.id === convId) {
-          return {
-            ...conv,
-            messages: [...conv.messages, newReply],
-            totalCount: conv.totalCount + 1,
-          };
-        }
-        return conv;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // ── Thread detail — fetch + mark-read on open ─────────────────────────────
+  const openConversation = useCallback(
+    (id: string, folder: FolderName) => {
+      setLoadingDetail(true);
+      setSelectedConversation(null);
+      getThread(id)
+        .then(async (detail) => {
+          const mapped = toConversationDetailUI(detail, folder);
+          setSelectedConversation(mapped);
+          setLoadingDetail(false);
+
+          const unread = mapped.messages.filter((m) => !m.isRead);
+          if (unread.length === 0) return;
+          try {
+            await Promise.all(unread.map((m) => patchMessage(m.id, { is_read: true })));
+            setSelectedConversation((prev) =>
+              prev && prev.id === id
+                ? { ...prev, messages: prev.messages.map((m) => ({ ...m, isRead: true })), unreadCount: 0 }
+                : prev
+            );
+            refetchFolderCounts();
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to mark messages as read");
+          }
+        })
+        .catch((err) => {
+          toast.error(err instanceof Error ? err.message : "Failed to load conversation");
+          setSelectedConversation(null);
+          setLoadingDetail(false);
+        });
+    },
+    [refetchFolderCounts]
+  );
+
+  const markThreadUnread = useCallback(() => {
+    const current = selectedConversation;
+    if (!current || current.messages.length === 0) return;
+    const last = current.messages[current.messages.length - 1];
+    patchMessage(last.id, { is_read: false })
+      .then(() => {
+        setSelectedConversation((prev) =>
+          prev && prev.id === current.id
+            ? {
+                ...prev,
+                messages: prev.messages.map((m) => (m.id === last.id ? { ...m, isRead: false } : m)),
+                unreadCount: prev.unreadCount + (last.isRead ? 1 : 0),
+              }
+            : prev
+        );
+        refetchFolderCounts();
       })
-    );
-  };
+      .catch((err) => toast.error(err instanceof Error ? err.message : "Failed to mark thread as unread"));
+  }, [selectedConversation, refetchFolderCounts]);
 
-  const addForward = (convId: string, msgId: string, toList: string, comment: string) => {
-    const targetConv = conversations.find((c) => c.id === convId);
-    if (!targetConv) return;
-
-    const targetMsg = targetConv.messages.find((m) => m.id === msgId);
-    if (!targetMsg) return;
-
-    const recipients = toList.split(",").map((email) => ({
-      email: email.trim(),
-      name: email.trim().split("@")[0],
-    }));
-
-    const forwardedContent = `
-      ${comment ? `<p>${comment}</p><hr/>` : ""}
-      <p>---------- Forwarded message ---------</p>
-      <p>From: <strong>${targetMsg.from.name}</strong> &lt;${targetMsg.from.email}&gt;</p>
-      <p>Date: ${new Date(targetMsg.receivedDateTime).toLocaleString()}</p>
-      <p>Subject: ${targetMsg.subject}</p>
-      <p>To: ${targetMsg.toRecipients.map((r) => r.email).join(", ")}</p>
-      <br/>
-      <div>${targetMsg.body.content}</div>
-    `;
-
-    const newSentConv: Conversation = {
-      id: `conv-fwd-${Date.now()}`,
-      topic: `Fwd: ${targetConv.topic}`,
-      folder: "sent",
-      totalCount: 1,
-      messages: [
-        {
-          id: `msg-fwd-${Date.now()}`,
-          conversationId: `conv-fwd-${Date.now()}`,
-          subject: `Fwd: ${targetConv.topic}`,
-          from: { name: "Arfaz Ahamed", email: "arfazahamed31@gmail.com" },
-          toRecipients: recipients,
-          bodyPreview: `Fwd: ${targetConv.topic}`,
-          body: {
-            contentType: "HTML",
-            content: forwardedContent,
-          },
-          isRead: true,
-          isDraft: false,
-          hasAttachments: targetMsg.hasAttachments,
-          attachments: targetMsg.attachments,
-          importance: "normal",
-          receivedDateTime: new Date().toISOString(),
-          sentDateTime: new Date().toISOString(),
-        },
-      ],
-    };
-
-    setConversations((prev) => [...prev, newSentConv]);
-    alert(`Email successfully forwarded to ${toList}!`);
-  };
-
-  const sendCompose = (data: {
-    to: string;
-    cc?: string;
-    bcc?: string;
-    subject: string;
-    body: string;
-  }) => {
-    const recipients = data.to.split(",").map((email) => ({
-      email: email.trim(),
-      name: email.trim().split("@")[0],
-    }));
-
-    const newConv: Conversation = {
-      id: `conv-new-${Date.now()}`,
-      topic: data.subject,
-      folder: "sent",
-      totalCount: 1,
-      messages: [
-        {
-          id: `msg-new-${Date.now()}`,
-          conversationId: `conv-new-${Date.now()}`,
-          subject: data.subject,
-          from: { name: "Arfaz Ahamed", email: "arfazahamed31@gmail.com" },
-          toRecipients: recipients,
-          bodyPreview: data.body.replace(/<[^>]*>/g, "").slice(0, 100),
-          body: {
-            contentType: "HTML",
-            content: data.body,
-          },
-          isRead: true,
-          isDraft: false,
-          hasAttachments: false,
-          attachments: [],
-          importance: "normal",
-          receivedDateTime: new Date().toISOString(),
-          sentDateTime: new Date().toISOString(),
-        },
-      ],
-    };
-
-    setConversations((prev) => [newConv, ...prev]);
+  // ── Compose — pending integration (no send endpoint yet) ──────────────────
+  const sendCompose = useCallback(() => {
+    toast.info("Sending email isn't available yet — coming in a later Mailbox story.");
     setIsComposeOpen(false);
-  };
+  }, []);
 
   return (
     <MailContext.Provider
       value={{
-        conversations,
         unreadCounts,
+        activeFolder,
+        setActiveFolder,
+        conversations,
+        total,
+        page,
+        pageSize: PAGE_SIZE,
+        totalPages,
+        setPage,
+        searchQuery,
+        setSearchQuery,
+        readFilter,
+        setReadFilter,
+        loadingList,
+        selectedConversation,
+        loadingDetail,
+        openConversation,
+        markThreadUnread,
         isComposeOpen,
         setIsComposeOpen,
-        markAsRead,
-        deleteMessage,
-        addReply,
-        addForward,
         sendCompose,
       }}
     >
