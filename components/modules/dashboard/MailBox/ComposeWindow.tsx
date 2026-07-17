@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { X, Minimize2, Maximize2, Trash, Send, Loader2, AlertCircle, Paperclip } from "lucide-react";
+import { X, Minimize2, Maximize2, Trash, Send, Loader2, AlertCircle, Paperclip, Clock } from "lucide-react";
 import { toast } from "sonner";
 import RichTextEditor from "@/components/shared/RichTextEditor/RichTextEditor";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,7 @@ interface ComposeWindowProps {
   onClose: () => void;
   onSend: (
     data: ComposeFormData,
-    opts?: { id?: string; threadId?: string }
+    opts?: { id?: string; threadId?: string; scheduledAt?: string }
   ) => Promise<{ success: boolean; draftId?: string }>;
 }
 
@@ -39,6 +39,12 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** "YYYY-MM-DDTHH:mm" in LOCAL time — the `datetime-local` input's value/min format (STORY-082). */
+function toLocalDatetimeInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) => {
   const { composePrefill, composeToken, saveDraft } = useMail();
 
@@ -55,6 +61,19 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
 
   const [showCc, setShowCc] = useState(false);
   const [showBcc, setShowBcc] = useState(false);
+
+  // Schedule send (STORY-082) — `datetime-local` input value; "" = send now.
+  const [showSchedule, setShowSchedule] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState("");
+  // The input's `min` bound — computed in an effect (not during render) to
+  // keep the component render-pure (Date.now() is impure); re-derived each
+  // time the picker opens.
+  const [scheduleMin, setScheduleMin] = useState("");
+  useEffect(() => {
+    if (!showSchedule) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setScheduleMin(toLocalDatetimeInputValue(new Date(Date.now() + 60_000)));
+  }, [showSchedule]);
 
   // Tracks the draft row this session is editing (from `composePrefill`, or
   // whatever id a first auto-save-on-discard came back with) — reusing it on
@@ -81,6 +100,9 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
     setBody(composePrefill?.body ?? "");
     setShowCc(Boolean(composePrefill?.cc));
     setShowBcc(Boolean(composePrefill?.bcc));
+    setShowSchedule(false);
+    setScheduleAt("");
+    setScheduleMin("");
     setDraftId(composePrefill?.id);
     setThreadId(composePrefill?.threadId);
     setAttachmentEntries([]);
@@ -233,8 +255,23 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
 
   const handleSend = async () => {
     if (!to.trim() || !subject.trim() || isSending || anyUploading) return;
+    // Client-side "must be future" guard (STORY-082) — the backend 422s on a
+    // past `scheduled_at`; the `min` attribute on the input already steers
+    // the picker, but a manually-typed value still needs this check.
+    let scheduledIso: string | undefined;
+    if (scheduleAt) {
+      const picked = new Date(scheduleAt);
+      if (Number.isNaN(picked.getTime()) || picked.getTime() <= Date.now()) {
+        toast.error("Pick a future date and time to schedule this message.");
+        return;
+      }
+      scheduledIso = picked.toISOString();
+    }
     setIsSending(true);
-    const result = await onSend({ to, cc, bcc, subject, body }, { id: draftId, threadId });
+    const result = await onSend(
+      { to, cc, bcc, subject, body },
+      { id: draftId, threadId, scheduledAt: scheduledIso }
+    );
     setIsSending(false);
     if (result.success) {
       // Reset Form
@@ -243,6 +280,8 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
       setBody("");
       setCc("");
       setBcc("");
+      setShowSchedule(false);
+      setScheduleAt("");
       setDraftId(undefined);
       setThreadId(undefined);
       setAttachmentEntries([]);
@@ -344,8 +383,42 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
                 >
                   Bcc
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSchedule((p) => !p)}
+                  title="Schedule send"
+                  className={cn(
+                    "hover:text-foreground cursor-pointer text-[10px] uppercase",
+                    scheduleAt && "text-blue-600 dark:text-blue-400 font-semibold"
+                  )}
+                >
+                  Schedule
+                </button>
               </div>
             </div>
+
+            {showSchedule && (
+              <div className="flex items-center gap-2 text-xs border-t border-border/20 pt-1.5">
+                <span className="text-muted-foreground font-medium min-w-[30px]">Send:</span>
+                <input
+                  type="datetime-local"
+                  value={scheduleAt}
+                  min={scheduleMin || undefined}
+                  onChange={(e) => setScheduleAt(e.target.value)}
+                  className="flex-1 bg-transparent border-none outline-none text-foreground"
+                />
+                {scheduleAt && (
+                  <button
+                    type="button"
+                    onClick={() => setScheduleAt("")}
+                    title="Send now instead"
+                    className="text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+            )}
 
             {showCc && (
               <div className="flex items-center gap-2 text-xs border-t border-border/20 pt-1.5">
@@ -467,8 +540,8 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
                   : "bg-blue-600 hover:bg-blue-700"
               )}
             >
-              <Send size={13} />
-              <span>{isSending ? "Sending..." : "Send"}</span>
+              {scheduleAt ? <Clock size={13} /> : <Send size={13} />}
+              <span>{isSending ? (scheduleAt ? "Scheduling..." : "Sending...") : scheduleAt ? "Schedule" : "Send"}</span>
             </button>
 
             <button

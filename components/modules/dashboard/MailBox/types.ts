@@ -41,6 +41,15 @@ export interface Message {
   importance: "low" | "normal" | "high";
   receivedDateTime: string;
   sentDateTime: string;
+  /** ISO datetime this message is scheduled to send — set only while `folder === "scheduled"` (STORY-082). */
+  scheduledAt: string | null;
+  /**
+   * Bin lifecycle (STORY-082) — `deletedAt` set once moved to Bin,
+   * `purgedAt` set once delete-forever'd (or via Empty Bin). Both `null`
+   * for a live message.
+   */
+  deletedAt: string | null;
+  purgedAt: string | null;
 }
 
 export interface Conversation {

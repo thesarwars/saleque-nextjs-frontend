@@ -62,3 +62,11 @@ export function mailMessageReplyPath(id: string): string {
 export function mailMessageForwardPath(id: string): string {
   return `${MAIL_MESSAGES}/${id}/forward`;
 }
+
+/** Path for POST /mail/messages/{id}/restore — restore from Bin (STORY-082). */
+export function mailMessageRestorePath(id: string): string {
+  return `${MAIL_MESSAGES}/${id}/restore`;
+}
+
+/** Path for POST /mail/bin/empty — purge every one of the caller's binned messages (STORY-082). */
+export const MAIL_BIN_EMPTY = "/mail/bin/empty" as const;

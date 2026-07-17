@@ -7,12 +7,15 @@ import { Conversation, Message } from "./types";
 import {
   AppApiError,
   composeMessage,
+  deleteMessage as apiDeleteMessage,
+  emptyBin as apiEmptyBin,
   forwardMessage,
   getFolders,
   getThread,
   listThreads,
   patchMessage,
   replyMessage,
+  restoreMessage as apiRestoreMessage,
 } from "@/lib/mail/api";
 import {
   splitAddresses,
@@ -86,10 +89,10 @@ interface MailContextProps {
   composeToken: number;
   /** Opens the compose window pre-filled with an existing draft message's fields. */
   editDraft: (message: Message) => void;
-  /** POST /mail/messages (draft=false) — send now. */
+  /** POST /mail/messages (draft=false) — send now, or schedule when `opts.scheduledAt` (future ISO datetime) is set (STORY-082). */
   sendCompose: (
     data: ComposeFormData,
-    opts?: { id?: string; threadId?: string }
+    opts?: { id?: string; threadId?: string; scheduledAt?: string }
   ) => Promise<{ success: boolean; draftId?: string }>;
   /** POST /mail/messages (draft=true) — save/update a draft in place. */
   saveDraft: (data: ComposeFormData, opts?: { id?: string; threadId?: string }) => Promise<string | undefined>;
@@ -97,6 +100,16 @@ interface MailContextProps {
   addReply: (messageId: string, data: { reply_all: boolean; body_html: string }) => Promise<boolean>;
   /** POST /mail/messages/{id}/forward — appends the sent forward to the open thread on success. */
   addForward: (messageId: string, data: { to: string[]; body_html: string }) => Promise<boolean>;
+
+  // Bin lifecycle — STORY-082. Always server-driven: every action refetches
+  // folder counts + the active list + the open thread, never patches state
+  // optimistically in memory.
+  /** DELETE /mail/messages/{id} — not yet binned -> moves to Bin; already binned -> delete-forever (idempotent). */
+  deleteMessage: (messageId: string) => Promise<void>;
+  /** POST /mail/messages/{id}/restore — restores a binned message to its original folder. */
+  restoreMessage: (messageId: string) => Promise<void>;
+  /** POST /mail/bin/empty — purges every one of the caller's binned messages. */
+  emptyBin: () => Promise<void>;
 }
 
 const MailContext = createContext<MailContextProps | undefined>(undefined);
@@ -319,7 +332,7 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
   const sendCompose = useCallback(
     async (
       data: ComposeFormData,
-      opts?: { id?: string; threadId?: string }
+      opts?: { id?: string; threadId?: string; scheduledAt?: string }
     ): Promise<{ success: boolean; draftId?: string }> => {
       try {
         const result = await composeMessage({
@@ -331,9 +344,19 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
           body_html: data.body,
           thread_id: opts?.threadId,
           draft: false,
+          scheduled_at: opts?.scheduledAt,
         });
         refetchFolderCounts();
         bumpListVersion();
+        if (result.folder === "scheduled") {
+          // STORY-082: lands in Scheduled until the sweep fires it — never sent immediately.
+          toast.success(
+            result.scheduled_at
+              ? `Scheduled — will send ${new Date(result.scheduled_at).toLocaleString()}`
+              : "Scheduled to send"
+          );
+          return { success: true };
+        }
         if (result.folder !== "sent") {
           // SMTP send failed — the backend persisted it to Drafts instead of losing it.
           toast.error(
@@ -449,6 +472,66 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
     [refetchFolderCounts, bumpListVersion, handleComposeError]
   );
 
+  // ── Bin lifecycle — DELETE/RESTORE /mail/messages/{id}, POST /mail/bin/empty
+  //    (STORY-082). No optimistic in-memory patch: every action refetches
+  //    folder counts, bumps the numbered list (existing `listVersion` effect
+  //    re-fetches from the server), and re-fetches the open thread in place —
+  //    the server response is always the source of truth.
+  const refreshSelectedConversation = useCallback(() => {
+    if (!selectedConversation) return;
+    const { id, folder } = selectedConversation;
+    getThread(id)
+      .then((detail) => {
+        setSelectedConversation((prev) => (prev && prev.id === id ? toConversationDetailUI(detail, folder) : prev));
+      })
+      .catch(() => {
+        // Non-fatal — the mutation itself already succeeded; the open thread
+        // just stays at its last known state until the next navigation.
+      });
+  }, [selectedConversation]);
+
+  const deleteMessage = useCallback(
+    async (messageId: string) => {
+      try {
+        const result = await apiDeleteMessage(messageId);
+        refetchFolderCounts();
+        bumpListVersion();
+        refreshSelectedConversation();
+        toast.success(result.purged_at ? "Deleted forever" : "Moved to Bin");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to delete message");
+      }
+    },
+    [refetchFolderCounts, bumpListVersion, refreshSelectedConversation]
+  );
+
+  const restoreMessage = useCallback(
+    async (messageId: string) => {
+      try {
+        await apiRestoreMessage(messageId);
+        refetchFolderCounts();
+        bumpListVersion();
+        refreshSelectedConversation();
+        toast.success("Message restored");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to restore message");
+      }
+    },
+    [refetchFolderCounts, bumpListVersion, refreshSelectedConversation]
+  );
+
+  const emptyBin = useCallback(async () => {
+    try {
+      const result = await apiEmptyBin();
+      refetchFolderCounts();
+      bumpListVersion();
+      refreshSelectedConversation();
+      toast.success(result.purged > 0 ? `Purged ${result.purged} message${result.purged === 1 ? "" : "s"}` : "Bin is already empty");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to empty Bin");
+    }
+  }, [refetchFolderCounts, bumpListVersion, refreshSelectedConversation]);
+
   return (
     <MailContext.Provider
       value={{
@@ -480,6 +563,9 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
         saveDraft,
         addReply,
         addForward,
+        deleteMessage,
+        restoreMessage,
+        emptyBin,
       }}
     >
       {children}

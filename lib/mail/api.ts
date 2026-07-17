@@ -2,6 +2,7 @@ import { API_PROXY_PREFIX } from "@/lib/api/config";
 import { getClientAccessToken } from "@/lib/auth/userProfile";
 import { getNewAccessToken } from "@/services/authServices";
 import type {
+  MailBinEmptyOut,
   MailComposeIn,
   MailFolderCountsOut,
   MailForwardIn,
@@ -12,11 +13,13 @@ import type {
   MailThreadListOut,
 } from "@/lib/mail/types";
 import {
+  MAIL_BIN_EMPTY,
   MAIL_FOLDERS,
   MAIL_MESSAGES,
   mailMessageForwardPath,
   mailMessagePath,
   mailMessageReplyPath,
+  mailMessageRestorePath,
   mailThreadPath,
   mailThreadsPath,
   type MailThreadsQueryParams,
@@ -159,4 +162,23 @@ export async function forwardMessage(id: string, payload: MailForwardIn): Promis
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+/**
+ * DELETE /mail/messages/{id} — Bin lifecycle (STORY-082): not yet binned ->
+ * moves to Bin (`deleted_at` set); already binned -> delete-forever
+ * (`purged_at` set), idempotent on a repeat call.
+ */
+export async function deleteMessage(id: string): Promise<MailMessageOut> {
+  return apiFetch<MailMessageOut>(mailMessagePath(id), { method: "DELETE" });
+}
+
+/** POST /mail/messages/{id}/restore — clears `deleted_at`, returning the message to its original folder (STORY-082). */
+export async function restoreMessage(id: string): Promise<MailMessageOut> {
+  return apiFetch<MailMessageOut>(mailMessageRestorePath(id), { method: "POST" });
+}
+
+/** POST /mail/bin/empty — purges every one of the caller's binned messages (STORY-082). */
+export async function emptyBin(): Promise<MailBinEmptyOut> {
+  return apiFetch<MailBinEmptyOut>(MAIL_BIN_EMPTY, { method: "POST" });
 }

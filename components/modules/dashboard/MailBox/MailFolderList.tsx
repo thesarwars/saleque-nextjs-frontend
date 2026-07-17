@@ -2,10 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle, Trash2 } from "lucide-react";
 import MailHeader from "@/components/modules/dashboard/MailBox/MailHeader";
 import EmailList from "@/components/modules/dashboard/MailBox/EmailList";
 import NumberedPagination from "@/components/shared/NumberedPagination";
 import useDebounce from "@/hooks/useDebounce";
+import { cn } from "@/lib/utils";
 import { useMail } from "./MailContext";
 
 interface MailFolderListProps {
@@ -25,7 +27,20 @@ export const MailFolderList = ({ folder }: MailFolderListProps) => {
     readFilter,
     setReadFilter,
     loadingList,
+    emptyBin,
   } = useMail();
+
+  // "Click again to confirm" — mirrors the existing Empty Trash pattern
+  // (components/modules/dashboard/Trash/TrashHeader.tsx), STORY-082.
+  const [confirmingEmpty, setConfirmingEmpty] = useState(false);
+  const handleEmptyBinClick = () => {
+    if (!confirmingEmpty) {
+      setConfirmingEmpty(true);
+      return;
+    }
+    setConfirmingEmpty(false);
+    emptyBin();
+  };
 
   // Sync the context's active folder to this route (server-side fetch owned by MailContext).
   useEffect(() => {
@@ -59,6 +74,23 @@ export const MailFolderList = ({ folder }: MailFolderListProps) => {
         statusFilter={readFilter}
         onStatusFilterChange={setReadFilter}
       />
+      {folder === "bin" && total > 0 && (
+        <div className="flex items-center justify-end px-4 py-2 border-b border-border/60 dark:border-border/40 shrink-0">
+          <button
+            onClick={handleEmptyBinClick}
+            onBlur={() => setTimeout(() => setConfirmingEmpty(false), 200)}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap border",
+              confirmingEmpty
+                ? "bg-red-600 dark:bg-red-700 text-white border-red-600 dark:border-red-700"
+                : "text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/20"
+            )}
+          >
+            {confirmingEmpty ? <AlertTriangle size={13} /> : <Trash2 size={13} />}
+            <span>{confirmingEmpty ? "Click again to confirm" : "Empty Bin"}</span>
+          </button>
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto scrollbar-thin flex flex-col">
         {loadingList ? (
           <div className="flex-1 flex items-center justify-center py-16 text-sm text-muted-foreground">

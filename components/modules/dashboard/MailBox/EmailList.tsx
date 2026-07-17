@@ -106,7 +106,14 @@ export const EmailList = ({ conversations, onConversationSelect }: EmailListProp
                     : "text-muted-foreground"
                 )}
               >
-                {formatMailDate(conv.lastMessageAt)}
+                {conv.folder === "scheduled"
+                  ? // KNOWN BACKEND GAP (STORY-082): the thread list endpoint carries no
+                    // per-thread `scheduled_at` — `lastMessageAt` is the time the message
+                    // was scheduled (composed), not its future delivery time (see
+                    // lib/mail/types.ts's MailThreadListItemOut comment). Approximation
+                    // until a follow-up story adds the real field.
+                    `Sends ${formatMailDate(conv.lastMessageAt)}`
+                  : formatMailDate(conv.lastMessageAt)}
               </span>
             </div>
           </div>

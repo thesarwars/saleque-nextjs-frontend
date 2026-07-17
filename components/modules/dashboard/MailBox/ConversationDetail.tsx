@@ -14,6 +14,8 @@ import {
   Pencil,
   AlertTriangle,
   Star,
+  Trash2,
+  RotateCcw,
 } from "lucide-react";
 import { Conversation } from "./types";
 import SafeHtml from "@/components/shared/safeHtml";
@@ -30,11 +32,24 @@ interface ConversationDetailProps {
 }
 
 export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: ConversationDetailProps) => {
-  const { addReply, addForward, editDraft, toggleImportant } = useMail();
+  const { addReply, addForward, editDraft, toggleImportant, deleteMessage, restoreMessage } = useMail();
 
   const [activeReplyId, setActiveReplyId] = useState<string | null>(null);
   const [activeForwardId, setActiveForwardId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Per-message "click again to confirm" state for delete-forever (STORY-082) —
+  // mirrors the existing "Empty Trash" confirm pattern (components/modules/dashboard/Trash/TrashHeader.tsx).
+  const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
+
+  const handleDeleteForever = (messageId: string) => {
+    if (confirmPurgeId !== messageId) {
+      setConfirmPurgeId(messageId);
+      return;
+    }
+    setConfirmPurgeId(null);
+    // Already binned — a second DELETE purges it for good (STORY-082).
+    deleteMessage(messageId);
+  };
 
   // Form states
   const [replyBody, setReplyBody] = useState("");
@@ -120,9 +135,19 @@ export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: Conve
 
       {/* Messages Scroll Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin">
+        {conversation.messages.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-16 text-center text-sm text-muted-foreground">
+            No messages left in this thread.
+          </div>
+        )}
         {conversation.messages.map((message) => {
           const isReplying = activeReplyId === message.id;
           const isForwarding = activeForwardId === message.id;
+          // Binned but not yet purged — STORY-082: this thread may still have
+          // OTHER live messages even while opened from the Bin route, so bin
+          // state is checked per message, not from `conversation.folder`.
+          const isBinned = Boolean(message.deletedAt) && !message.purgedAt;
+          const isConfirmingPurge = confirmPurgeId === message.id;
 
           return (
             <div key={message.id} className="space-y-3">
@@ -157,56 +182,97 @@ export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: Conve
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      onClick={() => toggleImportant(message.id, !message.isImportant)}
-                      title={message.isImportant ? "Remove from Important" : "Mark as Important"}
-                      className={cn(
-                        "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 transition-all cursor-pointer",
-                        message.isImportant
-                          ? "text-amber-500"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <Star size={14} className={message.isImportant ? "fill-amber-500" : ""} />
-                    </button>
+                    {!isBinned && (
+                      <button
+                        onClick={() => toggleImportant(message.id, !message.isImportant)}
+                        title={message.isImportant ? "Remove from Important" : "Mark as Important"}
+                        className={cn(
+                          "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 transition-all cursor-pointer",
+                          message.isImportant
+                            ? "text-amber-500"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <Star size={14} className={message.isImportant ? "fill-amber-500" : ""} />
+                      </button>
+                    )}
                     <span className="text-[10px] text-muted-foreground hidden sm:inline">
                       {formatMessageDate(message.receivedDateTime)}
                     </span>
-                    {message.isDraft ? (
-                      <button
-                        onClick={() => editDraft(message)}
-                        title="Edit draft"
-                        className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                    ) : (
+                    {isBinned ? (
                       <>
                         <button
-                          onClick={() => {
-                            setActiveForwardId(null);
-                            setActiveReplyId(isReplying ? null : message.id);
-                          }}
-                          title="Reply"
-                          className={cn(
-                            "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer",
-                            isReplying && "bg-blue-500/10 text-blue-500 dark:text-blue-400"
-                          )}
+                          onClick={() => restoreMessage(message.id)}
+                          title="Restore"
+                          className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
                         >
-                          <Reply size={14} />
+                          <RotateCcw size={14} />
                         </button>
                         <button
-                          onClick={() => {
-                            setActiveReplyId(null);
-                            setActiveForwardId(isForwarding ? null : message.id);
-                          }}
-                          title="Forward"
+                          onClick={() => handleDeleteForever(message.id)}
+                          onBlur={() =>
+                            setTimeout(
+                              () => setConfirmPurgeId((id) => (id === message.id ? null : id)),
+                              200
+                            )
+                          }
+                          title={isConfirmingPurge ? "Click again to delete forever" : "Delete forever"}
                           className={cn(
-                            "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer",
-                            isForwarding && "bg-blue-500/10 text-blue-500 dark:text-blue-400"
+                            "p-1.5 rounded-lg transition-all cursor-pointer",
+                            isConfirmingPurge
+                              ? "bg-red-600 text-white hover:bg-red-700"
+                              : "text-muted-foreground hover:bg-muted dark:hover:bg-white/10 hover:text-red-600"
                           )}
                         >
-                          <Forward size={14} />
+                          {isConfirmingPurge ? <AlertTriangle size={14} /> : <Trash2 size={14} />}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        {message.isDraft ? (
+                          <button
+                            onClick={() => editDraft(message)}
+                            title="Edit draft"
+                            className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => {
+                                setActiveForwardId(null);
+                                setActiveReplyId(isReplying ? null : message.id);
+                              }}
+                              title="Reply"
+                              className={cn(
+                                "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer",
+                                isReplying && "bg-blue-500/10 text-blue-500 dark:text-blue-400"
+                              )}
+                            >
+                              <Reply size={14} />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setActiveReplyId(null);
+                                setActiveForwardId(isForwarding ? null : message.id);
+                              }}
+                              title="Forward"
+                              className={cn(
+                                "p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer",
+                                isForwarding && "bg-blue-500/10 text-blue-500 dark:text-blue-400"
+                              )}
+                            >
+                              <Forward size={14} />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          onClick={() => deleteMessage(message.id)}
+                          title="Move to Bin"
+                          className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-red-600 transition-all cursor-pointer"
+                        >
+                          <Trash2 size={14} />
                         </button>
                       </>
                     )}

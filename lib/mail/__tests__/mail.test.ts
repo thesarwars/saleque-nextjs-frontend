@@ -15,12 +15,14 @@
  */
 
 import {
+  MAIL_BIN_EMPTY,
   MAIL_FOLDERS,
   MAIL_MESSAGES,
   MAIL_THREADS,
   mailMessageForwardPath,
   mailMessagePath,
   mailMessageReplyPath,
+  mailMessageRestorePath,
   mailThreadPath,
   mailThreadsPath,
 } from "@/lib/mail/routes";
@@ -30,6 +32,7 @@ import {
   toConversationDetailUI,
   toConversationListItemUI,
   toMessageUI,
+  type MailBinEmptyOut,
   type MailComposeIn,
   type MailForwardIn,
   type MailMessageOut,
@@ -133,6 +136,22 @@ console.log("\nroutes.ts — mailThreadPath / mailMessagePath / mailMessageReply
   assert(!mailMessageForwardPath("x").startsWith("/api"), "mailMessageForwardPath does not start with /api");
 }
 
+// ─── routes.ts — mailMessageRestorePath / MAIL_BIN_EMPTY (STORY-082) ──────────
+
+console.log("\nroutes.ts — mailMessageRestorePath / MAIL_BIN_EMPTY\n");
+
+{
+  assertEq(
+    mailMessageRestorePath("msg-456"),
+    "/mail/messages/msg-456/restore",
+    "mailMessageRestorePath interpolates the id"
+  );
+  assert(!mailMessageRestorePath("x").includes("//"), "mailMessageRestorePath has no double-slash");
+  assert(!mailMessageRestorePath("x").startsWith("/api"), "mailMessageRestorePath does not start with /api");
+  assertEq(MAIL_BIN_EMPTY, "/mail/bin/empty", "MAIL_BIN_EMPTY");
+  assert(!MAIL_BIN_EMPTY.startsWith("/api"), "MAIL_BIN_EMPTY does not start with /api");
+}
+
 // ─── types.ts — toMessageUI ────────────────────────────────────────────────────
 
 console.log("\ntypes.ts — toMessageUI\n");
@@ -157,6 +176,8 @@ const baseMessage: MailMessageOut = {
   sent_at: "2026-07-01T10:00:00Z",
   received_at: "2026-07-01T10:00:05Z",
   created_at: "2026-07-01T10:00:05Z",
+  deleted_at: null,
+  purged_at: null,
   to: [{ email: "me@example.com", name: "Me" }],
   cc: [],
   bcc: [],
@@ -258,6 +279,30 @@ const baseMessage: MailMessageOut = {
   const withCc = toMessageUI({ ...baseMessage, cc: [{ email: "cc@example.com", name: null }] });
   assertEq(withCc.ccRecipients?.length, 1, "non-empty cc mapped");
   assertEq(withCc.ccRecipients?.[0].name, "cc@example.com", "cc recipient with null name falls back to email");
+}
+
+{
+  // STORY-082: scheduled_at / deleted_at / purged_at pass through untouched
+  assertEq(toMessageUI(baseMessage).scheduledAt, null, "scheduled_at null -> scheduledAt null");
+  assertEq(toMessageUI(baseMessage).deletedAt, null, "deleted_at null -> deletedAt null");
+  assertEq(toMessageUI(baseMessage).purgedAt, null, "purged_at null -> purgedAt null");
+
+  const scheduled = toMessageUI({
+    ...baseMessage,
+    folder: "scheduled",
+    scheduled_at: "2026-08-01T09:00:00Z",
+  });
+  assertEq(scheduled.scheduledAt, "2026-08-01T09:00:00Z", "scheduled_at mapped -> scheduledAt");
+
+  const binned = toMessageUI({ ...baseMessage, deleted_at: "2026-07-05T00:00:00Z" });
+  assertEq(binned.deletedAt, "2026-07-05T00:00:00Z", "deleted_at mapped -> deletedAt");
+
+  const purged = toMessageUI({
+    ...baseMessage,
+    deleted_at: "2026-07-05T00:00:00Z",
+    purged_at: "2026-07-06T00:00:00Z",
+  });
+  assertEq(purged.purgedAt, "2026-07-06T00:00:00Z", "purged_at mapped -> purgedAt");
 }
 
 // ─── types.ts — toConversationListItemUI ──────────────────────────────────────
@@ -405,6 +450,34 @@ console.log("\ntypes.ts — MailComposeIn / MailReplyIn / MailForwardIn\n");
     draft: false,
   };
   assertEq(forward.to.length, 1, "MailForwardIn: caller-supplied recipients carried through");
+}
+
+{
+  // STORY-082: schedule-send payload — draft=false + a future scheduled_at
+  const scheduled: MailComposeIn = {
+    to: ["a@example.com"],
+    cc: [],
+    bcc: [],
+    subject: "Hi",
+    body_html: "<p>Hi</p>",
+    draft: false,
+    scheduled_at: "2026-08-01T09:00:00.000Z",
+  };
+  assertEq(scheduled.draft, false, "MailComposeIn: schedule-send keeps draft=false");
+  assertEq(
+    scheduled.scheduled_at,
+    "2026-08-01T09:00:00.000Z",
+    "MailComposeIn: scheduled_at carries the future ISO datetime"
+  );
+}
+
+// ─── types.ts — MailBinEmptyOut (STORY-082) ───────────────────────────────────
+
+console.log("\ntypes.ts — MailBinEmptyOut\n");
+
+{
+  const empty: MailBinEmptyOut = { purged: 3 };
+  assertEq(empty.purged, 3, "MailBinEmptyOut: purged count carried through");
 }
 
 // ─── api.ts — AppApiError ─────────────────────────────────────────────────────

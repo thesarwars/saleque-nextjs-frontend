@@ -72,6 +72,17 @@ export interface MailThreadListItemOut {
   last_has_attachments: boolean;
 }
 
+/**
+ * KNOWN BACKEND GAP (STORY-082): `MailThreadListItemOut` carries no
+ * `scheduled_at` — a Scheduled-folder thread's `last_message_at` is the time
+ * the message was scheduled (composed), not the future delivery time (see
+ * `MailboxRepository.insert_message`/`save_outbound_message`, which always
+ * sets it from `sent_at ?? now()`). The Scheduled list row's "Sends <time>"
+ * label (`toConversationListItemUI` callers) is therefore only an
+ * approximation until the backend adds a real field — flagged for a
+ * follow-up story rather than guessed at here.
+ */
+
 export interface MailThreadListOut {
   items: MailThreadListItemOut[];
   total: number;
@@ -118,6 +129,13 @@ export interface MailMessageOut {
   sent_at: string | null;
   received_at: string | null;
   created_at: string;
+  /**
+   * Bin lifecycle (STORY-082) — `deleted_at` set on the first DELETE (moved
+   * to Bin), `purged_at` set on the second (delete-forever) or Empty Bin.
+   * Both `null` for a live message.
+   */
+  deleted_at: string | null;
+  purged_at: string | null;
   to: MailRecipientOut[];
   cc: MailRecipientOut[];
   /** Only ever populated on the owner's own outbound messages. */
@@ -139,6 +157,13 @@ export interface MailThreadDetailOut {
 export interface MailMessagePatchIn {
   is_read?: boolean;
   is_important?: boolean;
+}
+
+// ─── Bin lifecycle — EPIC-28, STORY-082 (mirrors app/modules/mailbox/schemas.py) ──
+
+/** Response for `POST /mail/bin/empty` — the number of messages purged (rows remain in the database). */
+export interface MailBinEmptyOut {
+  purged: number;
 }
 
 // ─── Compose / reply / forward — EPIC-28, STORY-079 (mirrors app/modules/mailbox/schemas.py) ──
@@ -232,6 +257,9 @@ export function toMessageUI(m: MailMessageOut): Message {
     importance: toImportanceUI(m.importance),
     receivedDateTime: m.received_at ?? m.sent_at ?? m.created_at,
     sentDateTime: m.sent_at ?? m.created_at,
+    scheduledAt: m.scheduled_at,
+    deletedAt: m.deleted_at,
+    purgedAt: m.purged_at,
   };
 }
 
