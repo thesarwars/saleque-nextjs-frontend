@@ -16,6 +16,7 @@ import {
   Star,
   Trash2,
   RotateCcw,
+  CalendarX,
 } from "lucide-react";
 import { Conversation } from "./types";
 import SafeHtml from "@/components/shared/safeHtml";
@@ -32,7 +33,8 @@ interface ConversationDetailProps {
 }
 
 export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: ConversationDetailProps) => {
-  const { addReply, addForward, editDraft, toggleImportant, deleteMessage, restoreMessage } = useMail();
+  const { addReply, addForward, editDraft, cancelSchedule, toggleImportant, deleteMessage, restoreMessage } =
+    useMail();
 
   const [activeReplyId, setActiveReplyId] = useState<string | null>(null);
   const [activeForwardId, setActiveForwardId] = useState<string | null>(null);
@@ -229,14 +231,25 @@ export const ConversationDetail = ({ conversation, onBack, onMarkUnread }: Conve
                       </>
                     ) : (
                       <>
-                        {message.isDraft ? (
-                          <button
-                            onClick={() => editDraft(message)}
-                            title="Edit draft"
-                            className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
-                          >
-                            <Pencil size={14} />
-                          </button>
+                        {message.isDraft || message.isScheduled ? (
+                          <>
+                            <button
+                              onClick={() => editDraft(message)}
+                              title={message.isScheduled ? "Edit scheduled message" : "Edit draft"}
+                              className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            {message.isScheduled && (
+                              <button
+                                onClick={() => cancelSchedule(message)}
+                                title="Cancel schedule — move to Drafts"
+                                className="p-1.5 rounded-lg hover:bg-muted dark:hover:bg-white/10 text-muted-foreground hover:text-red-600 transition-all cursor-pointer"
+                              >
+                                <CalendarX size={14} />
+                              </button>
+                            )}
+                          </>
                         ) : (
                           <>
                             <button

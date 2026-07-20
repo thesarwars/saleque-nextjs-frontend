@@ -13,6 +13,7 @@ import {
   uploadAttachment,
 } from "@/lib/attachment/api";
 import type { StorageUsage } from "@/lib/attachment/types";
+import { toLocalDatetimeInputValue } from "@/lib/mail/types";
 import { useMail, type ComposeFormData } from "./MailContext";
 
 interface ComposeWindowProps {
@@ -37,12 +38,6 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-/** "YYYY-MM-DDTHH:mm" in LOCAL time — the `datetime-local` input's value/min format (STORY-082). */
-function toLocalDatetimeInputValue(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) => {
@@ -100,8 +95,16 @@ export const ComposeWindow = ({ isOpen, onClose, onSend }: ComposeWindowProps) =
     setBody(composePrefill?.body ?? "");
     setShowCc(Boolean(composePrefill?.cc));
     setShowBcc(Boolean(composePrefill?.bcc));
-    setShowSchedule(false);
-    setScheduleAt("");
+    // Reopening a Scheduled message (STORY-082) — seed the schedule picker
+    // from its current send time (UTC) so it shows as still-scheduled and
+    // the user can reschedule (change the time) or clear it and discard to
+    // Drafts, rather than starting from a blank "send now" compose.
+    setShowSchedule(Boolean(composePrefill?.scheduledAt));
+    setScheduleAt(
+      composePrefill?.scheduledAt
+        ? toLocalDatetimeInputValue(new Date(composePrefill.scheduledAt))
+        : ""
+    );
     setScheduleMin("");
     setDraftId(composePrefill?.id);
     setThreadId(composePrefill?.threadId);

@@ -42,6 +42,8 @@ export interface ComposeFormData {
 export interface ComposeDraftPrefill extends ComposeFormData {
   id: string;
   threadId?: string;
+  /** ISO datetime this message is scheduled to send — set when reopening a Scheduled-folder message for edit, so ComposeWindow seeds its schedule picker instead of opening blank (STORY-082). */
+  scheduledAt?: string;
 }
 
 const EMPTY_FOLDER_COUNTS: MailFolderCountsOut = {
@@ -96,6 +98,8 @@ interface MailContextProps {
   ) => Promise<{ success: boolean; draftId?: string }>;
   /** POST /mail/messages (draft=true) — save/update a draft in place. */
   saveDraft: (data: ComposeFormData, opts?: { id?: string; threadId?: string }) => Promise<string | undefined>;
+  /** Cancel-schedule (STORY-082) — reuses the `saveDraft` (draft=true, same id) path to move a Scheduled message back to Drafts before it sends. */
+  cancelSchedule: (message: Message) => Promise<void>;
   /** POST /mail/messages/{id}/reply — appends the sent reply to the open thread on success. */
   addReply: (messageId: string, data: { reply_all: boolean; body_html: string }) => Promise<boolean>;
   /** POST /mail/messages/{id}/forward — appends the sent forward to the open thread on success. */
@@ -157,6 +161,10 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
       bcc: message.bccRecipients?.map((r) => r.email).join(", "),
       subject: message.subject,
       body: message.body.content,
+      // STORY-082: also reopens a Scheduled message — seeds ComposeWindow's
+      // schedule picker so it can be rescheduled, or cleared + discarded
+      // back to Drafts. `undefined` for an ordinary draft (never scheduled).
+      scheduledAt: message.scheduledAt ?? undefined,
     });
     setComposeToken((t) => t + 1);
     setIsComposeOpenRaw(true);
@@ -532,6 +540,30 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [refetchFolderCounts, bumpListVersion, refreshSelectedConversation]);
 
+  // ── Cancel-schedule — STORY-082. Reuses `saveDraft`'s existing draft=true
+  //    save-in-place path (same message id) rather than a new API call —
+  //    that already POSTs /mail/messages with `draft: true`, which wins over
+  //    `scheduled_at` server-side and moves the row back to Drafts. Folder
+  //    counts / the numbered list / compose-error surfacing are all already
+  //    handled inside `saveDraft`; this just also re-fetches the open thread
+  //    so a message shown from the Scheduled folder reflects the move.
+  const cancelSchedule = useCallback(
+    async (message: Message) => {
+      await saveDraft(
+        {
+          to: message.toRecipients.map((r) => r.email).join(", "),
+          cc: message.ccRecipients?.map((r) => r.email).join(", "),
+          bcc: message.bccRecipients?.map((r) => r.email).join(", "),
+          subject: message.subject,
+          body: message.body.content,
+        },
+        { id: message.id, threadId: message.conversationId }
+      );
+      refreshSelectedConversation();
+    },
+    [saveDraft, refreshSelectedConversation]
+  );
+
   return (
     <MailContext.Provider
       value={{
@@ -561,6 +593,7 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
         editDraft,
         sendCompose,
         saveDraft,
+        cancelSchedule,
         addReply,
         addForward,
         deleteMessage,

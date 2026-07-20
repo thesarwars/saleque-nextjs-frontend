@@ -9,6 +9,8 @@
  *  - routes.ts: mailThreadsPath — query param construction (folder/q/read/page/page_size)
  *  - routes.ts: mailThreadPath / mailMessagePath / mailMessageReplyPath / mailMessageForwardPath — id interpolation
  *  - types.ts: toMessageUI / toConversationListItemUI / toConversationDetailUI mappers
+ *  - types.ts: toMessageUI — isScheduled (folder === "scheduled") mapping (STORY-082 QA blocker fix)
+ *  - types.ts: toLocalDatetimeInputValue — ISO -> datetime-local input conversion (STORY-082 QA blocker fix)
  *  - types.ts: splitAddresses — recipient-string parsing
  *  - types.ts: MailComposeIn / MailReplyIn / MailForwardIn — request payload shapes
  *  - api.ts: AppApiError — code/status/message plumbing, instanceof Error
@@ -31,6 +33,7 @@ import {
   splitAddresses,
   toConversationDetailUI,
   toConversationListItemUI,
+  toLocalDatetimeInputValue,
   toMessageUI,
   type MailBinEmptyOut,
   type MailComposeIn,
@@ -214,6 +217,7 @@ const baseMessage: MailMessageOut = {
   assertEq(ui.isRead, false, "is_read mapped");
   assertEq(ui.isImportant, false, "is_important mapped");
   assertEq(ui.isDraft, false, "folder 'inbox' -> isDraft false");
+  assertEq(ui.isScheduled, false, "folder 'inbox' -> isScheduled false");
   assertEq(ui.hasAttachments, true, "has_attachments mapped");
   assertEq(ui.attachments.length, 1, "attachments mapped");
   assertEq(ui.attachments[0].contentType, "application/pdf", "attachment mime_type -> contentType");
@@ -235,6 +239,44 @@ const baseMessage: MailMessageOut = {
   // folder 'drafts' -> isDraft true
   const draft = toMessageUI({ ...baseMessage, folder: "drafts" });
   assertEq(draft.isDraft, true, "folder 'drafts' -> isDraft true");
+  assertEq(draft.isScheduled, false, "folder 'drafts' -> isScheduled false");
+}
+
+{
+  // STORY-082 QA blocker fix: folder 'scheduled' -> isScheduled true, isDraft
+  // false — a scheduled message is neither an ordinary sent message nor a
+  // draft, so ConversationDetail must branch on this (not isDraft) to hide
+  // Reply/Forward and show Edit + Cancel-schedule instead.
+  const scheduled = toMessageUI({
+    id: "018f2f3a-7b1c-7e4d-8a2b-3c4d5e6f7a8b",
+    thread_id: "018f2f3a-7b1c-7e4d-8a2b-3c4d5e6f7a8c",
+    direction: "outbound",
+    folder: "scheduled",
+    from_name: "Me",
+    from_email: "me@example.com",
+    subject: "Quarterly update",
+    body_html: "<p>Draft body</p>",
+    body_text: "Draft body",
+    snippet: "Draft body",
+    is_read: true,
+    is_important: false,
+    has_attachments: false,
+    importance: "normal",
+    send_error: null,
+    scheduled_at: "2026-08-01T09:00:00Z",
+    sent_at: null,
+    received_at: null,
+    created_at: "2026-07-20T12:00:00Z",
+    deleted_at: null,
+    purged_at: null,
+    to: [{ email: "someone@example.com", name: null }],
+    cc: [],
+    bcc: [],
+    attachments: [],
+  });
+  assertEq(scheduled.isDraft, false, "folder 'scheduled' -> isDraft false");
+  assertEq(scheduled.isScheduled, true, "folder 'scheduled' -> isScheduled true");
+  assertEq(scheduled.scheduledAt, "2026-08-01T09:00:00Z", "folder 'scheduled' -> scheduledAt carried through");
 }
 
 {
@@ -293,6 +335,7 @@ const baseMessage: MailMessageOut = {
     scheduled_at: "2026-08-01T09:00:00Z",
   });
   assertEq(scheduled.scheduledAt, "2026-08-01T09:00:00Z", "scheduled_at mapped -> scheduledAt");
+  assertEq(scheduled.isScheduled, true, "folder 'scheduled' -> isScheduled true");
 
   const binned = toMessageUI({ ...baseMessage, deleted_at: "2026-07-05T00:00:00Z" });
   assertEq(binned.deletedAt, "2026-07-05T00:00:00Z", "deleted_at mapped -> deletedAt");
@@ -401,6 +444,37 @@ console.log("\ntypes.ts — splitAddresses\n");
   assertEq(splitAddresses("a@example.com,,b@example.com").length, 2, "empty entries between separators dropped");
   assertEq(splitAddresses("").length, 0, "empty string -> empty array");
   assertEq(splitAddresses("   ").length, 0, "whitespace-only string -> empty array");
+}
+
+// ─── types.ts — toLocalDatetimeInputValue (STORY-082 QA blocker fix) ─────────
+//
+// ComposeWindow's schedule-send `datetime-local` input needs a local
+// "YYYY-MM-DDTHH:mm" string; reopening a Scheduled message (`editDraft`)
+// must convert its UTC `scheduledAt` through this same helper to seed that
+// input, so it's asserted here as a pure, timezone-independent function of
+// its `Date` argument's LOCAL getters (never UTC getters).
+
+console.log("\ntypes.ts — toLocalDatetimeInputValue\n");
+
+{
+  const d = new Date(2026, 7, 1, 9, 0); // 2026-08-01 09:00 local, month is 0-indexed
+  assertEq(toLocalDatetimeInputValue(d), "2026-08-01T09:00", "local date/time formatted as YYYY-MM-DDTHH:mm");
+}
+
+{
+  // Single-digit month/day/hour/minute all zero-padded.
+  const d = new Date(2026, 0, 5, 3, 7);
+  assertEq(toLocalDatetimeInputValue(d), "2026-01-05T03:07", "month/day/hour/minute are zero-padded");
+}
+
+{
+  // Round-trips through the LOCAL Date constructor, i.e. what
+  // `new Date(isoString)` + this helper produces is re-parseable by a
+  // `datetime-local` input (no timezone suffix, no seconds).
+  const iso = "2026-08-01T09:00:00.000Z";
+  const local = toLocalDatetimeInputValue(new Date(iso));
+  assert(!local.includes("Z"), "no trailing Z / UTC marker — datetime-local inputs reject one");
+  assert(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local), "matches the exact YYYY-MM-DDTHH:mm shape");
 }
 
 // ─── types.ts — compose/reply/forward request payload shapes (STORY-079) ──────

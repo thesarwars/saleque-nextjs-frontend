@@ -217,6 +217,19 @@ export function splitAddresses(input: string): string[] {
     .filter((s) => s.length > 0);
 }
 
+/**
+ * Formats a `Date` as `"YYYY-MM-DDTHH:mm"` in LOCAL time — the `datetime-local`
+ * input's value/min format ComposeWindow's schedule-send picker binds to
+ * (STORY-082). Shared here (rather than kept local to ComposeWindow) so
+ * reopening a Scheduled message for edit can reuse it to seed that input
+ * from the message's UTC `scheduledAt`, e.g.
+ * `toLocalDatetimeInputValue(new Date(scheduledAt))`.
+ */
+export function toLocalDatetimeInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 // ─── Mappers: backend → UI (Conversation / Message) ────────────────────────────
 
 function toRecipientUI(r: MailRecipientOut): EmailRecipient {
@@ -251,6 +264,10 @@ export function toMessageUI(m: MailMessageOut): Message {
     isRead: m.is_read,
     isImportant: m.is_important,
     isDraft: m.folder === "drafts",
+    // STORY-082: unsent and sitting in the Scheduled folder — drives the
+    // Edit/Cancel-schedule affordances (and hides Reply/Forward) in
+    // ConversationDetail.
+    isScheduled: m.folder === "scheduled",
     hasAttachments: m.has_attachments,
     attachments: m.attachments.map(toAttachmentUI),
     attachmentsTruncated: m.attachments_truncated ?? false,

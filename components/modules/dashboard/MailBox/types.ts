@@ -29,6 +29,8 @@ export interface Message {
   /** True when this message is flagged Important (backend `is_important`, toggled via `PATCH /mail/messages/{id}`). */
   isImportant: boolean;
   isDraft: boolean;
+  /** True while this message is unsent and sitting in the Scheduled folder (backend `folder === "scheduled"`) — STORY-082. */
+  isScheduled: boolean;
   hasAttachments: boolean;
   attachments: EmailAttachment[];
   /**
