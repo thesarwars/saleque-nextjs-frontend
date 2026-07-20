@@ -11,8 +11,10 @@
  *  - types.ts: toMessageUI / toConversationListItemUI / toConversationDetailUI mappers
  *  - types.ts: toMessageUI — isScheduled (folder === "scheduled") mapping (STORY-082 QA blocker fix)
  *  - types.ts: toLocalDatetimeInputValue — ISO -> datetime-local input conversion (STORY-082 QA blocker fix)
- *  - types.ts: toConversationListItemUI — folder-aware last_snippet/last_scheduled_at/
- *    last_folder_message_count fallbacks for scheduled + fully-binned rows (STORY-082 QA fix, Findings 2 & 4)
+ *  - types.ts: toConversationListItemUI — folder-scoped last_snippet/last_scheduled_at/
+ *    last_folder_message_count/last_from_name/last_has_attachments preferred
+ *    unconditionally (not merely as an empty-denorm fallback) for scheduled,
+ *    fully-binned, and partially-binned rows (STORY-078/082 QA fix)
  *  - types.ts: splitAddresses — recipient-string parsing
  *  - types.ts: MailComposeIn / MailReplyIn / MailForwardIn — request payload shapes
  *  - api.ts: AppApiError — code/status/message plumbing, instanceof Error
@@ -377,19 +379,24 @@ const listItem: MailThreadListItemOut = {
   assertEq(ui.topic, "Q3 numbers", "subject -> topic");
   assertEq(ui.folder, "inbox", "folder passed through from the fetch context");
   assertEq(ui.messages.length, 0, "list rows carry no per-message data");
-  assertEq(ui.totalCount, 3, "message_count -> totalCount");
+  assertEq(ui.totalCount, 3, "last_folder_message_count -> totalCount");
   assertEq(ui.unreadCount, 2, "unread_count mapped");
-  assertEq(ui.snippet, "Hello there", "snippet mapped");
+  assertEq(ui.snippet, "Hello there (folder-scoped)", "last_snippet -> snippet, preferred over the stored snippet");
   assertEq(ui.lastMessageAt, "2026-07-01T10:00:05Z", "last_message_at mapped");
   assertEq(ui.fromDisplay, "Jane Doe", "last_from_name -> fromDisplay (T14 review)");
   assertEq(ui.hasAttachments, true, "last_has_attachments -> hasAttachments (T14 review)");
 }
 
 {
-  // STORY-082 QA fix (Finding 4): null thread-level snippet falls back to
-  // the folder-scoped last_snippet before finally defaulting to "".
-  const noSnippet = toConversationListItemUI({ ...listItem, snippet: null }, "sent");
-  assertEq(noSnippet.snippet, "Hello there (folder-scoped)", "null snippet falls back to last_snippet");
+  // STORY-078/082 QA fix: last_snippet is preferred over the stored
+  // thread-level snippet UNCONDITIONALLY (not merely as an empty-denorm
+  // fallback) — it's the folder-scoped value, so it's the one that agrees
+  // with the other last_* fields on the same row (sender, count, ...).
+  const preferred = toConversationListItemUI(listItem, "sent");
+  assertEq(preferred.snippet, "Hello there (folder-scoped)", "non-null snippet still prefers last_snippet");
+
+  const noLastSnippet = toConversationListItemUI({ ...listItem, last_snippet: null }, "sent");
+  assertEq(noLastSnippet.snippet, "Hello there", "null last_snippet falls back to the stored snippet");
 
   const noSnippetAtAll = toConversationListItemUI(
     { ...listItem, snippet: null, last_snippet: null },
@@ -436,8 +443,9 @@ const listItem: MailThreadListItemOut = {
 {
   // Finding 4 (STORY-082 QA fix): a fully-binned thread — recompute_thread_denorms
   // nulls thread.snippet and zeroes thread.message_count once no live message
-  // remains — falls back to the folder-aware last_* fields so a Bin row still
-  // renders sender, count badge, snippet and paperclip (not subject + date only).
+  // remains — resolves every field from the folder-aware last_* set so a Bin
+  // row still renders sender, count badge, snippet and paperclip (not subject
+  // + date only).
   const binnedRow: MailThreadListItemOut = {
     id: "018f2f3a-7b1c-7e4d-8a2b-3c4d5e6f7a03",
     subject: "Old thread",
@@ -455,26 +463,61 @@ const listItem: MailThreadListItemOut = {
     last_folder_message_count: 2,
   };
   const ui = toConversationListItemUI(binnedRow, "bin");
-  assertEq(ui.snippet, "Preview of the binned message", "binned thread: snippet falls back to last_snippet");
-  assertEq(ui.totalCount, 2, "binned thread: message_count 0 falls back to last_folder_message_count for the count badge");
+  assertEq(ui.snippet, "Preview of the binned message", "binned thread: snippet resolves from last_snippet");
+  assertEq(ui.totalCount, 2, "binned thread: totalCount resolves from last_folder_message_count");
   assertEq(ui.fromDisplay, "Binned Sender", "binned thread: fromDisplay resolves from folder-aware last_from_name");
   assertEq(ui.hasAttachments, true, "binned thread: hasAttachments resolves from folder-aware last_has_attachments");
 }
 
 {
-  // A normal live-folder row keeps its stored snippet/message_count exactly
-  // as-is, even when last_folder_message_count differs — the fallback only
-  // applies when message_count is 0.
+  // QA fix (STORY-078/082): a PARTIALLY-binned thread — one message still
+  // live elsewhere (e.g. Inbox) and one binned — viewed in Bin. Before the
+  // fix, `snippet`/`totalCount` read the non-empty THREAD-LEVEL denorms
+  // (which describe the live message, since it's the thread's overall
+  // latest), while `fromDisplay`/`hasAttachments` already read the
+  // folder-scoped `last_*` fields (which describe the binned message) — so
+  // a Bin row mixed data from two different messages. Every field must now
+  // resolve from the same folder-scoped last_* set and describe the SAME
+  // (binned) message.
+  const partiallyBinnedRow: MailThreadListItemOut = {
+    id: "018f2f3a-7b1c-7e4d-8a2b-3c4d5e6f7a04",
+    subject: "Mixed thread",
+    // Thread-level denorms describe the still-live message (2 live + 1
+    // binned -> message_count counts only the live ones, per mail_threads.md).
+    snippet: "SECOND - stays LIVE",
+    last_message_at: "2026-07-12T09:00:00Z",
+    message_count: 2,
+    unread_count: 0,
+    created_at: "2026-07-01T08:00:00Z",
+    updated_at: "2026-07-12T09:00:00Z",
+    // Folder-scoped denorms (folder="bin") all describe the ONE binned message.
+    last_from_name: "Alice",
+    last_from_email: "alice@example.com",
+    last_has_attachments: false,
+    last_snippet: "FIRST - now in Bin",
+    last_scheduled_at: null,
+    last_folder_message_count: 1,
+  };
+  const ui = toConversationListItemUI(partiallyBinnedRow, "bin");
+  assertEq(ui.fromDisplay, "Alice", "partially-binned: fromDisplay describes the binned message");
+  assertEq(ui.snippet, "FIRST - now in Bin", "partially-binned: snippet describes the binned message, not the live one");
+  assertEq(ui.totalCount, 1, "partially-binned: totalCount is the Bin-folder count (1), not the thread-wide count (2)");
+}
+
+{
+  // A live-folder row now prefers last_folder_message_count/last_snippet
+  // UNCONDITIONALLY, even though for an ordinary (non-binned, single-folder)
+  // thread the folder-scoped and thread-level values happen to agree.
   const liveRow: MailThreadListItemOut = {
     ...listItem,
     message_count: 5,
     last_folder_message_count: 99,
-    snippet: "Stored snippet stays",
-    last_snippet: "Should not be used",
+    snippet: "Stored snippet",
+    last_snippet: "Folder-scoped snippet",
   };
   const ui = toConversationListItemUI(liveRow, "inbox");
-  assertEq(ui.totalCount, 5, "live row: non-zero message_count is used as-is, not last_folder_message_count");
-  assertEq(ui.snippet, "Stored snippet stays", "live row: non-null snippet is used as-is, not last_snippet");
+  assertEq(ui.totalCount, 99, "live row: last_folder_message_count is preferred, not the thread-wide message_count");
+  assertEq(ui.snippet, "Folder-scoped snippet", "live row: last_snippet is preferred, not the stored snippet");
 }
 
 // ─── types.ts — toConversationDetailUI ────────────────────────────────────────

@@ -288,11 +288,20 @@ export function toMessageUI(m: MailMessageOut): Message {
  * `unreadCount`/`snippet`/`lastMessageAt`/`fromDisplay`/`hasAttachments`
  * carry what the list needs to render (STORY-078 T14 review).
  *
- * `snippet`/`totalCount` fall back to the folder-aware `last_*` fields when
- * the thread-level denorms are empty — this is the fully-binned-thread case
- * (STORY-082 QA fix): `recompute_thread_denorms` nulls `thread.snippet` and
- * zeroes `thread.message_count` once no live message remains, so a Bin row
- * would otherwise render subject + date only.
+ * Every folder-scoped `last_*` field (`last_snippet`, `last_from_name`/
+ * `last_from_email`, `last_has_attachments`, `last_scheduled_at`,
+ * `last_folder_message_count`) is preferred UNCONDITIONALLY, never merely as
+ * a fallback for an empty thread-level denorm — a QA fix (STORY-078/082)
+ * found that for a partially-binned thread (>=1 live message elsewhere +
+ * >=1 binned message) the thread-level `snippet`/`message_count` describe
+ * the live message while `last_from_name` etc. already described the binned
+ * one, so a Bin row rendered sender and snippet/count from two different
+ * messages. Resolving every displayed field from the same folder-scoped
+ * `last_*` set keeps a row internally consistent: everything it shows
+ * describes the thread's latest message WITHIN THE REQUESTED FOLDER. This
+ * also covers the fully-binned case (STORY-082 QA fix) where
+ * `recompute_thread_denorms` nulls `thread.snippet` and zeroes
+ * `thread.message_count` once no live message remains.
  */
 export function toConversationListItemUI(
   item: MailThreadListItemOut,
@@ -303,9 +312,9 @@ export function toConversationListItemUI(
     topic: item.subject,
     folder,
     messages: [],
-    totalCount: item.message_count === 0 ? item.last_folder_message_count : item.message_count,
+    totalCount: item.last_folder_message_count,
     unreadCount: item.unread_count,
-    snippet: item.snippet ?? item.last_snippet ?? "",
+    snippet: item.last_snippet ?? item.snippet ?? "",
     lastMessageAt: item.last_message_at,
     fromDisplay: item.last_from_name ?? item.last_from_email ?? undefined,
     hasAttachments: item.last_has_attachments,

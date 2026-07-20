@@ -336,6 +336,24 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
     [refetchFolderCounts]
   );
 
+  // ── Refresh the open thread in place — server response is always the
+  //    source of truth; used after a mutation that can change the open
+  //    thread's state (e.g. compose re-sending an existing scheduled message
+  //    in place with a new `scheduled_at`) so the detail view doesn't go
+  //    stale until the thread is reopened.
+  const refreshSelectedConversation = useCallback(() => {
+    if (!selectedConversation) return;
+    const { id, folder } = selectedConversation;
+    getThread(id)
+      .then((detail) => {
+        setSelectedConversation((prev) => (prev && prev.id === id ? toConversationDetailUI(detail, folder) : prev));
+      })
+      .catch(() => {
+        // Non-fatal — the mutation itself already succeeded; the open thread
+        // just stays at its last known state until the next navigation.
+      });
+  }, [selectedConversation]);
+
   // ── Compose — POST /mail/messages (STORY-079) ─────────────────────────────
   const sendCompose = useCallback(
     async (
@@ -356,6 +374,7 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
         });
         refetchFolderCounts();
         bumpListVersion();
+        refreshSelectedConversation();
         if (result.folder === "scheduled") {
           // STORY-082: lands in Scheduled until the sweep fires it — never sent immediately.
           toast.success(
@@ -381,7 +400,7 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
         return { success: false, draftId: opts?.id };
       }
     },
-    [refetchFolderCounts, bumpListVersion, handleComposeError]
+    [refetchFolderCounts, bumpListVersion, refreshSelectedConversation, handleComposeError]
   );
 
   // ── Drafts — POST /mail/messages with draft: true (STORY-079) ────────────
@@ -483,21 +502,9 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
   // ── Bin lifecycle — DELETE/RESTORE /mail/messages/{id}, POST /mail/bin/empty
   //    (STORY-082). No optimistic in-memory patch: every action refetches
   //    folder counts, bumps the numbered list (existing `listVersion` effect
-  //    re-fetches from the server), and re-fetches the open thread in place —
-  //    the server response is always the source of truth.
-  const refreshSelectedConversation = useCallback(() => {
-    if (!selectedConversation) return;
-    const { id, folder } = selectedConversation;
-    getThread(id)
-      .then((detail) => {
-        setSelectedConversation((prev) => (prev && prev.id === id ? toConversationDetailUI(detail, folder) : prev));
-      })
-      .catch(() => {
-        // Non-fatal — the mutation itself already succeeded; the open thread
-        // just stays at its last known state until the next navigation.
-      });
-  }, [selectedConversation]);
-
+  //    re-fetches from the server), and re-fetches the open thread in place
+  //    (`refreshSelectedConversation`, defined above) — the server response
+  //    is always the source of truth.
   const deleteMessage = useCallback(
     async (messageId: string) => {
       try {
