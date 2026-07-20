@@ -11,6 +11,8 @@
  *  - types.ts: toMessageUI / toConversationListItemUI / toConversationDetailUI mappers
  *  - types.ts: toMessageUI — isScheduled (folder === "scheduled") mapping (STORY-082 QA blocker fix)
  *  - types.ts: toLocalDatetimeInputValue — ISO -> datetime-local input conversion (STORY-082 QA blocker fix)
+ *  - types.ts: toConversationListItemUI — folder-aware last_snippet/last_scheduled_at/
+ *    last_folder_message_count fallbacks for scheduled + fully-binned rows (STORY-082 QA fix, Findings 2 & 4)
  *  - types.ts: splitAddresses — recipient-string parsing
  *  - types.ts: MailComposeIn / MailReplyIn / MailForwardIn — request payload shapes
  *  - api.ts: AppApiError — code/status/message plumbing, instanceof Error
@@ -364,6 +366,9 @@ const listItem: MailThreadListItemOut = {
   last_from_name: "Jane Doe",
   last_from_email: "jane@example.com",
   last_has_attachments: true,
+  last_snippet: "Hello there (folder-scoped)",
+  last_scheduled_at: null,
+  last_folder_message_count: 3,
 };
 
 {
@@ -381,8 +386,16 @@ const listItem: MailThreadListItemOut = {
 }
 
 {
+  // STORY-082 QA fix (Finding 4): null thread-level snippet falls back to
+  // the folder-scoped last_snippet before finally defaulting to "".
   const noSnippet = toConversationListItemUI({ ...listItem, snippet: null }, "sent");
-  assertEq(noSnippet.snippet, "", "null snippet -> empty string");
+  assertEq(noSnippet.snippet, "Hello there (folder-scoped)", "null snippet falls back to last_snippet");
+
+  const noSnippetAtAll = toConversationListItemUI(
+    { ...listItem, snippet: null, last_snippet: null },
+    "sent"
+  );
+  assertEq(noSnippetAtAll.snippet, "", "both snippet and last_snippet null -> empty string");
 }
 
 {
@@ -399,6 +412,69 @@ const listItem: MailThreadListItemOut = {
   );
   assertEq(noSender.fromDisplay, undefined, "no sender on the thread -> fromDisplay undefined");
   assertEq(noSender.hasAttachments, false, "last_has_attachments false -> hasAttachments false");
+}
+
+{
+  // Finding 2 (STORY-082 QA fix): a Scheduled row now carries the real
+  // future delivery time via last_scheduled_at, exposed on the mapped
+  // Conversation as scheduledAt (rendered by EmailList's "Sends ..." label).
+  const scheduledRow: MailThreadListItemOut = {
+    ...listItem,
+    id: "018f2f3a-7b1c-7e4d-8a2b-3c4d5e6f7a02",
+    last_scheduled_at: "2026-07-28T14:30:00Z",
+  };
+  const ui = toConversationListItemUI(scheduledRow, "scheduled");
+  assertEq(ui.scheduledAt, "2026-07-28T14:30:00Z", "last_scheduled_at -> scheduledAt (real delivery time)");
+}
+
+{
+  // Sanity: a non-scheduled folder's row has no delivery time to carry.
+  const ui = toConversationListItemUI({ ...listItem, last_scheduled_at: null }, "inbox");
+  assertEq(ui.scheduledAt, null, "last_scheduled_at null -> scheduledAt null");
+}
+
+{
+  // Finding 4 (STORY-082 QA fix): a fully-binned thread — recompute_thread_denorms
+  // nulls thread.snippet and zeroes thread.message_count once no live message
+  // remains — falls back to the folder-aware last_* fields so a Bin row still
+  // renders sender, count badge, snippet and paperclip (not subject + date only).
+  const binnedRow: MailThreadListItemOut = {
+    id: "018f2f3a-7b1c-7e4d-8a2b-3c4d5e6f7a03",
+    subject: "Old thread",
+    snippet: null,
+    last_message_at: "2026-07-10T08:00:00Z",
+    message_count: 0,
+    unread_count: 0,
+    created_at: "2026-07-01T08:00:00Z",
+    updated_at: "2026-07-10T08:00:00Z",
+    last_from_name: "Binned Sender",
+    last_from_email: "binned@example.com",
+    last_has_attachments: true,
+    last_snippet: "Preview of the binned message",
+    last_scheduled_at: null,
+    last_folder_message_count: 2,
+  };
+  const ui = toConversationListItemUI(binnedRow, "bin");
+  assertEq(ui.snippet, "Preview of the binned message", "binned thread: snippet falls back to last_snippet");
+  assertEq(ui.totalCount, 2, "binned thread: message_count 0 falls back to last_folder_message_count for the count badge");
+  assertEq(ui.fromDisplay, "Binned Sender", "binned thread: fromDisplay resolves from folder-aware last_from_name");
+  assertEq(ui.hasAttachments, true, "binned thread: hasAttachments resolves from folder-aware last_has_attachments");
+}
+
+{
+  // A normal live-folder row keeps its stored snippet/message_count exactly
+  // as-is, even when last_folder_message_count differs — the fallback only
+  // applies when message_count is 0.
+  const liveRow: MailThreadListItemOut = {
+    ...listItem,
+    message_count: 5,
+    last_folder_message_count: 99,
+    snippet: "Stored snippet stays",
+    last_snippet: "Should not be used",
+  };
+  const ui = toConversationListItemUI(liveRow, "inbox");
+  assertEq(ui.totalCount, 5, "live row: non-zero message_count is used as-is, not last_folder_message_count");
+  assertEq(ui.snippet, "Stored snippet stays", "live row: non-null snippet is used as-is, not last_snippet");
 }
 
 // ─── types.ts — toConversationDetailUI ────────────────────────────────────────

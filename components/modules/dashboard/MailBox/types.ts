@@ -67,8 +67,10 @@ export interface Conversation {
   snippet: string;
   /** ISO datetime of the most recent message — drives the list-row smart date. */
   lastMessageAt: string;
-  /** Sender display (name, falling back to email) of the thread's latest live message — list rows only (STORY-078 T14 review). */
+  /** Sender display (name, falling back to email) of the thread's latest message within the list's folder — list rows only (STORY-078 T14 review). */
   fromDisplay?: string;
-  /** True when the thread's latest live message has attachments — list rows only (STORY-078 T14 review). */
+  /** True when the thread's latest message within the list's folder has attachments — list rows only (STORY-078 T14 review). */
   hasAttachments?: boolean;
+  /** Real future delivery time of the thread's latest message in the Scheduled folder (backend `last_scheduled_at`) — list rows only, `null`/undefined otherwise (STORY-082 QA fix). */
+  scheduledAt?: string | null;
 }

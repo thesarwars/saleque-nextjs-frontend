@@ -12,10 +12,15 @@
  * data (only `MailThread`-level fields — id, subject, snippet,
  * last_message_at, message_count, unread_count); `messages: []` on the
  * mapped `Conversation`, fetched lazily on open. T14 review added the
- * thread's latest live message's sender + paperclip flag directly onto the
- * list row (`last_from_name`/`last_from_email`/`last_has_attachments`) so
- * list rows can render them without a detail fetch — see
- * `toConversationListItemUI`.
+ * thread's latest message's sender + paperclip flag directly onto the list
+ * row (`last_from_name`/`last_from_email`/`last_has_attachments`) so list
+ * rows can render them without a detail fetch — see
+ * `toConversationListItemUI`. A later QA fix (STORY-078/082) made those
+ * fields, plus `last_snippet`/`last_scheduled_at`/`last_folder_message_count`,
+ * folder-aware: they resolve from the thread's latest message *within the
+ * requested folder* (so Bin rows resolve from binned-but-not-purged
+ * messages instead of matching nothing, and Scheduled rows carry the real
+ * future delivery time).
  */
 
 import type {
@@ -63,25 +68,22 @@ export interface MailThreadListItemOut {
   created_at: string;
   updated_at: string;
   /**
-   * The thread's latest live message's sender + paperclip flag (STORY-078
-   * T14 review). `null`/`false` when the thread has no live message
-   * matching the visibility predicate.
+   * The thread's latest message's sender + paperclip flag, resolved within
+   * the requested folder (STORY-078 T14 review; made folder-aware by a
+   * later QA fix so Bin rows resolve from binned-but-not-purged messages).
+   * `null`/`false` when the thread has no message matching the folder's
+   * visibility predicate.
    */
   last_from_name: string | null;
   last_from_email: string | null;
   last_has_attachments: boolean;
+  /** Preview text of the thread's latest message within the requested folder. `null` when none matches. */
+  last_snippet: string | null;
+  /** Real future delivery time of the thread's latest message within the requested folder (Scheduled folder only). `null` otherwise. */
+  last_scheduled_at: string | null;
+  /** Count of the thread's live messages within the requested folder. Defaults to 0. */
+  last_folder_message_count: number;
 }
-
-/**
- * KNOWN BACKEND GAP (STORY-082): `MailThreadListItemOut` carries no
- * `scheduled_at` — a Scheduled-folder thread's `last_message_at` is the time
- * the message was scheduled (composed), not the future delivery time (see
- * `MailboxRepository.insert_message`/`save_outbound_message`, which always
- * sets it from `sent_at ?? now()`). The Scheduled list row's "Sends <time>"
- * label (`toConversationListItemUI` callers) is therefore only an
- * approximation until the backend adds a real field — flagged for a
- * follow-up story rather than guessed at here.
- */
 
 export interface MailThreadListOut {
   items: MailThreadListItemOut[];
@@ -285,6 +287,12 @@ export function toMessageUI(m: MailMessageOut): Message {
  * per-message data yet (fetched lazily on open), so `messages` is empty —
  * `unreadCount`/`snippet`/`lastMessageAt`/`fromDisplay`/`hasAttachments`
  * carry what the list needs to render (STORY-078 T14 review).
+ *
+ * `snippet`/`totalCount` fall back to the folder-aware `last_*` fields when
+ * the thread-level denorms are empty — this is the fully-binned-thread case
+ * (STORY-082 QA fix): `recompute_thread_denorms` nulls `thread.snippet` and
+ * zeroes `thread.message_count` once no live message remains, so a Bin row
+ * would otherwise render subject + date only.
  */
 export function toConversationListItemUI(
   item: MailThreadListItemOut,
@@ -295,12 +303,13 @@ export function toConversationListItemUI(
     topic: item.subject,
     folder,
     messages: [],
-    totalCount: item.message_count,
+    totalCount: item.message_count === 0 ? item.last_folder_message_count : item.message_count,
     unreadCount: item.unread_count,
-    snippet: item.snippet ?? "",
+    snippet: item.snippet ?? item.last_snippet ?? "",
     lastMessageAt: item.last_message_at,
     fromDisplay: item.last_from_name ?? item.last_from_email ?? undefined,
     hasAttachments: item.last_has_attachments,
+    scheduledAt: item.last_scheduled_at,
   };
 }
 
