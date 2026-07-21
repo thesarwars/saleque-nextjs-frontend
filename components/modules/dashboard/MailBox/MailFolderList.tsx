@@ -23,6 +23,7 @@ export const MailFolderList = ({ folder }: MailFolderListProps) => {
     page,
     totalPages,
     setPage,
+    searchQuery,
     setSearchQuery,
     readFilter,
     setReadFilter,
@@ -75,8 +76,10 @@ export const MailFolderList = ({ folder }: MailFolderListProps) => {
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebounce(searchInput, 400);
 
+  // Trimmed so the debounce and the Enter key (below) always apply the same
+  // query — otherwise a trailing space would fire a second, identical fetch.
   useEffect(() => {
-    setSearchQuery(debouncedSearch);
+    setSearchQuery(debouncedSearch.trim());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
 
@@ -95,8 +98,12 @@ export const MailFolderList = ({ folder }: MailFolderListProps) => {
       <MailHeader
         searchQuery={searchInput}
         onSearchChange={setSearchInput}
+        onSearchSubmit={() => setSearchQuery(searchInput.trim())}
         statusFilter={readFilter}
         onStatusFilterChange={setReadFilter}
+        loading={loadingList}
+        appliedQuery={searchQuery}
+        resultCount={total}
       />
       {!loadingList && conversations.length > 0 && (
         <MailListToolbar
