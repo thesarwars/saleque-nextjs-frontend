@@ -17,6 +17,8 @@
  *    fully-binned, and partially-binned rows (STORY-078/082 QA fix)
  *  - types.ts: splitAddresses — recipient-string parsing
  *  - types.ts: MailComposeIn / MailReplyIn / MailForwardIn — request payload shapes
+ *  - routes.ts/types.ts: MAIL_THREADS_BULK + MailThreadBulkIn/Out — list
+ *    multi-select payload shape (folder-scoped action, delete-in-Bin = purge)
  *  - api.ts: AppApiError — code/status/message plumbing, instanceof Error
  */
 
@@ -25,6 +27,7 @@ import {
   MAIL_FOLDERS,
   MAIL_MESSAGES,
   MAIL_THREADS,
+  MAIL_THREADS_BULK,
   mailMessageForwardPath,
   mailMessagePath,
   mailMessageReplyPath,
@@ -44,6 +47,8 @@ import {
   type MailForwardIn,
   type MailMessageOut,
   type MailReplyIn,
+  type MailThreadBulkIn,
+  type MailThreadBulkOut,
   type MailThreadDetailOut,
   type MailThreadListItemOut,
 } from "@/lib/mail/types";
@@ -709,6 +714,48 @@ console.log("\napi.ts — AppApiError\n");
   assertEq(badAddress.status, 422, "bad-address error: status 422");
   assert(badAddress.message.includes("'to'"), "bad-address error: message names the offending field");
   assert(!badAddress.message.includes("Settings"), "bad-address error: does not trigger the Settings CTA");
+}
+
+// ─── Bulk thread actions (list multi-select) ─────────────────────────────────
+
+{
+  assertEq(MAIL_THREADS_BULK, "/mail/threads/bulk", "MAIL_THREADS_BULK path constant");
+  assert(
+    MAIL_THREADS_BULK.startsWith(MAIL_THREADS),
+    "MAIL_THREADS_BULK sits under the threads collection"
+  );
+  assert(
+    !MAIL_THREADS_BULK.startsWith("/internal"),
+    "MAIL_THREADS_BULK is BFF-relative (the proxy prepends /api/internal)"
+  );
+}
+
+{
+  // The folder the selection was made in travels with the request — the
+  // backend applies each action only to that folder's messages.
+  const payload: MailThreadBulkIn = {
+    thread_ids: ["019f0000-0000-7000-8000-000000000001"],
+    folder: "inbox",
+    action: "read",
+  };
+  assertEq(payload.thread_ids.length, 1, "bulk payload: thread_ids carried");
+  assertEq(payload.folder, "inbox", "bulk payload: folder carried");
+  assertEq(payload.action, "read", "bulk payload: action carried");
+
+  // Deleting a Bin selection is the delete-forever step of the same Bin
+  // lifecycle the single-message DELETE follows — same action name, the
+  // folder is what makes it a purge.
+  const purge: MailThreadBulkIn = {
+    thread_ids: ["019f0000-0000-7000-8000-000000000002"],
+    folder: "bin",
+    action: "delete",
+  };
+  assertEq(purge.action, "delete", "bulk purge: reuses the delete action");
+  assertEq(purge.folder, "bin", "bulk purge: folder=bin is what makes it permanent");
+
+  const result: MailThreadBulkOut = { threads: 2, messages: 3 };
+  assertEq(result.threads, 2, "bulk result: threads matched");
+  assertEq(result.messages, 3, "bulk result: messages changed");
 }
 
 // ─── Summary ──────────────────────────────────────────────────────────────────

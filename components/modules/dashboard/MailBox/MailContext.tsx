@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Conversation, Message } from "./types";
 import {
   AppApiError,
+  bulkThreadAction as apiBulkThreadAction,
   composeMessage,
   deleteMessage as apiDeleteMessage,
   emptyBin as apiEmptyBin,
@@ -23,6 +24,7 @@ import {
   toConversationListItemUI,
   toMessageUI,
   type FolderName,
+  type MailBulkAction,
   type MailFolderCountsOut,
   type ReadFilter,
 } from "@/lib/mail/types";
@@ -114,6 +116,34 @@ interface MailContextProps {
   restoreMessage: (messageId: string) => Promise<void>;
   /** POST /mail/bin/empty — purges every one of the caller's binned messages. */
   emptyBin: () => Promise<void>;
+
+  /**
+   * POST /mail/threads/bulk — list-view multi-select: applies one action to
+   * every selected thread's messages within the ACTIVE folder. Server-driven
+   * like the Bin lifecycle above: refetches counts + the list rather than
+   * patching state in memory.
+   */
+  bulkThreadAction: (threadIds: string[], action: MailBulkAction) => Promise<void>;
+}
+
+/** Toast copy for a completed bulk action over *count* conversations. */
+function bulkActionToast(action: MailBulkAction, count: number, folder: FolderName): string {
+  const label = `${count} conversation${count === 1 ? "" : "s"}`;
+  switch (action) {
+    case "read":
+      return `Marked ${label} as read`;
+    case "unread":
+      return `Marked ${label} as unread`;
+    case "important":
+      return `Flagged ${label} as important`;
+    case "not_important":
+      return `Removed ${label} from Important`;
+    case "restore":
+      return `Restored ${label}`;
+    case "delete":
+      // Inside the Bin the selection is already binned, so DELETE purges it.
+      return folder === "bin" ? `Deleted ${label} forever` : `Moved ${label} to Bin`;
+  }
 }
 
 const MailContext = createContext<MailContextProps | undefined>(undefined);
@@ -547,6 +577,38 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [refetchFolderCounts, bumpListVersion, refreshSelectedConversation]);
 
+  // ── Bulk thread actions — POST /mail/threads/bulk (list multi-select) ────
+  //    Same server-driven contract as the Bin lifecycle above: refetch
+  //    counts, bump the list, refresh the open thread — never an optimistic
+  //    in-memory patch. The action always applies within `activeFolder`, so
+  //    deleting an Inbox selection leaves the same threads' Sent copies
+  //    alone (the backend scopes by folder for exactly this reason).
+  const bulkThreadAction = useCallback(
+    async (threadIds: string[], action: MailBulkAction) => {
+      if (threadIds.length === 0) return;
+      try {
+        const result = await apiBulkThreadAction({
+          thread_ids: threadIds,
+          folder: activeFolder,
+          action,
+        });
+        refetchFolderCounts();
+        bumpListVersion();
+        refreshSelectedConversation();
+        if (result.threads === 0) {
+          // Every selected id matched nothing server-side — the list page is
+          // stale (already moved/purged elsewhere); the refetch above fixes it.
+          toast("Nothing to update — the list was out of date");
+          return;
+        }
+        toast.success(bulkActionToast(action, result.threads, activeFolder));
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Bulk action failed");
+      }
+    },
+    [activeFolder, refetchFolderCounts, bumpListVersion, refreshSelectedConversation]
+  );
+
   // ── Cancel-schedule — STORY-082. Reuses `saveDraft`'s existing draft=true
   //    save-in-place path (same message id) rather than a new API call —
   //    that already POSTs /mail/messages with `draft: true`, which wins over
@@ -606,6 +668,7 @@ export const MailProvider = ({ children }: { children: React.ReactNode }) => {
         deleteMessage,
         restoreMessage,
         emptyBin,
+        bulkThreadAction,
       }}
     >
       {children}

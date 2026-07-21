@@ -9,6 +9,8 @@ import type {
   MailMessageOut,
   MailMessagePatchIn,
   MailReplyIn,
+  MailThreadBulkIn,
+  MailThreadBulkOut,
   MailThreadDetailOut,
   MailThreadListOut,
 } from "@/lib/mail/types";
@@ -16,6 +18,7 @@ import {
   MAIL_BIN_EMPTY,
   MAIL_FOLDERS,
   MAIL_MESSAGES,
+  MAIL_THREADS_BULK,
   mailMessageForwardPath,
   mailMessagePath,
   mailMessageReplyPath,
@@ -109,6 +112,20 @@ export async function getFolders(): Promise<MailFolderCountsOut> {
 /** GET /mail/threads — numbered-page thread listing for a folder. */
 export async function listThreads(params: MailThreadsQueryParams): Promise<MailThreadListOut> {
   return apiFetch<MailThreadListOut>(mailThreadsPath(params));
+}
+
+/**
+ * POST /mail/threads/bulk — apply one action (read/unread/important/
+ * not_important/delete/restore) to every selected thread's messages within
+ * `payload.folder`. Ids that aren't the caller's simply match nothing, so a
+ * stale list page never fails the whole call — the response reports what
+ * actually applied.
+ */
+export async function bulkThreadAction(payload: MailThreadBulkIn): Promise<MailThreadBulkOut> {
+  return apiFetch<MailThreadBulkOut>(MAIL_THREADS_BULK, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 /** GET /mail/threads/{id} — thread detail with messages, oldest → newest. */

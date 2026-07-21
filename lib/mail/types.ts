@@ -168,6 +168,35 @@ export interface MailBinEmptyOut {
   purged: number;
 }
 
+// ─── Bulk thread actions — list-view multi-select (mirrors app/modules/mailbox/schemas.py) ──
+
+/**
+ * What a bulk action does to every selected thread's messages *within the
+ * listed folder*. `delete` follows the same Bin lifecycle as the
+ * single-message DELETE: a live message is binned, an already-binned one
+ * (i.e. a selection made in the Bin) is deleted forever.
+ */
+export type MailBulkAction =
+  | "read"
+  | "unread"
+  | "important"
+  | "not_important"
+  | "delete"
+  | "restore";
+
+/** Body for `POST /mail/threads/bulk`. `restore` is only valid with `folder: "bin"`. */
+export interface MailThreadBulkIn {
+  thread_ids: string[];
+  folder: FolderName;
+  action: MailBulkAction;
+}
+
+/** Response for `POST /mail/threads/bulk` — threads matched, messages actually changed. */
+export interface MailThreadBulkOut {
+  threads: number;
+  messages: number;
+}
+
 // ─── Compose / reply / forward — EPIC-28, STORY-079 (mirrors app/modules/mailbox/schemas.py) ──
 
 /**

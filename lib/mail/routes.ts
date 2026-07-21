@@ -40,6 +40,9 @@ export function mailThreadsPath(params: MailThreadsQueryParams): string {
   return `${MAIL_THREADS}?${qs.toString()}`;
 }
 
+/** Path for POST /mail/threads/bulk — bulk action on the list's selected threads. */
+export const MAIL_THREADS_BULK = "/mail/threads/bulk" as const;
+
 /** Path for GET /mail/threads/{id} — thread detail with messages. */
 export function mailThreadPath(id: string): string {
   return `${MAIL_THREADS}/${id}`;
